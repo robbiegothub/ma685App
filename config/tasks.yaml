@@ -76,3 +76,5 @@ tasks:
         - {feature: "lab_d_dimer_*", class: pulmonary_embolism, reason: "D-dimer is the PE rule-out test"}
         - {feature: "lab_troponin_*", class: acs, reason: "troponin is diagnostic for ACS"}
         - {feature: "lab_bnp_*", class: heart_failure, reason: "BNP is the heart-failure work-up test"}
+        - {feature: "lab_creatinine_*", class: aki, reason: "a creatinine rise defines AKI (KDIGO)"}
+        - {feature: "vital_temp_*", class: sepsis, reason: "fever or hypothermia is a sepsis (SIRS) criterion"}
