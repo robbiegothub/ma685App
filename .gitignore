@@ -24,6 +24,14 @@ data/external/
 
 # ---- Run outputs (may contain row-level predictions) ----
 runs/
+
+# ---- Deploy model bundle (scripts/build_deploy_bundle.py): committable, but only these file types ----
+# models/dx_check__*.joblib + aggregate JSON + BUNDLE.md. Everything else in deploy/model stays ignored.
+deploy/model/**
+!deploy/model/models/
+!deploy/model/*.json
+!deploy/model/BUNDLE.md
+!deploy/model/models/dx_check__*.joblib
 analysis/output/
 analysis/*_files/
 analysis/*.html
@@ -56,3 +64,6 @@ Thumbs.db
 desktop.ini
 .vscode/
 .idea/
+
+# Streamlit secrets (never commit)
+.streamlit/secrets.toml

@@ -90,6 +90,12 @@ Start the API in mock mode. It needs no trained model and returns realistic fixt
 
 Endpoints, examples and semantics are in [`docs/api_contract.md`](docs/api_contract.md). Interactive docs are at `http://127.0.0.1:8000/docs`. Without `--mock`, the server loads the newest run in `runs/`. If there is none, it falls back to mocks and logs a warning.
 
+## Deploy
+
+The RN front end deploys to **Streamlit Community Cloud** as a single app with entrypoint `frontend/app.py` and Python 3.11. The FastAPI app runs in-process ("embedded mode"), so no separate API server is needed. It serves the committed model bundle in `deploy/model/` (built with `scripts/build_deploy_bundle.py`, synthetic data only, aggregate files only) or, without one, example responses labelled "Demo mode". Cloud dependencies are `frontend/requirements.txt` and `packages.txt`.
+
+Step-by-step setup, model updates, rollback and troubleshooting: [`docs/deployment.md`](docs/deployment.md).
+
 ## Tests
 
 ```powershell

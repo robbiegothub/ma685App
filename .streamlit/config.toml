@@ -1,0 +1,21 @@
+# Streamlit settings for the RN app, locally and on Streamlit Community Cloud (which reads this file from the
+# repository root, even though the entrypoint is frontend/app.py). No secrets here.
+
+[theme]
+base = "light"              # the UI colours (badges, evidence chart) are designed for a light background
+
+[browser]
+gatherUsageStats = false
+
+[server]
+headless = true
+runOnSave = false
+maxUploadSize = 1           # the app has no file upload; keep the limit minimal
+enableXsrfProtection = true
+
+[client]
+showErrorDetails = "type"   # browser shows exception type + generic message; tracebacks go to the server log only
+toolbarMode = "viewer"      # hide developer options (rerun/clear cache/deploy) from viewers
+
+[logger]
+level = "warning"           # no request bodies are logged at any level; this also keeps INFO chatter out

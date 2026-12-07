@@ -67,6 +67,23 @@ def display_name(feature: str) -> str:
     return feature.replace("_", " ").capitalize()
 
 
+METRIC_COLUMNS = ["task", "model", "split", "metric", "value"]
+
+
+def read_metrics(run_dir: Path) -> pd.DataFrame:
+    """metrics.parquet (training run), else metrics.json (records; a deploy bundle, see
+    scripts/build_deploy_bundle.py), else an empty frame with the standard columns."""
+    p = Path(run_dir) / "metrics.parquet"
+    if p.exists():
+        return pd.read_parquet(p)
+    j = Path(run_dir) / "metrics.json"
+    df = pd.DataFrame(json.loads(j.read_text(encoding="utf-8")) if j.exists() else [])
+    for c in METRIC_COLUMNS:
+        if c not in df:
+            df[c] = pd.Series(dtype="float64" if c == "value" else "object")
+    return df
+
+
 def _has_dx_models(run_dir: Path) -> bool:
     return any((run_dir / "models").glob(f"{DX_TASK}__*.joblib"))
 
@@ -151,15 +168,19 @@ class ModelService:
             run_dir = os.environ.get("MA685_RUN_DIR")
         if run_dir is None:
             latest = REPO_ROOT / "runs" / "latest.txt"
-            if not latest.exists():
+            dx_only = dx_run_dir or os.environ.get("MA685_DX_RUN_DIR")
+            if not latest.exists() and dx_only:
+                run_dir = dx_only  # dx_check-only folder (e.g. the deploy bundle deploy/model): no binary run
+            elif not latest.exists():
                 raise FileNotFoundError("no trained run found: run `python -m ma685 train` first, "
                                         "or set MA685_MOCK=1 for fixtures")
-            run_dir = REPO_ROOT / "runs" / latest.read_text().strip()
+            else:
+                run_dir = REPO_ROOT / "runs" / latest.read_text().strip()
         self.run_dir = Path(run_dir)
         self.manifest = json.loads((self.run_dir / "manifest.json").read_text())
         tp = self.run_dir / "thresholds.json"
         self.thresholds = json.loads(tp.read_text()) if tp.exists() else {}
-        self.metrics = pd.read_parquet(self.run_dir / "metrics.parquet")
+        self.metrics = read_metrics(self.run_dir)
         self.models: dict[tuple[str, str], RiskModel] = {}
         for p in sorted((self.run_dir / "models").glob("*.joblib")):
             task, name = p.stem.split("__")
@@ -201,9 +222,8 @@ class ModelService:
         self.dx_manifest = json.loads(mp.read_text()) if mp.exists() else {}
         for p in sorted((self.dx_run_dir / "models").glob(f"{DX_TASK}__*.joblib")):
             self.dx_models[p.stem.split("__")[1]] = RiskModel.load(p)
-        mp = self.dx_run_dir / "metrics.parquet"
-        if mp.exists():
-            m = pd.read_parquet(mp)
+        m = read_metrics(self.dx_run_dir)
+        if not m.empty:
             self.dx_metrics = served_variant(m[m["task"] == DX_TASK])
         tp = self.dx_run_dir / "thresholds.json"
         self.dx_thresholds_json = (json.loads(tp.read_text()).get(DX_TASK, {}) if tp.exists() else {})
@@ -550,4 +570,5 @@ class ModelService:
         return {"base_value": e["base_value"], "scale": e["scale"], "method": e["method"], "top_features": feats}
 
 
-__all__ = ["ModelService", "display_name", "pick_dx_default", "find_dx_run", "count_ignored_after_cutoff"]
+__all__ = ["ModelService", "display_name", "pick_dx_default", "find_dx_run", "count_ignored_after_cutoff",
+           "read_metrics"]

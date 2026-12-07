@@ -273,4 +273,12 @@ def write_schemas(out_dir: Path = SCHEMA_DIR) -> list[Path]:
     return paths
 
 
-app = create_app()
+
+def __getattr__(name: str):
+    """`app` (uvicorn ma685.api.app:app, `python -m ma685 serve`) is built on first access, not at import, so
+    importing create_app (tests, the embedded Streamlit client) does not load a run folder."""
+    if name == "app":
+        global app
+        app = create_app()
+        return app
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

@@ -67,6 +67,43 @@ def api_ok() -> bool:
     return bool(st.session_state.get("_health") and st.session_state["_health"][1])
 
 
+def api_where() -> str:
+    """'at http://127.0.0.1:8000' or 'in-process, embedded in this app'."""
+    try:
+        return api_client.describe_client(api_client.get_client())
+    except Exception:  # noqa: BLE001 - the embedded service failed to build; api_status reports the error
+        return "in-process, embedded in this app"
+
+
+def is_demo_mode(info: Optional[dict]) -> bool:
+    """True when /check-diagnosis is served by the mock engine (no trained model loaded)."""
+    info = info or {}
+    return (info.get("dx_mode") or info.get("mode")) == "mock"
+
+
+def mode_suffix(info: Optional[dict]) -> str:
+    info = info or {}
+    if info.get("dx_mode") == "model":
+        return f" (trained model, run {info.get('dx_run_id')})" if info.get("dx_run_id") else " (trained model)"
+    mode = info.get("dx_mode") or info.get("mode")
+    return f" (mode: {mode})" if mode else ""
+
+
+_STICKY_CSS = """<style>
+.demo-mode { background:#fef3c7; border:1px solid #b45309; color:#451a03; padding:0.5rem 0.9rem;
+  border-radius:8px; margin-bottom:0.6rem; }
+.sticky-disclaimer { position:fixed; left:0; right:0; bottom:0; z-index:999; background:#1e3a5f; color:#ffffff;
+  text-align:center; font-size:0.9rem; font-weight:600; padding:0.35rem 0.8rem; }
+[data-testid="stMainBlockContainer"], .block-container { padding-bottom:4rem; }
+</style>"""
+
+
+def sticky_disclaimer() -> None:
+    """Disclaimer pinned to the bottom of the window, so it stays visible while scrolling."""
+    st.markdown(_STICKY_CSS + '<div class="sticky-disclaimer" role="note">' + esc(ALWAYS_DISCLAIMER) +
+                " Synthetic data only: do not enter real patient information.</div>", unsafe_allow_html=True)
+
+
 # ------------------------------------------------------------------ cached helper calls
 NOT_AVAILABLE = {"__not_available__": True}
 

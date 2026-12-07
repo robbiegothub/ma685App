@@ -1,6 +1,8 @@
 """MA685 RN diagnosis check: Streamlit front end.
 
-Run:  .venv\\Scripts\\python.exe -m streamlit run frontend/app.py      (API at MA685_API_URL, default :8000)
+Run:  .venv\\Scripts\\python.exe -m streamlit run frontend/app.py
+      API: MA685_API_URL (http) or embedded in-process (MA685_API_MODE=embedded; the default on Streamlit
+      Community Cloud). See frontend/api_client.py and docs/deployment.md.
 
 An RN enters the chart (7 variable groups) and the diagnosis given for this visit. The API returns decision
 support on how well the chart supports that diagnosis. It never says a diagnosis is wrong.
@@ -217,22 +219,28 @@ st.set_page_config(page_title="MA685 diagnosis check (demo)", page_icon=":materi
 ui.inject_css()
 init_state()
 
-st.markdown('<div class="demo-banner" role="banner">Demo: synthetic data only. Research prototype, '
-            'not for clinical use. Nothing you enter is stored after you close this page.</div>',
-            unsafe_allow_html=True)
+st.markdown('<div class="demo-banner" role="banner">Demo: synthetic data only. Do not enter real patient '
+            'information. Research prototype, not for clinical use. Nothing you enter is stored after you close '
+            'this page.</div>', unsafe_allow_html=True)
+ui.sticky_disclaimer()
+
+# API status (before the title so the demo-mode notice sits in the header)
+ok, info, err = ui.api_status()
+where = ui.api_where()
+if ok and ui.is_demo_mode(info):
+    st.markdown('<div class="demo-mode" role="status"><b>Demo mode: example responses.</b> No trained model is '
+                'loaded, so results come from a rule-based stand-in and only illustrate the layout.</div>',
+                unsafe_allow_html=True)
 st.title("Does the chart support the diagnosis?")
 st.caption("Enter the chart data and the diagnosis given for this visit. The tool estimates how well the chart "
            "supports it. " + ui.ALWAYS_DISCLAIMER)
 
-# API status
-ok, info, err = ui.api_status()
 if ok:
-    mode = (info or {}).get("mode")
-    st.caption(f"✓ API connected at {api_client.api_url()}" + (f" (mode: {mode})" if mode else ""))
+    st.caption(f"✓ API connected {where}" + ui.mode_suffix(info))
 else:
     c1, c2 = st.columns([4, 1], vertical_alignment="center")
     with c1:
-        st.warning(f"⚠ API unavailable at {api_client.api_url()}. You can keep filling in the form; values "
+        st.warning(f"⚠ API unavailable {where}. You can keep filling in the form; values "
                    "are not checked and the diagnosis check will not run until the API is back.")
     with c2:
         if st.button("Retry", key="retry_api", width="stretch"):
