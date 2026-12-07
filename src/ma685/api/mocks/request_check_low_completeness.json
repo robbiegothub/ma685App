@@ -1,0 +1,10 @@
+{
+  "request_id": "fe-dx-lowdata-001",
+  "check_time": "2026-03-14T11:05:00",
+  "entry": {
+    "demographics": {"age_years": 71},
+    "current_visit": {"chief_complaint": "fever"},
+    "proposed_diagnosis": "pneumonia",
+    "vitals": [{"measure": "temp", "value": "38.9", "unit": "C", "time": "2026-03-14T10:40:00"}]
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "request_id": "fe-dx-oos-001",
+  "check_time": "2026-03-14T16:20:00",
+  "entry": {
+    "demographics": {"age_years": 34, "sex": "male"},
+    "current_visit": {"arrival_time": "2026-03-14T15:02:00", "chief_complaint": "ankle pain after fall", "acuity": "4"},
+    "proposed_diagnosis": "ankle sprain",
+    "vitals": [
+      {"measure": "HR", "value": "84", "time": "2026-03-14T15:10:00"},
+      {"measure": "BP", "value": "128/78", "time": "2026-03-14T15:10:00"},
+      {"measure": "temp", "value": "36.8", "unit": "C", "time": "2026-03-14T15:10:00"},
+      {"measure": "SpO2", "value": "99", "time": "2026-03-14T15:10:00"},
+      {"measure": "RR", "value": "16", "time": "2026-03-14T15:10:00"}
+    ]
+  }
+}

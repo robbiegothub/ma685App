@@ -65,3 +65,14 @@ tasks:
     current_encounter_denied_tables: [diagnoses, complications]
     denied_fields: [ed_disposition, end_time, admission_type, discharge_disposition, linked_ed_encounter_id]
     split_buffer_days: 0
+    # One-vs-rest leak screen for multi-class: diagnosis-specific work-up labs are REAL signal for their
+    # own class (and their missingness reflects clinical suspicion), so they are allowlisted per class
+    # with a reason. Everything else still fails above `auroc`. The time filter, the canary rows and the
+    # leakage tests guard against post-cutoff values of these labs independently.
+    leak_screen:
+      auroc: 0.92
+      allowlist:
+        - {feature: "lab_lipase_*", class: pancreatitis, reason: "lipase is the diagnostic test for pancreatitis"}
+        - {feature: "lab_d_dimer_*", class: pulmonary_embolism, reason: "D-dimer is the PE rule-out test"}
+        - {feature: "lab_troponin_*", class: acs, reason: "troponin is diagnostic for ACS"}
+        - {feature: "lab_bnp_*", class: heart_failure, reason: "BNP is the heart-failure work-up test"}

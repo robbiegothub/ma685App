@@ -1,9 +1,14 @@
-# HTTP API contract (v1), for the front-end team
+# HTTP API contract (v1 + round 2), for the front-end team
 
 > **Research prototype for MA685 coursework. Not for clinical use.** Every response carries this text in
 > the `X-MA685-Disclaimer` header, and the predict, explain and health bodies include it as `disclaimer`. Show it in the UI.
+> `/check-diagnosis` bodies carry a longer decision-support disclaimer (see [Round 2](#round-2-diagnosis-check-primary-feature)).
 
-- Source of truth: `src/ma685/api/schemas.py` (Pydantic v2).
+**Primary feature (round 2):** `POST /check-diagnosis`, plus the helpers `GET /vocab/search` and
+`POST /normalize/preview`. Jump to [Round 2](#round-2-diagnosis-check-primary-feature). The round-1 risk
+endpoints (`/predict`, `/explain`) are unchanged.
+
+- Source of truth: `src/ma685/api/schemas.py` (round 1) and `src/ma685/api/dx_schemas.py` (round 2), Pydantic v2.
 - JSON Schemas: `docs/api_schemas/<Model>.json` plus `docs/api_schemas/openapi.json`. Generate client types from these files.
   - Regenerate with `python -m ma685 export-schemas`. A test fails if these files are out of date.
 - Interactive docs while the server runs: `http://127.0.0.1:8000/docs` (Swagger) and `/redoc`.
@@ -23,7 +28,9 @@
 - CORS allows `http://localhost:{3000,5173,8501}` and `http://127.0.0.1:{3000,5173,8501}`.
 - Content type: `application/json`, UTF-8.
 - Timestamps: ISO 8601 **without a timezone offset** (`2026-03-14T08:52:00`), in the hospital's local time.
-  - Request timestamps with an offset (`Z`, `+01:00`) are rejected with 422. Do not send `Date.toISOString()` output as-is.
+  - Round 1 (`PatientRecord` in `/predict`): request timestamps with an offset (`Z`, `+01:00`) are still rejected with 422. Do not send `Date.toISOString()` output as-is.
+  - Round 2 (the RN entry in `/check-diagnosis` and `/normalize/preview`): date strings are free text. Offsets ARE accepted there and converted to local time. Other accepted forms: `MM/DD/YYYY`, `DD/MM/YYYY`, `12 Mar 2023 14:05`, with or without a time.
+  - Responses always use naive local ISO times.
 
 ## Tasks and models
 
@@ -73,13 +80,21 @@
 - 200 → `HealthResponse`
   ```json
   {"status": "ok", "version": "0.1.0", "mode": "mock", "run_id": null,
-   "disclaimer": "Research prototype for MA685 coursework. Not for clinical use."}
+   "disclaimer": "Research prototype for MA685 coursework. Not for clinical use.",
+   "dx_mode": "mock", "dx_run_id": null}
   ```
 - `status`: `ok` | `degraded`. `run_id`: the trained-model run being served, or null in mock mode.
+- `dx_mode` (round 2): what serves `/check-diagnosis`, either `model` or `mock`. It can be `mock` while `mode` is `model`, when the binary models are trained but no dx_check run exists yet (or the normalizer/decision packages are missing). Show a "demo data" banner when `dx_mode` is `mock`. `dx_run_id`: the dx_check run, or null.
 
 ### `GET /models`
-- Query: `task` (optional; `ed_admit_triage` | `readmit30_discharge`).
-- 200 → `ModelInfo[]` (8 entries unfiltered: 2 tasks × 4 models). 422 if `task` is invalid.
+- Query: `task` (optional; `ed_admit_triage` | `readmit30_discharge` | `dx_check`).
+- 200 → `ModelInfo[]`. Unfiltered it lists **all three tasks** (12 entries in mock mode: 3 tasks × 4 models). 422 if `task` is invalid.
+- dx_check entries (round 2, additive fields):
+  - `metrics`: the binary fields (`auroc` ... `specificity`) are `null`. The dx fields are filled instead: `top1_acc`, `top3_acc`, `macro_auroc`, `agreement_auroc`, `alert_rate_when_correct`, `flag_rate_when_incorrect`, `precision_well_supported`. They are measured on test_random.
+  - `threshold` = the `well_supported` threshold. `agreement_thresholds` = `{well_supported, uncertain, derived_on}`.
+  - `classes` = the modeled target groups plus `other`. A proposed diagnosis is "in scope" only if its group is one of these, other than `other`.
+  - `is_default`: the best model by **out-of-fold** `top1_acc`, with ties broken by OOF `agreement_auroc`. Test metrics are never used to choose it.
+  - Binary entries always have the five binary metrics. `agreement_thresholds` and `classes` are null for them.
   ```json
   [{"task": "ed_admit_triage", "model": "lgbm",
     "model_version": "mock-20261201-090000/ed_admit_triage__lgbm",
@@ -200,6 +215,211 @@
   - 422: missing or invalid `task`, invalid `model`, or `top_k` outside 1-50.
 - Mock data: known patients are `SYN-P00017` (ED `SYN-E000231`, inpatient `SYN-E000232`), `SYN-P00042` (ED `SYN-E000517`) and `SYN-P00105` (ED `SYN-E001190`, inpatient `SYN-E001208`). See `mocks/encounters.json`.
 
+## Round 2: diagnosis check (primary feature)
+
+The RN enters chart data (7 variable groups) plus the diagnosis given at this visit. The API returns
+**decision support**: how well the entered chart supports that diagnosis, the most likely alternatives,
+the evidence, a data-completeness warning, and notes on how typed values were read. It never says a
+diagnosis is "wrong", and the UI must not say so either.
+
+### Pipeline (identical to training)
+1. The RN entry is normalized by `ma685.normalize.normalize_record`, the same normalizer used for the training extracts. It handles typos, abbreviations, ICD codes in text, date formats, units, BP `120/80`, `<0.5`, `12.3 H` and `pending`.
+2. One index event is built: the current ED visit `__current__`, with cutoff = `check_time` (default: now).
+3. Features are built through the **same leakage guard as training**, the `dx_check` task config:
+   - A row is used only if `known_time < check_time` (strict).
+   - All diagnosis rows of the current visit are denied: the proposed diagnosis itself, plus anything else entered for this visit.
+   - Complications marked `current_visit: true` are also denied.
+4. The model gives calibrated probabilities over the modeled diagnosis groups plus `other` (multi-class).
+5. `ma685.decision` turns these into the agreement level, completeness, alternatives and evidence.
+
+If no trained dx_check run exists (or the normalize/decision packages are missing), the server answers
+from the mock engine and `GET /health` shows `dx_mode: "mock"`.
+
+### Timing rules the UI should explain
+- **Rows without a time are used, not dropped.** The normalizer sets their known time to `check_time` minus 1 second (provenance method `assumed_time:check_time`) and adds an `auto` note.
+- **`pending` (or "see note") is never a result.** That lab has no value and is not used.
+- **Rows timed at or after `check_time` are ignored** and counted in `rows_ignored_after_cutoff`. This includes a row timed exactly at `check_time`, the same tie rule as training. They do not change the result, so show the counts ("1 lab was resulted after the check time and was not used").
+  - Keys: `prior_encounters`, `diagnoses` (history plus prior-visit diagnoses, never the proposed one), `labs`, `vitals`, `medications`, `allergies`, `complications`.
+  - One BP entry is 2 rows (sbp, dbp).
+- `cutoff_time` echoes the check time as naive local ISO.
+
+### What `support_probability` means, and what it does not
+- It **is** the model's calibrated estimate of P(the confirmed final diagnosis group = the proposed group | the chart entered so far). It is calibrated on patient-grouped out-of-fold data, using synthetic training data.
+- It **is not**:
+  - the probability that the patient has the disease;
+  - a judgment of the clinician;
+  - a check of anything that was not entered.
+- A low value means "this chart, as entered, looks more like other groups". It can be low because data are missing, or because the confirmed final diagnosis often differs from the first impression in similar charts. It never means the RN made an error.
+- It is null when the diagnosis is out of scope.
+- The `alternatives` are the most probable other groups. The `other` class is never listed, and they are not a differential diagnosis.
+
+### Agreement levels (show the TEXT, not only a color)
+| `agreement_level` | default rule (configurable) | default `agreement_label` |
+|---|---|---|
+| `well_supported` | `support_probability >= well_supported` (0.55) | "Well supported by the chart" |
+| `uncertain` | `uncertain` (0.20) <= p < `well_supported` | "Uncertain: the chart partly supports it" |
+| `not_well_supported` | p < `uncertain` | "Not well supported by the chart" |
+- The thresholds live in `config/decision_support.yaml`. `ma685 train` re-derives them on **out-of-fold** predictions with two targets:
+  - at most 10% of CORRECT initial diagnoses are shown `not_well_supported` (limits alert fatigue);
+  - `well_supported` cases are correct at least 90% of the time.
+- The derived values are written to the run's `decision_support.json`. `/models` shows them as `agreement_thresholds` per dx_check model. The server computes the level, so do not recompute it in the UI.
+- **Low completeness moves the level one step toward `uncertain`.** If `completeness.score < 0.6`, a `well_supported` or `not_well_supported` result becomes `uncertain`, and `completeness.confidence_reduced` is true. Say so next to the badge.
+- Accessibility:
+  - Always render `agreement_label` as text. If you add a color or icon, also add an `aria-label` with the label.
+  - Never encode support/contradict by color alone. Use the words in `evidence[].text` and `direction`.
+  - Percentages: show `support_probability` as "about 86%". Do not show more than 2 significant digits.
+
+### `POST /check-diagnosis`
+- Body: `CheckDiagnosisRequest`.
+  - `entry` (`RNEntry`): `demographics`, `current_visit`, `proposed_diagnosis` (required, free text, abbreviation or ICD-10), `labs`, `vitals`, `medications`, `allergies`, `history`, `complications`, `prior_visits`. All values are raw strings as typed.
+    - `complications[].current_visit` (bool, default false; additive): true = it happened during this visit. Such complications are never used by the tool and are shown back in `normalization_notes`. Send it only when the box is ticked.
+  - `check_time` (optional; default now), `date_format_hint` (`MDY` | `DMY`, resolves `03/04/2025`), `model` (default: the dx_check default model), `top_k_alternatives` (1-10, default 3), `top_k_evidence` (1-20, default 6), `request_id`.
+  - Unknown fields are rejected with 422 at every level.
+- 200 → `CheckDiagnosisResponse`. Field guide:
+  - `in_scope`: false if the proposed diagnosis does not map to a modeled group, or could not be matched at all. Then `agreement_level`, `agreement_label` and `support_probability` are null, `evidence` is `[]`, and `out_of_scope_message` (additive) holds the text to show instead. `alternatives` are still returned (top groups for this chart).
+  - `proposed`: how the typed diagnosis was read: `concept_id`, `preferred_term`, `icd10`, `group` / `group_display`, `match_method`, `match_confidence`.
+  - `evidence[]`: the features that most support (`direction: "supports"`) or point away from (`"contradicts"`) the PROPOSED group, sorted by |contribution|.
+    - `text` is plain language for the RN. `contribution` is on `evidence_scale` (`logodds`, or `probability` for rf).
+    - Show `text` and `direction`. Do not show `contribution` as percentage points.
+  - `completeness`: `score` (0-1, the share of 15 key inputs available before the check), `missing_key_fields` (e.g. `vitals.spo2`), `warning` (text or null), `confidence_reduced`.
+  - `normalization_notes[]`: one per value that was not an exact match, e.g. "We read 'cirhosis' as Cirrhosis of liver (K74.60). Please confirm."
+    - `status: auto` = informational; `review` = please confirm; `unmapped` = not understood, kept as text and not used; `rejected` = implausible value (e.g. HR 400), not used.
+    - Always show `review` and `unmapped` notes.
+  - `needs_confirmation`: true if any note has status `review`, `unmapped` or `rejected`. Show a confirmation prompt.
+  - `heavy_normalization`: true if more than 30% of entered values needed non-exact matching. Suggest a review of the whole entry.
+  - `disclaimer`: always present. The text comes from `config/decision_support.yaml` (`disclaimer`). Show it on every screen with a result.
+- Errors: 422 for schema violations (missing or empty `proposed_diagnosis`, unknown fields, `age_years` outside 0-120, bad `model` / `date_format_hint` / `top_k_*`) and for an unreadable `check_time`. 404 if `model` names a model that is not trained. 500 for a model error.
+- Example fixtures: `src/ma685/api/mocks/request_check_messy.json`, `request_check_out_of_scope.json`, `request_check_low_completeness.json`.
+
+**Example 1: messy RN entry** (abridged from `request_check_messy.json`)
+```json
+{"request_id": "fe-dx-messy-001", "check_time": "03/14/2026 09:40",
+ "entry": {
+   "demographics": {"birth_date": "02/11/1948", "sex": "F"},
+   "current_visit": {"triage_time": "3/14/2026 8:52 AM", "chief_complaint": "SOB", "acuity": "ESI 2"},
+   "proposed_diagnosis": "CHF exac",
+   "labs": [{"name": "BNP", "value": "1450", "unit": "pg/mL", "result_time": "03/14/2026 09:15"},
+            {"name": "trop", "value": "<0.01", "unit": "ng/mL", "result_time": "03/14/2026 09:20"},
+            {"name": "glu", "value": "7.2", "result_time": "03/14/2026 09:05"},
+            {"name": "lactate", "value": "2.9", "unit": "mmol/L", "result_time": "03/14/2026 10:15"},
+            {"name": "D-dimer", "value": "pending"}],
+   "vitals": [{"measure": "BP", "value": "158/92", "time": "03/14/2026 08:50"},
+              {"measure": "temp", "value": "100.4 F", "time": "03/14/2026 08:50"},
+              {"measure": "O2 sat", "value": "89%", "time": "03/14/2026 08:50"},
+              {"measure": "wt", "value": "182", "unit": "lbs"}],
+   "medications": [{"name": "Lasix", "source": "home", "recorded_time": "11/07/2025 10:00"}],
+   "history": [{"diagnosis": "cirhosis", "recorded_time": "06/20/2024"}],
+   "complications": [{"description": "fell in ED bathroom", "time": "03/14/2026 09:10", "current_visit": true}],
+   "prior_visits": [{"visit_type": "admission", "start": "11/02/2025 14:10", "end": "11/07/2025 11:00",
+                     "diagnosis": "CHF (I50.9)"}]}}
+```
+Response (mock; abridged: 3 of 6 evidence items, 4 of the notes):
+```json
+{"request_id": "fe-dx-messy-001", "model": "lgbm", "model_version": "mock-20261201-090000/dx_check__lgbm",
+ "in_scope": true,
+ "proposed": {"raw": "CHF exac", "concept_id": "DX-HF", "preferred_term": "Heart failure, unspecified",
+              "icd10": "I50.9", "group": "heart_failure", "group_display": "Heart failure exacerbation",
+              "match_method": "abbreviation", "match_confidence": 0.95},
+ "agreement_level": "well_supported", "agreement_label": "Well supported by the chart",
+ "support_probability": 0.855,
+ "alternatives": [{"group": "pneumonia", "display": "Pneumonia", "probability": 0.0723},
+                  {"group": "sepsis", "display": "Sepsis", "probability": 0.0194},
+                  {"group": "pulmonary_embolism", "display": "Pulmonary embolism", "probability": 0.0151}],
+ "evidence": [
+   {"feature": "lab_bnp_max", "text": "BNP elevated (1450 pg/mL): supports Heart failure exacerbation",
+    "value_text": "1450 pg/mL", "contribution": 0.2579, "direction": "supports"},
+   {"feature": "dx_hist_heart_failure", "text": "History of heart failure (entered as 'CHF (I50.9)'): supports Heart failure exacerbation",
+    "value_text": "entered as 'CHF (I50.9)'", "contribution": 0.174, "direction": "supports"},
+   {"feature": "lab_wbc_max", "text": "WBC elevated (12.3 10^3/uL): points away from Heart failure exacerbation",
+    "value_text": "12.3 10^3/uL", "contribution": -0.0867, "direction": "contradicts"}],
+ "evidence_scale": "logodds",
+ "completeness": {"score": 1.0, "missing_key_fields": [], "warning": null, "confidence_reduced": false},
+ "normalization_notes": [
+   {"field": "history[0].diagnosis", "raw_value": "cirhosis", "normalized_value": "DX-CIRR",
+    "display": "Cirrhosis of liver (K74.60)", "method": "fuzzy", "confidence": 0.847, "status": "review",
+    "message": "We read 'cirhosis' as Cirrhosis of liver (K74.60). Please confirm."},
+   {"field": "labs[3].value", "raw_value": "7.2", "normalized_value": "129.7152", "display": "129.7 mg/dL",
+    "method": "assumed_unit:mmol/L", "confidence": 0.85, "status": "review",
+    "message": "No unit was entered for Glucose 7.2; we read it as mmol/L (129.7 mg/dL). Please confirm."},
+   {"field": "vitals[5].time", "raw_value": "", "normalized_value": "2026-03-14T09:39:59",
+    "display": "Mar 14, 2026 9:39", "method": "assumed_time:check_time", "confidence": 1.0, "status": "auto",
+    "message": "No time was entered for vitals[5]; we assumed it was available at the check time."},
+   {"field": "complications[0].description", "raw_value": "fell in ED bathroom", "normalized_value": "fall",
+    "display": "fall", "method": "current_visit_not_used", "confidence": 0.88, "status": "auto",
+    "message": "'fell in ED bathroom' happened during this visit. It is shown for reference and is not used by the tool."}],
+ "needs_confirmation": true, "heavy_normalization": true,
+ "rows_ignored_after_cutoff": {"prior_encounters": 0, "diagnoses": 0, "labs": 1, "vitals": 0,
+                               "medications": 0, "allergies": 0, "complications": 0},
+ "cutoff_time": "2026-03-14T09:40:00",
+ "disclaimer": "Decision support only. This tool estimates how well the entered chart supports the diagnosis; it does not make or rule out diagnoses. Clinical judgment decides. Research prototype, not for clinical use.",
+ "out_of_scope_message": null}
+```
+- The lactate was resulted at 10:15, after the 09:40 check, so it is ignored (`labs: 1`). The pending D-dimer is not a result and is not counted.
+- Glucose 7.2 without a unit, and the typo 'cirhosis', need confirmation.
+
+**Example 2: out of scope** (`request_check_out_of_scope.json`, proposed "ankle sprain"):
+```json
+{"in_scope": false, "agreement_level": null, "agreement_label": null, "support_probability": null,
+ "proposed": {"raw": "ankle sprain", "concept_id": "DX-SPRAIN", "preferred_term": "Sprain of ankle",
+              "icd10": "S93.409A", "group": null, "group_display": null, "match_method": "synonym",
+              "match_confidence": 0.97},
+ "evidence": [], "alternatives": [{"group": "gi_bleed", "display": "Gastrointestinal bleeding", "probability": 0.1068}, "..."],
+ "out_of_scope_message": "This diagnosis is outside the conditions the tool was built to assess. No agreement score is given.",
+ "disclaimer": "Decision support only. ..."}
+```
+- Out of scope also covers groups that are in the pool but not modeled (e.g. `syncope`, compensated cirrhosis = `chronic_liver_disease`) and text that could not be matched (then a `proposed_diagnosis` note with status `unmapped` asks the RN to check the spelling).
+- Show `out_of_scope_message` in place of the badge. The flat alternatives in this example carry little information.
+
+**Example 3: low completeness** (`request_check_low_completeness.json`: only age, chief complaint "fever" and one temperature, proposed "pneumonia"):
+```json
+{"in_scope": true, "agreement_level": "uncertain", "agreement_label": "Uncertain: the chart partly supports it",
+ "support_probability": 0.266,
+ "completeness": {"score": 0.2,
+   "missing_key_fields": ["vitals.hr", "vitals.sbp", "vitals.rr", "vitals.spo2", "labs.wbc", "labs.hgb",
+                          "labs.sodium", "labs.potassium", "labs.creatinine", "labs.glucose",
+                          "demographics.sex", "current_visit.acuity"],
+   "warning": "Only 3 of 15 key items are available before the check time (missing: heart rate, ...). Treat the result with extra caution.",
+   "confidence_reduced": false}}
+```
+- Here the level was already `uncertain`, so `confidence_reduced` is false. With the same low completeness, a `well_supported` or `not_well_supported` result would show `uncertain` with `confidence_reduced: true`.
+
+### `GET /vocab/search`
+- Query: `q` (1-200 chars; text, abbreviation or code), `domain` (`dx` | `med` | `lab` | `allergen`, default `dx`), `limit` (1-50, default 10).
+- 200 → `VocabSearchResult[]`, best first. For autocomplete or "did you mean". `group` is the diagnosis group (dx) or the drug class (med, fixture vocabulary).
+  ```json
+  [{"domain": "dx", "concept_id": "DX-HF", "preferred_term": "Heart failure, unspecified", "code": "I50.9",
+    "code_system": "ICD10CM", "group": "heart_failure", "matched_on": "abbreviation", "score": 1.0}]
+  ```
+- Uses the real vocabulary (`ma685.normalize.search_vocab`) when installed. Otherwise it uses the small fixture vocabulary in `src/ma685/api/mocks/vocab.json`, whose concept ids are illustrative.
+
+### `POST /normalize/preview`
+- Body: `NormalizePreviewRequest` = `{kind, value, unit?, context?, date_format_hint?}`.
+  - `kind`: `date`, `dx`, `med`, `lab_name`, `lab_value` (context = the lab name), `vital` (context = the measure), `allergen`, `category` (context = the field: `sex`, `language`, `insurance`, `chief_complaint`, `acuity`, ...).
+- 200 → `NormalizePreviewResponse`: `normalized`, `display`, `method`, `confidence`, `status`, `warnings` (e.g. `implausible: hr 400 /min`, `ambiguous date ...`), `candidates`.
+  - Additive: `group` / `group_display` for `kind=dx`, so the UI does not need to parse `display`.
+  ```json
+  {"raw": "cirhosis", "normalized": "DX-CIRR", "display": "Cirrhosis of liver (K74.60)", "method": "fuzzy",
+   "confidence": 0.847, "status": "review", "warnings": [],
+   "candidates": [{"domain": "dx", "concept_id": "DX-CIRR", "preferred_term": "Cirrhosis of liver", "...": "..."}],
+   "group": "chronic_liver_disease", "group_display": "Chronic liver disease (compensated cirrhosis)"}
+  ```
+- For inline feedback while typing. The values are not stored. `/check-diagnosis` re-normalizes the whole entry.
+
+### Mock mode for the diagnosis check
+- `MA685_MOCK=1` serves a deterministic, **rule-based stand-in** (`src/ma685/api/mock_dx.py`), not the model. Its output follows the input:
+  - typos give `review` notes;
+  - missing key inputs give the completeness warning;
+  - non-modeled diagnoses give `in_scope: false`;
+  - late rows are ignored and counted, and change nothing else.
+- Its probabilities are illustrative only. Mock "modeled" groups: pneumonia, heart_failure, copd_asthma, pulmonary_embolism, acs, sepsis, uti, aki, gi_bleed, liver_decompensation (+ other). The real list is `/models` → `classes`.
+
+### Known gap
+- **An RN-confirmed match cannot be sent yet.** The request has no field that says "I confirm concept X for this text". For now the UI replaces the typed text with the chosen `preferred_term` (or code) before re-checking, which then matches exactly. A future additive field (e.g. `confirmed_concept_id` per item) can close this gap.
+
+### Disclaimer (round 2)
+- `/check-diagnosis` returns `disclaimer` in every body. The text comes from `config/decision_support.yaml` (`disclaimer`), currently: "Decision support only. This tool estimates how well the entered chart supports the diagnosis; it does not make or rule out diagnoses. Clinical judgment decides. Research prototype, not for clinical use."
+- Show it on every screen with a result. The `X-MA685-Disclaimer` header (round-1 text) is still sent on every response.
+
 ## Errors (all endpoints)
 
 - Body: `ErrorResponse` = `{"error": ..., "detail": ...}`
@@ -218,6 +438,9 @@
 
 - This is v1. Paths have no prefix.
 - Changes within v1 are **additive only**: new optional request fields, new response fields, new endpoints, or new enum values in `missing_feature_groups`/`n_rows_ignored_after_cutoff`.
+  - Round 2 added: the three diagnosis-check endpoints; `dx_check` in `ModelInfo.task` and in the `/models` filter; `ModelInfo.agreement_thresholds` / `classes`; the dx fields in `Metrics`; `HealthResponse.dx_mode` / `dx_run_id`.
+  - One relaxation: `Metrics` binary fields are now nullable in the schema, but they are always present for binary tasks (enforced by a validator).
+  - Round 2 also added these optional fields: `CheckDiagnosisResponse.out_of_scope_message`, `RNComplication.current_visit`, and `NormalizePreviewResponse.group` / `group_display`.
   - Clients must ignore response fields they do not know.
 - Breaking changes (removing or renaming a field, changing a type or meaning) go to a new `/v2/...` prefix. v1 keeps working during the transition.
 - `model_version` changes whenever models are retrained. Log it alongside any prediction you show.

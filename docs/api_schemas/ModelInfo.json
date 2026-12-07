@@ -1,49 +1,222 @@
 {
   "$defs": {
-    "Metrics": {
+    "AgreementThresholds": {
       "additionalProperties": false,
-      "description": "Point estimates on the test_random split (held-out random patients).",
+      "description": "dx_check agreement thresholds on the calibrated support probability (derived on OOF data).",
       "properties": {
-        "auroc": {
+        "well_supported": {
+          "description": "support_probability >= this: well_supported.",
           "maximum": 1,
           "minimum": 0,
-          "title": "Auroc",
+          "title": "Well Supported",
           "type": "number"
         },
-        "auprc": {
+        "uncertain": {
+          "description": "uncertain if >= this (and below well_supported); below it: not_well_supported.",
           "maximum": 1,
           "minimum": 0,
-          "title": "Auprc",
+          "title": "Uncertain",
           "type": "number"
         },
-        "brier": {
-          "maximum": 1,
-          "minimum": 0,
-          "title": "Brier",
-          "type": "number"
-        },
-        "sensitivity": {
-          "description": "At `threshold`.",
-          "maximum": 1,
-          "minimum": 0,
-          "title": "Sensitivity",
-          "type": "number"
-        },
-        "specificity": {
-          "description": "At `threshold`.",
-          "maximum": 1,
-          "minimum": 0,
-          "title": "Specificity",
-          "type": "number"
+        "derived_on": {
+          "default": "oof",
+          "description": "'oof' (out-of-fold training predictions) or 'config' (defaults).",
+          "title": "Derived On",
+          "type": "string"
         }
       },
       "required": [
-        "auroc",
-        "auprc",
-        "brier",
-        "sensitivity",
-        "specificity"
+        "well_supported",
+        "uncertain"
       ],
+      "title": "AgreementThresholds",
+      "type": "object"
+    },
+    "Metrics": {
+      "additionalProperties": false,
+      "description": "Point estimates on the test_random split (held-out random patients).\n\nBinary tasks always fill auroc..specificity. dx_check (multi-class) leaves those null and fills\nthe dx_check fields instead (see docs/run_outputs.md, v2).",
+      "properties": {
+        "auroc": {
+          "anyOf": [
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Binary tasks: always present.",
+          "title": "Auroc"
+        },
+        "auprc": {
+          "anyOf": [
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Binary tasks: always present.",
+          "title": "Auprc"
+        },
+        "brier": {
+          "anyOf": [
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Binary tasks: always present.",
+          "title": "Brier"
+        },
+        "sensitivity": {
+          "anyOf": [
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "At `threshold`. Binary tasks: always present.",
+          "title": "Sensitivity"
+        },
+        "specificity": {
+          "anyOf": [
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "At `threshold`. Binary tasks: always present.",
+          "title": "Specificity"
+        },
+        "top1_acc": {
+          "anyOf": [
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Argmax = confirmed final group. dx_check only (null for binary tasks).",
+          "title": "Top1 Acc"
+        },
+        "top3_acc": {
+          "anyOf": [
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Final group in the top 3. dx_check only (null for binary tasks).",
+          "title": "Top3 Acc"
+        },
+        "macro_auroc": {
+          "anyOf": [
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "One-vs-rest, macro average. dx_check only (null for binary tasks).",
+          "title": "Macro Auroc"
+        },
+        "agreement_auroc": {
+          "anyOf": [
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "How well support_probability separates correct from incorrect initial diagnoses. dx_check only (null for binary tasks).",
+          "title": "Agreement Auroc"
+        },
+        "alert_rate_when_correct": {
+          "anyOf": [
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Share of correct initial diagnoses shown not_well_supported. dx_check only (null for binary tasks).",
+          "title": "Alert Rate When Correct"
+        },
+        "flag_rate_when_incorrect": {
+          "anyOf": [
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Share of incorrect initial diagnoses shown not_well_supported. dx_check only (null for binary tasks).",
+          "title": "Flag Rate When Incorrect"
+        },
+        "precision_well_supported": {
+          "anyOf": [
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Share of well_supported cases whose initial diagnosis was correct. dx_check only (null for binary tasks).",
+          "title": "Precision Well Supported"
+        }
+      },
       "title": "Metrics",
       "type": "object"
     }
@@ -54,7 +227,8 @@
     "task": {
       "enum": [
         "ed_admit_triage",
-        "readmit30_discharge"
+        "readmit30_discharge",
+        "dx_check"
       ],
       "title": "Task",
       "type": "string"
@@ -93,7 +267,7 @@
       "description": "test_random split metrics."
     },
     "threshold": {
-      "description": "Decision threshold on the calibrated probability.",
+      "description": "Decision threshold on the calibrated probability. dx_check: the well_supported threshold.",
       "maximum": 1,
       "minimum": 0,
       "title": "Threshold",
@@ -121,9 +295,37 @@
       "type": "array"
     },
     "is_default": {
-      "description": "Used by /predict and /explain when `model` is omitted. Exactly one per task.",
+      "description": "Used by /predict and /explain (/check-diagnosis for dx_check) when `model` is omitted. Exactly one per task.",
       "title": "Is Default",
       "type": "boolean"
+    },
+    "agreement_thresholds": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/AgreementThresholds"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "dx_check only: the agreement-level thresholds. Null for binary tasks."
+    },
+    "classes": {
+      "anyOf": [
+        {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "dx_check only: the modeled target groups (plus 'other'). Null for binary tasks.",
+      "title": "Classes"
     }
   },
   "required": [

@@ -1,0 +1,46 @@
+{
+  "request_id": "fe-dx-messy-001",
+  "check_time": "03/14/2026 09:40",
+  "entry": {
+    "demographics": {"birth_date": "02/11/1948", "sex": "F", "language": "English", "insurance": "Medicare"},
+    "current_visit": {"arrival_time": "03/14/2026 08:31", "triage_time": "3/14/2026 8:52 AM",
+                      "chief_complaint": "SOB", "acuity": "ESI 2"},
+    "proposed_diagnosis": "CHF exac",
+    "labs": [
+      {"name": "BNP", "value": "1450", "unit": "pg/mL", "result_time": "03/14/2026 09:15"},
+      {"name": "trop", "value": "<0.01", "unit": "ng/mL", "result_time": "03/14/2026 09:20"},
+      {"name": "WBC", "value": "12.3 H", "result_time": "03/14/2026 09:05"},
+      {"name": "glu", "value": "7.2", "result_time": "03/14/2026 09:05"},
+      {"name": "creat", "value": "1.4", "unit": "mg/dl", "result_time": "03/14/2026 09:05"},
+      {"name": "Na", "value": "131", "unit": "mmol/L", "result_time": "03/14/2026 09:05"},
+      {"name": "K", "value": "4.2", "result_time": "03/14/2026 09:05"},
+      {"name": "hgb", "value": "11.2", "unit": "g/dL", "result_time": "03/14/2026 09:05"},
+      {"name": "lactate", "value": "2.9", "unit": "mmol/L", "order_time": "03/14/2026 09:00",
+       "result_time": "03/14/2026 10:15"},
+      {"name": "D-dimer", "value": "pending"}
+    ],
+    "vitals": [
+      {"measure": "HR", "value": "112", "time": "03/14/2026 08:50"},
+      {"measure": "BP", "value": "158/92", "time": "03/14/2026 08:50"},
+      {"measure": "temp", "value": "100.4 F", "time": "03/14/2026 08:50"},
+      {"measure": "O2 sat", "value": "89%", "time": "03/14/2026 08:50"},
+      {"measure": "RR", "value": "26", "time": "03/14/2026 08:50"},
+      {"measure": "wt", "value": "182", "unit": "lbs"}
+    ],
+    "medications": [
+      {"name": "Lasix", "source": "home", "recorded_time": "11/07/2025 10:00"},
+      {"name": "metoprolol", "source": "home", "recorded_time": "11/07/2025 10:00"},
+      {"name": "eliquis", "source": "home"}
+    ],
+    "allergies": [{"allergen": "PCN", "reaction": "rash", "recorded_time": "2019-05-02"}],
+    "history": [
+      {"diagnosis": "cirhosis", "recorded_time": "06/20/2024"},
+      {"diagnosis": "HTN", "recorded_time": "06/20/2024"},
+      {"diagnosis": "afib", "recorded_time": "03/04/2025"}
+    ],
+    "complications": [{"description": "fell in ED bathroom", "time": "03/14/2026 09:10", "current_visit": true}],
+    "prior_visits": [
+      {"visit_type": "admission", "start": "11/02/2025 14:10", "end": "11/07/2025 11:00", "diagnosis": "CHF (I50.9)"}
+    ]
+  }
+}

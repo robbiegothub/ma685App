@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "MA685 risk prediction API",
-    "description": "Research prototype for MA685 coursework. Not for clinical use. Tasks: ed_admit_triage, readmit30_discharge. See docs/api_contract.md.",
+    "description": "Research prototype for MA685 coursework. Not for clinical use. Primary: POST /check-diagnosis (dx_check decision support; never says a diagnosis is wrong). Secondary: /predict and /explain for ed_admit_triage and readmit30_discharge. See docs/api_contract.md.",
     "version": "0.1.0"
   },
   "paths": {
@@ -54,7 +54,8 @@
                 {
                   "enum": [
                     "ed_admit_triage",
-                    "readmit30_discharge"
+                    "readmit30_discharge",
+                    "dx_check"
                   ],
                   "type": "string"
                 },
@@ -62,10 +63,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Only models for this task.",
+              "description": "Only models for this task (dx_check included).",
               "title": "Task"
             },
-            "description": "Only models for this task."
+            "description": "Only models for this task (dx_check included)."
           }
         ],
         "responses": {
@@ -297,10 +298,256 @@
           }
         }
       }
+    },
+    "/check-diagnosis": {
+      "post": {
+        "tags": [
+          "diagnosis check"
+        ],
+        "summary": "Check Diagnosis",
+        "description": "Decision support for the diagnosis given at this visit: how well does the entered chart support\nit? Never a verdict. See docs/api_contract.md.",
+        "operationId": "check_diagnosis_check_diagnosis_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CheckDiagnosisRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckDiagnosisResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown patient, encounter, or model.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Request failed validation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Server or model error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/vocab/search": {
+      "get": {
+        "tags": [
+          "diagnosis check"
+        ],
+        "summary": "Vocab Search",
+        "operationId": "vocab_search_vocab_search_get",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "Text, abbreviation or code.",
+              "title": "Q"
+            },
+            "description": "Text, abbreviation or code."
+          },
+          {
+            "name": "domain",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "dx",
+                "med",
+                "lab",
+                "allergen"
+              ],
+              "type": "string",
+              "description": "dx | med | lab | allergen.",
+              "default": "dx",
+              "title": "Domain"
+            },
+            "description": "dx | med | lab | allergen."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 50,
+              "minimum": 1,
+              "default": 10,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/VocabSearchResult"
+                  },
+                  "title": "Response Vocab Search Vocab Search Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Request failed validation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Server or model error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/normalize/preview": {
+      "post": {
+        "tags": [
+          "diagnosis check"
+        ],
+        "summary": "Normalize Preview",
+        "description": "Show how one typed value will be read (for inline feedback while the RN types).",
+        "operationId": "normalize_preview_normalize_preview_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NormalizePreviewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NormalizePreviewResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown patient, encounter, or model.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Request failed validation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Server or model error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "AgreementThresholds": {
+        "properties": {
+          "well_supported": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Well Supported",
+            "description": "support_probability >= this: well_supported."
+          },
+          "uncertain": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Uncertain",
+            "description": "uncertain if >= this (and below well_supported); below it: not_well_supported."
+          },
+          "derived_on": {
+            "type": "string",
+            "title": "Derived On",
+            "description": "'oof' (out-of-fold training predictions) or 'config' (defaults).",
+            "default": "oof"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "well_supported",
+          "uncertain"
+        ],
+        "title": "AgreementThresholds",
+        "description": "dx_check agreement thresholds on the calibrated support probability (derived on OOF data)."
+      },
       "AllergyRecord": {
         "properties": {
           "row_id": {
@@ -389,6 +636,318 @@
         ],
         "title": "AllergyRecord",
         "description": "One `allergies`-shaped row. known_time = recorded_time (missing => ignored)."
+      },
+      "Alternative": {
+        "properties": {
+          "group": {
+            "type": "string",
+            "title": "Group"
+          },
+          "display": {
+            "type": "string",
+            "title": "Display"
+          },
+          "probability": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Probability"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "group",
+          "display",
+          "probability"
+        ],
+        "title": "Alternative"
+      },
+      "CheckDiagnosisRequest": {
+        "properties": {
+          "entry": {
+            "$ref": "#/components/schemas/RNEntry"
+          },
+          "check_time": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Check Time",
+            "description": "When the check happens (Date/time as typed: ISO, MM/DD/YYYY, DD/MM/YYYY, '12 Mar 2023 14:05', with or without time and time zone. Ambiguous day/month uses `date_format_hint`, else it is flagged.). Default: now. Rows with a known time at/after it are ignored (leakage guard)."
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "logreg",
+                  "rf",
+                  "lgbm",
+                  "ebm"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model",
+            "description": "Default: best OOF model."
+          },
+          "date_format_hint": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "MDY",
+                  "DMY"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date Format Hint",
+            "description": "Resolves 03/04/2025-style dates."
+          },
+          "top_k_alternatives": {
+            "type": "integer",
+            "maximum": 10.0,
+            "minimum": 1.0,
+            "title": "Top K Alternatives",
+            "default": 3
+          },
+          "top_k_evidence": {
+            "type": "integer",
+            "maximum": 20.0,
+            "minimum": 1.0,
+            "title": "Top K Evidence",
+            "default": 6
+          },
+          "request_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 128
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Request Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "entry"
+        ],
+        "title": "CheckDiagnosisRequest"
+      },
+      "CheckDiagnosisResponse": {
+        "properties": {
+          "request_id": {
+            "type": "string",
+            "title": "Request Id"
+          },
+          "model": {
+            "type": "string",
+            "title": "Model"
+          },
+          "model_version": {
+            "type": "string",
+            "title": "Model Version"
+          },
+          "in_scope": {
+            "type": "boolean",
+            "title": "In Scope",
+            "description": "False if the proposed diagnosis is not one of the modeled groups."
+          },
+          "proposed": {
+            "$ref": "#/components/schemas/ProposedDiagnosis"
+          },
+          "agreement_level": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "well_supported",
+                  "uncertain",
+                  "not_well_supported"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agreement Level",
+            "description": "Null when out of scope."
+          },
+          "agreement_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agreement Label",
+            "description": "Text for the badge (never color alone)."
+          },
+          "support_probability": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Support Probability",
+            "description": "Calibrated P(final group = proposed | chart)."
+          },
+          "alternatives": {
+            "items": {
+              "$ref": "#/components/schemas/Alternative"
+            },
+            "type": "array",
+            "title": "Alternatives",
+            "description": "Top other groups, highest probability first."
+          },
+          "evidence": {
+            "items": {
+              "$ref": "#/components/schemas/EvidenceItem"
+            },
+            "type": "array",
+            "title": "Evidence",
+            "description": "Features that most support/contradict the proposal."
+          },
+          "evidence_scale": {
+            "type": "string",
+            "enum": [
+              "logodds",
+              "probability"
+            ],
+            "title": "Evidence Scale"
+          },
+          "completeness": {
+            "$ref": "#/components/schemas/Completeness"
+          },
+          "normalization_notes": {
+            "items": {
+              "$ref": "#/components/schemas/NormalizationNote"
+            },
+            "type": "array",
+            "title": "Normalization Notes"
+          },
+          "needs_confirmation": {
+            "type": "boolean",
+            "title": "Needs Confirmation",
+            "description": "True if any entered value needs the RN to confirm it."
+          },
+          "heavy_normalization": {
+            "type": "boolean",
+            "title": "Heavy Normalization",
+            "description": "True if many values needed non-exact matching."
+          },
+          "rows_ignored_after_cutoff": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Rows Ignored After Cutoff"
+          },
+          "cutoff_time": {
+            "type": "string",
+            "title": "Cutoff Time",
+            "description": "ISO local time used as the leakage cutoff."
+          },
+          "disclaimer": {
+            "type": "string",
+            "title": "Disclaimer"
+          },
+          "out_of_scope_message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Out Of Scope Message",
+            "description": "Set when in_scope is false: the text to show instead of an agreement level (config/decision_support.yaml out_of_scope_message). Null when in scope."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "request_id",
+          "model",
+          "model_version",
+          "in_scope",
+          "proposed",
+          "alternatives",
+          "evidence",
+          "evidence_scale",
+          "completeness",
+          "normalization_notes",
+          "needs_confirmation",
+          "heavy_normalization",
+          "rows_ignored_after_cutoff",
+          "cutoff_time",
+          "disclaimer"
+        ],
+        "title": "CheckDiagnosisResponse"
+      },
+      "Completeness": {
+        "properties": {
+          "score": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Score",
+            "description": "Fraction of key fields present."
+          },
+          "missing_key_fields": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Missing Key Fields"
+          },
+          "warning": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Warning"
+          },
+          "confidence_reduced": {
+            "type": "boolean",
+            "title": "Confidence Reduced",
+            "description": "True if the agreement level was moved toward 'uncertain'."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "score",
+          "missing_key_fields",
+          "confidence_reduced"
+        ],
+        "title": "Completeness"
       },
       "ComplicationRecord": {
         "properties": {
@@ -837,6 +1396,12 @@
                   "fall_injury",
                   "altered_mental_status",
                   "weakness",
+                  "syncope",
+                  "urinary_symptoms",
+                  "skin_infection",
+                  "gi_bleeding",
+                  "nausea_vomiting",
+                  "hyperglycemia",
                   "other",
                   "unknown"
                 ]
@@ -971,6 +1536,54 @@
         ],
         "title": "ErrorResponse",
         "description": "Body of every non-2xx response."
+      },
+      "EvidenceItem": {
+        "properties": {
+          "feature": {
+            "type": "string",
+            "title": "Feature",
+            "description": "Model feature name, e.g. 'lab_wbc_max'."
+          },
+          "text": {
+            "type": "string",
+            "title": "Text",
+            "description": "Plain language, e.g. 'WBC elevated (15.2 x10^3/uL): supports'."
+          },
+          "value_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value Text",
+            "description": "Value with unit as shown to the RN."
+          },
+          "contribution": {
+            "type": "number",
+            "title": "Contribution",
+            "description": "Signed contribution toward the PROPOSED group (model scale)."
+          },
+          "direction": {
+            "type": "string",
+            "enum": [
+              "supports",
+              "contradicts"
+            ],
+            "title": "Direction"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "feature",
+          "text",
+          "contribution",
+          "direction"
+        ],
+        "title": "EvidenceItem"
       },
       "ExplainResponse": {
         "properties": {
@@ -1178,6 +1791,34 @@
           "disclaimer": {
             "type": "string",
             "title": "Disclaimer"
+          },
+          "dx_mode": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "mock",
+                  "model"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dx Mode",
+            "description": "What serves /check-diagnosis: 'model' = a trained dx_check run, 'mock' = fixtures (also when the binary models are real but no dx_check run exists)."
+          },
+          "dx_run_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dx Run Id",
+            "description": "Run folder serving dx_check; null in mock mode."
           }
         },
         "additionalProperties": false,
@@ -1515,49 +2156,178 @@
       "Metrics": {
         "properties": {
           "auroc": {
-            "type": "number",
-            "maximum": 1.0,
-            "minimum": 0.0,
-            "title": "Auroc"
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Auroc",
+            "description": "Binary tasks: always present."
           },
           "auprc": {
-            "type": "number",
-            "maximum": 1.0,
-            "minimum": 0.0,
-            "title": "Auprc"
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Auprc",
+            "description": "Binary tasks: always present."
           },
           "brier": {
-            "type": "number",
-            "maximum": 1.0,
-            "minimum": 0.0,
-            "title": "Brier"
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Brier",
+            "description": "Binary tasks: always present."
           },
           "sensitivity": {
-            "type": "number",
-            "maximum": 1.0,
-            "minimum": 0.0,
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Sensitivity",
-            "description": "At `threshold`."
+            "description": "At `threshold`. Binary tasks: always present."
           },
           "specificity": {
-            "type": "number",
-            "maximum": 1.0,
-            "minimum": 0.0,
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Specificity",
-            "description": "At `threshold`."
+            "description": "At `threshold`. Binary tasks: always present."
+          },
+          "top1_acc": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Top1 Acc",
+            "description": "Argmax = confirmed final group. dx_check only (null for binary tasks)."
+          },
+          "top3_acc": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Top3 Acc",
+            "description": "Final group in the top 3. dx_check only (null for binary tasks)."
+          },
+          "macro_auroc": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Macro Auroc",
+            "description": "One-vs-rest, macro average. dx_check only (null for binary tasks)."
+          },
+          "agreement_auroc": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agreement Auroc",
+            "description": "How well support_probability separates correct from incorrect initial diagnoses. dx_check only (null for binary tasks)."
+          },
+          "alert_rate_when_correct": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Alert Rate When Correct",
+            "description": "Share of correct initial diagnoses shown not_well_supported. dx_check only (null for binary tasks)."
+          },
+          "flag_rate_when_incorrect": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Flag Rate When Incorrect",
+            "description": "Share of incorrect initial diagnoses shown not_well_supported. dx_check only (null for binary tasks)."
+          },
+          "precision_well_supported": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Precision Well Supported",
+            "description": "Share of well_supported cases whose initial diagnosis was correct. dx_check only (null for binary tasks)."
           }
         },
         "additionalProperties": false,
         "type": "object",
-        "required": [
-          "auroc",
-          "auprc",
-          "brier",
-          "sensitivity",
-          "specificity"
-        ],
         "title": "Metrics",
-        "description": "Point estimates on the test_random split (held-out random patients)."
+        "description": "Point estimates on the test_random split (held-out random patients).\n\nBinary tasks always fill auroc..specificity. dx_check (multi-class) leaves those null and fills\nthe dx_check fields instead (see docs/run_outputs.md, v2)."
       },
       "ModelInfo": {
         "properties": {
@@ -1565,7 +2335,8 @@
             "type": "string",
             "enum": [
               "ed_admit_triage",
-              "readmit30_discharge"
+              "readmit30_discharge",
+              "dx_check"
             ],
             "title": "Task"
           },
@@ -1607,7 +2378,7 @@
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Threshold",
-            "description": "Decision threshold on the calibrated probability."
+            "description": "Decision threshold on the calibrated probability. dx_check: the well_supported threshold."
           },
           "threshold_policy": {
             "type": "string",
@@ -1633,7 +2404,33 @@
           "is_default": {
             "type": "boolean",
             "title": "Is Default",
-            "description": "Used by /predict and /explain when `model` is omitted. Exactly one per task."
+            "description": "Used by /predict and /explain (/check-diagnosis for dx_check) when `model` is omitted. Exactly one per task."
+          },
+          "agreement_thresholds": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AgreementThresholds"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "dx_check only: the agreement-level thresholds. Null for binary tasks."
+          },
+          "classes": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Classes",
+            "description": "dx_check only: the modeled target groups (plus 'other'). Null for binary tasks."
           }
         },
         "additionalProperties": false,
@@ -1653,6 +2450,246 @@
         ],
         "title": "ModelInfo",
         "description": "One trained (task, model) pair."
+      },
+      "NormalizationNote": {
+        "properties": {
+          "field": {
+            "type": "string",
+            "title": "Field",
+            "description": "e.g. 'proposed_diagnosis', 'labs[2].unit', 'history[0].diagnosis'."
+          },
+          "raw_value": {
+            "type": "string",
+            "title": "Raw Value"
+          },
+          "normalized_value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Normalized Value"
+          },
+          "display": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Display",
+            "description": "Human-readable normalized value."
+          },
+          "method": {
+            "type": "string",
+            "title": "Method"
+          },
+          "confidence": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Confidence"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "review",
+              "unmapped",
+              "rejected",
+              "confirmed"
+            ],
+            "title": "Status"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "description": "e.g. \"We read 'cirhosis' as cirrhosis. Please confirm.\""
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "field",
+          "raw_value",
+          "method",
+          "confidence",
+          "status",
+          "message"
+        ],
+        "title": "NormalizationNote"
+      },
+      "NormalizePreviewRequest": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "date",
+              "dx",
+              "med",
+              "lab_name",
+              "lab_value",
+              "vital",
+              "allergen",
+              "category"
+            ],
+            "title": "Kind"
+          },
+          "value": {
+            "type": "string",
+            "title": "Value"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          },
+          "context": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Context",
+            "description": "e.g. the vital measure or lab name for unit checks, or the category field (sex, language, ...)."
+          },
+          "date_format_hint": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "MDY",
+                  "DMY"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date Format Hint"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind",
+          "value"
+        ],
+        "title": "NormalizePreviewRequest"
+      },
+      "NormalizePreviewResponse": {
+        "properties": {
+          "raw": {
+            "type": "string",
+            "title": "Raw"
+          },
+          "normalized": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Normalized"
+          },
+          "display": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Display",
+            "description": "What to show back, e.g. 'Mar 4, 2025 14:05' or 'Cirrhosis of liver (K74.60)' or '38.4 degC'."
+          },
+          "method": {
+            "type": "string",
+            "title": "Method"
+          },
+          "confidence": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Confidence"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "review",
+              "unmapped",
+              "rejected",
+              "confirmed"
+            ],
+            "title": "Status"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Warnings",
+            "description": "e.g. 'implausible: HR 400', 'ambiguous date'."
+          },
+          "candidates": {
+            "items": {
+              "$ref": "#/components/schemas/VocabSearchResult"
+            },
+            "type": "array",
+            "title": "Candidates"
+          },
+          "group": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Group",
+            "description": "kind=dx only: the diagnosis group id of the match (config/diagnosis_targets.yaml id, or a history group)."
+          },
+          "group_display": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Group Display",
+            "description": "kind=dx only: readable name of `group`, e.g. 'Heart failure exacerbation'."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "raw",
+          "method",
+          "confidence",
+          "status"
+        ],
+        "title": "NormalizePreviewResponse"
       },
       "PatientRecord": {
         "properties": {
@@ -1965,6 +3002,612 @@
         ],
         "title": "PredictResponse"
       },
+      "ProposedDiagnosis": {
+        "properties": {
+          "raw": {
+            "type": "string",
+            "title": "Raw"
+          },
+          "concept_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Concept Id"
+          },
+          "preferred_term": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preferred Term"
+          },
+          "icd10": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Icd10"
+          },
+          "group": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Group",
+            "description": "Target group id (config/diagnosis_targets.yaml) or null."
+          },
+          "group_display": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Group Display"
+          },
+          "match_method": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Match Method"
+          },
+          "match_confidence": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Match Confidence"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "raw"
+        ],
+        "title": "ProposedDiagnosis"
+      },
+      "RNAllergy": {
+        "properties": {
+          "allergen": {
+            "type": "string",
+            "title": "Allergen",
+            "description": "e.g. 'PCN', 'penicillin', 'sulfa', 'peanuts'."
+          },
+          "reaction": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reaction"
+          },
+          "severity": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Severity"
+          },
+          "recorded_time": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recorded Time",
+            "description": "Date/time as typed: ISO, MM/DD/YYYY, DD/MM/YYYY, '12 Mar 2023 14:05', with or without time and time zone. Ambiguous day/month uses `date_format_hint`, else it is flagged."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "allergen"
+        ],
+        "title": "RNAllergy"
+      },
+      "RNComplication": {
+        "properties": {
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "time": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Time",
+            "description": "Date/time as typed: ISO, MM/DD/YYYY, DD/MM/YYYY, '12 Mar 2023 14:05', with or without time and time zone. Ambiguous day/month uses `date_format_hint`, else it is flagged."
+          },
+          "current_visit": {
+            "type": "boolean",
+            "title": "Current Visit",
+            "description": "True if it happened during THIS visit. For dx_check, current-visit complications are never model inputs; they are shown back in normalization_notes.",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "description"
+        ],
+        "title": "RNComplication"
+      },
+      "RNCurrentVisit": {
+        "properties": {
+          "arrival_time": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Arrival Time",
+            "description": "Date/time as typed: ISO, MM/DD/YYYY, DD/MM/YYYY, '12 Mar 2023 14:05', with or without time and time zone. Ambiguous day/month uses `date_format_hint`, else it is flagged."
+          },
+          "triage_time": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Triage Time",
+            "description": "Date/time as typed: ISO, MM/DD/YYYY, DD/MM/YYYY, '12 Mar 2023 14:05', with or without time and time zone. Ambiguous day/month uses `date_format_hint`, else it is flagged."
+          },
+          "chief_complaint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Chief Complaint",
+            "description": "Free text, e.g. 'SOB', 'chest pain'."
+          },
+          "acuity": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Acuity",
+            "description": "ESI 1-5 (text or number)."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "RNCurrentVisit"
+      },
+      "RNDemographics": {
+        "properties": {
+          "birth_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Birth Date",
+            "description": "Date/time as typed: ISO, MM/DD/YYYY, DD/MM/YYYY, '12 Mar 2023 14:05', with or without time and time zone. Ambiguous day/month uses `date_format_hint`, else it is flagged."
+          },
+          "age_years": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 120.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Age Years",
+            "description": "Used if birth_date is missing."
+          },
+          "sex": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sex",
+            "description": "Free text, e.g. 'F', 'female', 'male'."
+          },
+          "race": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Race"
+          },
+          "ethnicity": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ethnicity"
+          },
+          "language": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language"
+          },
+          "insurance": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Insurance"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "RNDemographics"
+      },
+      "RNEntry": {
+        "properties": {
+          "demographics": {
+            "$ref": "#/components/schemas/RNDemographics"
+          },
+          "current_visit": {
+            "$ref": "#/components/schemas/RNCurrentVisit"
+          },
+          "proposed_diagnosis": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Proposed Diagnosis",
+            "description": "The diagnosis given for this visit: free text, abbreviation or ICD-10 code."
+          },
+          "labs": {
+            "items": {
+              "$ref": "#/components/schemas/RNLab"
+            },
+            "type": "array",
+            "title": "Labs"
+          },
+          "vitals": {
+            "items": {
+              "$ref": "#/components/schemas/RNVital"
+            },
+            "type": "array",
+            "title": "Vitals"
+          },
+          "medications": {
+            "items": {
+              "$ref": "#/components/schemas/RNMedication"
+            },
+            "type": "array",
+            "title": "Medications"
+          },
+          "allergies": {
+            "items": {
+              "$ref": "#/components/schemas/RNAllergy"
+            },
+            "type": "array",
+            "title": "Allergies"
+          },
+          "history": {
+            "items": {
+              "$ref": "#/components/schemas/RNHistoryItem"
+            },
+            "type": "array",
+            "title": "History"
+          },
+          "complications": {
+            "items": {
+              "$ref": "#/components/schemas/RNComplication"
+            },
+            "type": "array",
+            "title": "Complications"
+          },
+          "prior_visits": {
+            "items": {
+              "$ref": "#/components/schemas/RNPriorVisit"
+            },
+            "type": "array",
+            "title": "Prior Visits"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "proposed_diagnosis"
+        ],
+        "title": "RNEntry",
+        "description": "Everything the RN entered. All 7 variable groups plus the proposed diagnosis."
+      },
+      "RNHistoryItem": {
+        "properties": {
+          "diagnosis": {
+            "type": "string",
+            "title": "Diagnosis",
+            "description": "Free text or ICD-10 code, e.g. 'CHF', 'cirrhosis', 'E11.9'."
+          },
+          "recorded_time": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recorded Time",
+            "description": "Date/time as typed: ISO, MM/DD/YYYY, DD/MM/YYYY, '12 Mar 2023 14:05', with or without time and time zone. Ambiguous day/month uses `date_format_hint`, else it is flagged."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "diagnosis"
+        ],
+        "title": "RNHistoryItem",
+        "description": "Prior diagnosis / problem-list entry (history). Allowed as a feature if recorded before check_time."
+      },
+      "RNLab": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "Lab name, abbreviation or LOINC, e.g. 'WBC', 'trop', '6690-2'."
+          },
+          "value": {
+            "type": "string",
+            "title": "Value",
+            "description": "As typed: '12.3', '<0.5', '>1000', '12.3 H', 'pending'."
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit",
+            "description": "e.g. 'mg/dL', 'mmol/L'. Converted to the contract unit."
+          },
+          "result_time": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Result Time",
+            "description": "Date/time as typed: ISO, MM/DD/YYYY, DD/MM/YYYY, '12 Mar 2023 14:05', with or without time and time zone. Ambiguous day/month uses `date_format_hint`, else it is flagged. Missing => assumed known 1 s before check_time (method assumed_time:check_time, with a note), so it is used. A value like 'pending' is never a result."
+          },
+          "order_time": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Order Time",
+            "description": "Date/time as typed: ISO, MM/DD/YYYY, DD/MM/YYYY, '12 Mar 2023 14:05', with or without time and time zone. Ambiguous day/month uses `date_format_hint`, else it is flagged."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "value"
+        ],
+        "title": "RNLab"
+      },
+      "RNMedication": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "Drug name, brand, abbreviation or RxNorm, e.g. 'metoprolol', 'Lasix'."
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source",
+            "description": "home | ordered | administered.",
+            "default": "home"
+          },
+          "recorded_time": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recorded Time",
+            "description": "Date/time as typed: ISO, MM/DD/YYYY, DD/MM/YYYY, '12 Mar 2023 14:05', with or without time and time zone. Ambiguous day/month uses `date_format_hint`, else it is flagged."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "RNMedication"
+      },
+      "RNPriorVisit": {
+        "properties": {
+          "visit_type": {
+            "type": "string",
+            "title": "Visit Type",
+            "description": "ED | inpatient | outpatient (free text accepted)."
+          },
+          "start": {
+            "type": "string",
+            "title": "Start",
+            "description": "Date/time as typed: ISO, MM/DD/YYYY, DD/MM/YYYY, '12 Mar 2023 14:05', with or without time and time zone. Ambiguous day/month uses `date_format_hint`, else it is flagged."
+          },
+          "end": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End",
+            "description": "Date/time as typed: ISO, MM/DD/YYYY, DD/MM/YYYY, '12 Mar 2023 14:05', with or without time and time zone. Ambiguous day/month uses `date_format_hint`, else it is flagged."
+          },
+          "diagnosis": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Diagnosis",
+            "description": "Final diagnosis of that visit, if known."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "visit_type",
+          "start"
+        ],
+        "title": "RNPriorVisit"
+      },
+      "RNVital": {
+        "properties": {
+          "measure": {
+            "type": "string",
+            "title": "Measure",
+            "description": "e.g. 'HR', 'heart rate', 'BP', 'temp', 'SpO2', 'weight'."
+          },
+          "value": {
+            "type": "string",
+            "title": "Value",
+            "description": "As typed; BP may be '120/80'; temp '101.2 F'."
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit",
+            "description": "e.g. 'F', 'C', 'lb', 'kg', '%'."
+          },
+          "time": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Time",
+            "description": "Date/time as typed: ISO, MM/DD/YYYY, DD/MM/YYYY, '12 Mar 2023 14:05', with or without time and time zone. Ambiguous day/month uses `date_format_hint`, else it is flagged."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "measure",
+          "value"
+        ],
+        "title": "RNVital"
+      },
       "VitalRecord": {
         "properties": {
           "row_id": {
@@ -2067,6 +3710,88 @@
         ],
         "title": "VitalRecord",
         "description": "One `vitals`-shaped row. known_time = charttime (missing => ignored)."
+      },
+      "VocabSearchResult": {
+        "properties": {
+          "domain": {
+            "type": "string",
+            "enum": [
+              "dx",
+              "med",
+              "lab",
+              "allergen"
+            ],
+            "title": "Domain"
+          },
+          "concept_id": {
+            "type": "string",
+            "title": "Concept Id"
+          },
+          "preferred_term": {
+            "type": "string",
+            "title": "Preferred Term"
+          },
+          "code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code",
+            "description": "ICD-10 / RxNorm / LOINC code."
+          },
+          "code_system": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "ICD10CM",
+                  "RXNORM",
+                  "LOINC"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code System"
+          },
+          "group": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Group"
+          },
+          "matched_on": {
+            "type": "string",
+            "title": "Matched On",
+            "description": "What matched the query: preferred, synonym, abbreviation, code, fuzzy."
+          },
+          "score": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Score"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "domain",
+          "concept_id",
+          "preferred_term",
+          "matched_on",
+          "score"
+        ],
+        "title": "VocabSearchResult"
       }
     }
   }

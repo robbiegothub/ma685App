@@ -39,6 +39,36 @@
     "disclaimer": {
       "title": "Disclaimer",
       "type": "string"
+    },
+    "dx_mode": {
+      "anyOf": [
+        {
+          "enum": [
+            "mock",
+            "model"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "What serves /check-diagnosis: 'model' = a trained dx_check run, 'mock' = fixtures (also when the binary models are real but no dx_check run exists).",
+      "title": "Dx Mode"
+    },
+    "dx_run_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Run folder serving dx_check; null in mock mode.",
+      "title": "Dx Run Id"
     }
   },
   "required": [

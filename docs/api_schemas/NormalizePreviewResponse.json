@@ -1,0 +1,191 @@
+{
+  "$defs": {
+    "VocabSearchResult": {
+      "additionalProperties": false,
+      "properties": {
+        "domain": {
+          "enum": [
+            "dx",
+            "med",
+            "lab",
+            "allergen"
+          ],
+          "title": "Domain",
+          "type": "string"
+        },
+        "concept_id": {
+          "title": "Concept Id",
+          "type": "string"
+        },
+        "preferred_term": {
+          "title": "Preferred Term",
+          "type": "string"
+        },
+        "code": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "ICD-10 / RxNorm / LOINC code.",
+          "title": "Code"
+        },
+        "code_system": {
+          "anyOf": [
+            {
+              "enum": [
+                "ICD10CM",
+                "RXNORM",
+                "LOINC"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Code System"
+        },
+        "group": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Group"
+        },
+        "matched_on": {
+          "description": "What matched the query: preferred, synonym, abbreviation, code, fuzzy.",
+          "title": "Matched On",
+          "type": "string"
+        },
+        "score": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Score",
+          "type": "number"
+        }
+      },
+      "required": [
+        "domain",
+        "concept_id",
+        "preferred_term",
+        "matched_on",
+        "score"
+      ],
+      "title": "VocabSearchResult",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "raw": {
+      "title": "Raw",
+      "type": "string"
+    },
+    "normalized": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Normalized"
+    },
+    "display": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "What to show back, e.g. 'Mar 4, 2025 14:05' or 'Cirrhosis of liver (K74.60)' or '38.4 degC'.",
+      "title": "Display"
+    },
+    "method": {
+      "title": "Method",
+      "type": "string"
+    },
+    "confidence": {
+      "maximum": 1,
+      "minimum": 0,
+      "title": "Confidence",
+      "type": "number"
+    },
+    "status": {
+      "enum": [
+        "auto",
+        "review",
+        "unmapped",
+        "rejected",
+        "confirmed"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "warnings": {
+      "description": "e.g. 'implausible: HR 400', 'ambiguous date'.",
+      "items": {
+        "type": "string"
+      },
+      "title": "Warnings",
+      "type": "array"
+    },
+    "candidates": {
+      "items": {
+        "$ref": "#/$defs/VocabSearchResult"
+      },
+      "title": "Candidates",
+      "type": "array"
+    },
+    "group": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "kind=dx only: the diagnosis group id of the match (config/diagnosis_targets.yaml id, or a history group).",
+      "title": "Group"
+    },
+    "group_display": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "kind=dx only: readable name of `group`, e.g. 'Heart failure exacerbation'.",
+      "title": "Group Display"
+    }
+  },
+  "required": [
+    "raw",
+    "method",
+    "confidence",
+    "status"
+  ],
+  "title": "NormalizePreviewResponse",
+  "type": "object"
+}

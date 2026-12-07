@@ -1,0 +1,70 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "kind": {
+      "enum": [
+        "date",
+        "dx",
+        "med",
+        "lab_name",
+        "lab_value",
+        "vital",
+        "allergen",
+        "category"
+      ],
+      "title": "Kind",
+      "type": "string"
+    },
+    "value": {
+      "title": "Value",
+      "type": "string"
+    },
+    "unit": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Unit"
+    },
+    "context": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "e.g. the vital measure or lab name for unit checks, or the category field (sex, language, ...).",
+      "title": "Context"
+    },
+    "date_format_hint": {
+      "anyOf": [
+        {
+          "enum": [
+            "MDY",
+            "DMY"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Date Format Hint"
+    }
+  },
+  "required": [
+    "kind",
+    "value"
+  ],
+  "title": "NormalizePreviewRequest",
+  "type": "object"
+}

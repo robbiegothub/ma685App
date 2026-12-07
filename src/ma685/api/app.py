@@ -20,9 +20,13 @@ from pydantic import BaseModel, ValidationError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from .. import DISCLAIMER, REPO_ROOT, __version__
+from .dx_schemas import (
+    CheckDiagnosisRequest, CheckDiagnosisResponse, NormalizePreviewRequest, NormalizePreviewResponse,
+    VocabDomain, VocabSearchResult,
+)
 from .schemas import (
     EXPORTED_MODELS, ErrorResponse, ExplainResponse, HealthResponse, InvalidInputError, ModelInfo,
-    ModelName, NotFoundError, PatientRecord, PredictRequest, PredictResponse, TaskName,
+    ModelName, ModelTaskName, NotFoundError, PatientRecord, PredictRequest, PredictResponse, TaskName,
 )
 from .service import PredictionService
 
@@ -33,7 +37,11 @@ CORS_ORIGINS = [
     f"http://{host}:{port}" for port in (3000, 5173, 8501) for host in ("localhost", "127.0.0.1")
 ]
 SCHEMA_DIR = REPO_ROOT / "docs" / "api_schemas"
-_REQUEST_MODELS = (PredictRequest, PatientRecord)  # exported in validation mode; others in serialization mode
+#: Round-2 models exported to docs/api_schemas (in addition to schemas.EXPORTED_MODELS).
+DX_EXPORTED_MODELS = (CheckDiagnosisRequest, CheckDiagnosisResponse, VocabSearchResult, NormalizePreviewRequest,
+                      NormalizePreviewResponse)
+# exported in validation mode; others in serialization mode
+_REQUEST_MODELS = (PredictRequest, PatientRecord, CheckDiagnosisRequest, NormalizePreviewRequest)
 
 _ERRORS = {
     404: {"model": ErrorResponse, "description": "Unknown patient, encounter, or model."},
@@ -93,9 +101,20 @@ def create_app(service: PredictionService | None = None) -> FastAPI:
     app = FastAPI(
         title="MA685 risk prediction API",
         version=__version__,
-        description=f"{DISCLAIMER} Tasks: ed_admit_triage, readmit30_discharge. See docs/api_contract.md.",
+        description=f"{DISCLAIMER} Primary: POST /check-diagnosis (dx_check decision support; never says a "
+                    "diagnosis is wrong). Secondary: /predict and /explain for ed_admit_triage and "
+                    "readmit30_discharge. See docs/api_contract.md.",
     )
     app.state.service = service
+    # Round-2 endpoints: a service written before round 2 may lack them; serve them from mocks then.
+    if all(hasattr(service, m) for m in ("check_diagnosis", "vocab_search", "normalize_preview")):
+        dx_service = service
+    else:
+        from .mock import MockService
+
+        log.warning("%s lacks the round-2 methods; /check-diagnosis, /vocab/search and /normalize/preview "
+                    "serve mocks", type(service).__name__)
+        dx_service = MockService()
     app.add_middleware(
         CORSMiddleware, allow_origins=CORS_ORIGINS, allow_methods=["GET", "POST", "OPTIONS"],
         allow_headers=["*"], expose_headers=[DISCLAIMER_HEADER],
@@ -138,7 +157,8 @@ def create_app(service: PredictionService | None = None) -> FastAPI:
 
     @app.get("/models", response_model=list[ModelInfo], responses={422: _ERRORS[422], 500: _ERRORS[500]},
              tags=["meta"])
-    def list_models(task: Optional[TaskName] = Query(None, description="Only models for this task.")):  # type: ignore[valid-type]
+    def list_models(task: Optional[ModelTaskName] = Query(None, description="Only models for this task "  # type: ignore[valid-type]
+                                                                           "(dx_check included).")):
         data, err = _call(service.list_models)
         if err:
             return err
@@ -183,6 +203,48 @@ def create_app(service: PredictionService | None = None) -> FastAPI:
         out, err = _check(ExplainResponse, data)
         return err or out
 
+    # ------------------------------------------------------------------ round 2: diagnosis check
+    @app.post("/check-diagnosis", response_model=CheckDiagnosisResponse, responses=_ERRORS,
+              tags=["diagnosis check"])
+    def check_diagnosis(req: CheckDiagnosisRequest):
+        """Decision support for the diagnosis given at this visit: how well does the entered chart support
+        it? Never a verdict. See docs/api_contract.md."""
+        payload = req.model_dump()
+        payload["request_id"] = req.request_id or uuid.uuid4().hex
+        data, err = _call(dx_service.check_diagnosis, payload)
+        if err:
+            return err
+        out, err = _check(CheckDiagnosisResponse, data)
+        return err or out
+
+    @app.get("/vocab/search", response_model=list[VocabSearchResult],
+             responses={422: _ERRORS[422], 500: _ERRORS[500]}, tags=["diagnosis check"])
+    def vocab_search(
+        q: str = Query(..., min_length=1, max_length=200, description="Text, abbreviation or code."),
+        domain: VocabDomain = Query("dx", description="dx | med | lab | allergen."),  # type: ignore[valid-type]
+        limit: int = Query(10, ge=1, le=50),
+    ):
+        data, err = _call(dx_service.vocab_search, q, domain, limit)
+        if err:
+            return err
+        out = []
+        for d in data[:limit]:
+            r, err = _check(VocabSearchResult, d)
+            if err:
+                return err
+            out.append(r)
+        return out
+
+    @app.post("/normalize/preview", response_model=NormalizePreviewResponse, responses=_ERRORS,
+              tags=["diagnosis check"])
+    def normalize_preview(req: NormalizePreviewRequest):
+        """Show how one typed value will be read (for inline feedback while the RN types)."""
+        data, err = _call(dx_service.normalize_preview, req.model_dump())
+        if err:
+            return err
+        out, err = _check(NormalizePreviewResponse, data)
+        return err or out
+
     return app
 
 
@@ -194,7 +256,7 @@ def render_schemas() -> dict[str, str]:
         return json.dumps(obj, indent=2, ensure_ascii=False) + "\n"
 
     files = {}
-    for m in EXPORTED_MODELS:
+    for m in (*EXPORTED_MODELS, *DX_EXPORTED_MODELS):
         mode = "validation" if m in _REQUEST_MODELS else "serialization"
         files[f"{m.__name__}.json"] = dump(m.model_json_schema(mode=mode))
     files["openapi.json"] = dump(create_app(MockService()).openapi())

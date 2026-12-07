@@ -1,0 +1,85 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "domain": {
+      "enum": [
+        "dx",
+        "med",
+        "lab",
+        "allergen"
+      ],
+      "title": "Domain",
+      "type": "string"
+    },
+    "concept_id": {
+      "title": "Concept Id",
+      "type": "string"
+    },
+    "preferred_term": {
+      "title": "Preferred Term",
+      "type": "string"
+    },
+    "code": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "ICD-10 / RxNorm / LOINC code.",
+      "title": "Code"
+    },
+    "code_system": {
+      "anyOf": [
+        {
+          "enum": [
+            "ICD10CM",
+            "RXNORM",
+            "LOINC"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Code System"
+    },
+    "group": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Group"
+    },
+    "matched_on": {
+      "description": "What matched the query: preferred, synonym, abbreviation, code, fuzzy.",
+      "title": "Matched On",
+      "type": "string"
+    },
+    "score": {
+      "maximum": 1,
+      "minimum": 0,
+      "title": "Score",
+      "type": "number"
+    }
+  },
+  "required": [
+    "domain",
+    "concept_id",
+    "preferred_term",
+    "matched_on",
+    "score"
+  ],
+  "title": "VocabSearchResult",
+  "type": "object"
+}

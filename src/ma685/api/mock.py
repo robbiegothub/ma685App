@@ -7,6 +7,8 @@ Behavior
   different (but repeatable) answers. With `patient`, the cutoff, n_rows_ignored_after_cutoff and
   missing_feature_groups are computed from the submitted rows with the contract known_time rules.
 - /explain: known patients/encounters are listed in mocks/encounters.json; others give NotFoundError.
+- /check-diagnosis: a rule-based, input-dependent stand-in (api/mock_dx.py). /vocab/search and
+  /normalize/preview: the real ma685.normalize when importable, else the fixture vocabulary (mocks/vocab.json).
 
 The explanation is the fixture's, adapted to the model's method/scale. It is NOT consistent with the
 hashed probability. Mock data is synthetic.
@@ -126,7 +128,24 @@ class MockService:
 
     # ---------------------------------------------------------------- protocol
     def health(self) -> dict:
-        return {**self._health, "mode": "mock", "version": __version__, "run_id": None, "disclaimer": DISCLAIMER}
+        return {**self._health, "mode": "mock", "version": __version__, "run_id": None, "disclaimer": DISCLAIMER,
+                "dx_mode": "mock", "dx_run_id": None}
+
+    # ---- round 2: diagnosis check (api/mock_dx.py). vocab/preview use the real normalizer if importable.
+    def check_diagnosis(self, request: dict) -> dict:
+        from . import mock_dx
+
+        return mock_dx.check(request)
+
+    def vocab_search(self, q: str, domain: str, limit: int) -> list[dict]:
+        from .dx_common import vocab_search
+
+        return vocab_search(q, domain, limit, strict=False)
+
+    def normalize_preview(self, request: dict) -> dict:
+        from .dx_common import normalize_preview
+
+        return normalize_preview(request, strict=False)
 
     def list_models(self) -> list[dict]:
         return copy.deepcopy(self._models)

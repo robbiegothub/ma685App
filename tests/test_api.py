@@ -8,7 +8,7 @@ from ma685 import DISCLAIMER
 from ma685.api import schemas as S
 from ma685.api.app import DISCLAIMER_HEADER, SCHEMA_DIR, create_app, render_schemas
 from ma685.api.mock import MockService, load_fixture
-from ma685.api.service import MODELS, TASKS
+from ma685.api.service import ALL_TASKS, MODELS, TASKS
 from ma685.contract.spec import TABLES
 
 KNOWN = {"ed_admit_triage": ("SYN-P00017", "SYN-E000231"), "readmit30_discharge": ("SYN-P00017", "SYN-E000232")}
@@ -49,9 +49,9 @@ def test_fixture_validates(name, model):
 
 def test_models_fixture_covers_every_task_model_with_one_default():
     infos = [S.ModelInfo.model_validate(m) for m in load_fixture("models.json")]
-    assert {(m.task, m.model) for m in infos} == {(t, m) for t in TASKS for m in MODELS}
-    assert len(infos) == len(TASKS) * len(MODELS)
-    for t in TASKS:
+    assert {(m.task, m.model) for m in infos} == {(t, m) for t in ALL_TASKS for m in MODELS}
+    assert len(infos) == len(ALL_TASKS) * len(MODELS)
+    for t in ALL_TASKS:
         assert sum(m.is_default for m in infos if m.task == t) == 1
 
 
@@ -73,7 +73,9 @@ def test_health(client):
 
 def test_models(client):
     infos = [S.ModelInfo.model_validate(m) for m in _ok(client.get("/models"))]
-    assert len(infos) == 8
+    assert len(infos) == 12  # 3 tasks x 4 models (dx_check included)
+    dx = _ok(client.get("/models", params={"task": "dx_check"}))
+    assert len(dx) == 4 and {m["task"] for m in dx} == {"dx_check"}
     ed = _ok(client.get("/models", params={"task": "ed_admit_triage"}))
     assert len(ed) == 4 and {m["task"] for m in ed} == {"ed_admit_triage"}
     assert client.get("/models", params={"task": "nope"}).status_code == 422

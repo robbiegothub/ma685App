@@ -1,0 +1,459 @@
+{
+  "$defs": {
+    "Alternative": {
+      "additionalProperties": false,
+      "properties": {
+        "group": {
+          "title": "Group",
+          "type": "string"
+        },
+        "display": {
+          "title": "Display",
+          "type": "string"
+        },
+        "probability": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Probability",
+          "type": "number"
+        }
+      },
+      "required": [
+        "group",
+        "display",
+        "probability"
+      ],
+      "title": "Alternative",
+      "type": "object"
+    },
+    "Completeness": {
+      "additionalProperties": false,
+      "properties": {
+        "score": {
+          "description": "Fraction of key fields present.",
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Score",
+          "type": "number"
+        },
+        "missing_key_fields": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Missing Key Fields",
+          "type": "array"
+        },
+        "warning": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Warning"
+        },
+        "confidence_reduced": {
+          "description": "True if the agreement level was moved toward 'uncertain'.",
+          "title": "Confidence Reduced",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "score",
+        "missing_key_fields",
+        "confidence_reduced"
+      ],
+      "title": "Completeness",
+      "type": "object"
+    },
+    "EvidenceItem": {
+      "additionalProperties": false,
+      "properties": {
+        "feature": {
+          "description": "Model feature name, e.g. 'lab_wbc_max'.",
+          "title": "Feature",
+          "type": "string"
+        },
+        "text": {
+          "description": "Plain language, e.g. 'WBC elevated (15.2 x10^3/uL): supports'.",
+          "title": "Text",
+          "type": "string"
+        },
+        "value_text": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Value with unit as shown to the RN.",
+          "title": "Value Text"
+        },
+        "contribution": {
+          "description": "Signed contribution toward the PROPOSED group (model scale).",
+          "title": "Contribution",
+          "type": "number"
+        },
+        "direction": {
+          "enum": [
+            "supports",
+            "contradicts"
+          ],
+          "title": "Direction",
+          "type": "string"
+        }
+      },
+      "required": [
+        "feature",
+        "text",
+        "contribution",
+        "direction"
+      ],
+      "title": "EvidenceItem",
+      "type": "object"
+    },
+    "NormalizationNote": {
+      "additionalProperties": false,
+      "properties": {
+        "field": {
+          "description": "e.g. 'proposed_diagnosis', 'labs[2].unit', 'history[0].diagnosis'.",
+          "title": "Field",
+          "type": "string"
+        },
+        "raw_value": {
+          "title": "Raw Value",
+          "type": "string"
+        },
+        "normalized_value": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Normalized Value"
+        },
+        "display": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Human-readable normalized value.",
+          "title": "Display"
+        },
+        "method": {
+          "title": "Method",
+          "type": "string"
+        },
+        "confidence": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Confidence",
+          "type": "number"
+        },
+        "status": {
+          "enum": [
+            "auto",
+            "review",
+            "unmapped",
+            "rejected",
+            "confirmed"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "message": {
+          "description": "e.g. \"We read 'cirhosis' as cirrhosis. Please confirm.\"",
+          "title": "Message",
+          "type": "string"
+        }
+      },
+      "required": [
+        "field",
+        "raw_value",
+        "method",
+        "confidence",
+        "status",
+        "message"
+      ],
+      "title": "NormalizationNote",
+      "type": "object"
+    },
+    "ProposedDiagnosis": {
+      "additionalProperties": false,
+      "properties": {
+        "raw": {
+          "title": "Raw",
+          "type": "string"
+        },
+        "concept_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Concept Id"
+        },
+        "preferred_term": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Preferred Term"
+        },
+        "icd10": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Icd10"
+        },
+        "group": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Target group id (config/diagnosis_targets.yaml) or null.",
+          "title": "Group"
+        },
+        "group_display": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Group Display"
+        },
+        "match_method": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Match Method"
+        },
+        "match_confidence": {
+          "anyOf": [
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Match Confidence"
+        }
+      },
+      "required": [
+        "raw"
+      ],
+      "title": "ProposedDiagnosis",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "request_id": {
+      "title": "Request Id",
+      "type": "string"
+    },
+    "model": {
+      "title": "Model",
+      "type": "string"
+    },
+    "model_version": {
+      "title": "Model Version",
+      "type": "string"
+    },
+    "in_scope": {
+      "description": "False if the proposed diagnosis is not one of the modeled groups.",
+      "title": "In Scope",
+      "type": "boolean"
+    },
+    "proposed": {
+      "$ref": "#/$defs/ProposedDiagnosis"
+    },
+    "agreement_level": {
+      "anyOf": [
+        {
+          "enum": [
+            "well_supported",
+            "uncertain",
+            "not_well_supported"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Null when out of scope.",
+      "title": "Agreement Level"
+    },
+    "agreement_label": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Text for the badge (never color alone).",
+      "title": "Agreement Label"
+    },
+    "support_probability": {
+      "anyOf": [
+        {
+          "maximum": 1,
+          "minimum": 0,
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Calibrated P(final group = proposed | chart).",
+      "title": "Support Probability"
+    },
+    "alternatives": {
+      "description": "Top other groups, highest probability first.",
+      "items": {
+        "$ref": "#/$defs/Alternative"
+      },
+      "title": "Alternatives",
+      "type": "array"
+    },
+    "evidence": {
+      "description": "Features that most support/contradict the proposal.",
+      "items": {
+        "$ref": "#/$defs/EvidenceItem"
+      },
+      "title": "Evidence",
+      "type": "array"
+    },
+    "evidence_scale": {
+      "enum": [
+        "logodds",
+        "probability"
+      ],
+      "title": "Evidence Scale",
+      "type": "string"
+    },
+    "completeness": {
+      "$ref": "#/$defs/Completeness"
+    },
+    "normalization_notes": {
+      "items": {
+        "$ref": "#/$defs/NormalizationNote"
+      },
+      "title": "Normalization Notes",
+      "type": "array"
+    },
+    "needs_confirmation": {
+      "description": "True if any entered value needs the RN to confirm it.",
+      "title": "Needs Confirmation",
+      "type": "boolean"
+    },
+    "heavy_normalization": {
+      "description": "True if many values needed non-exact matching.",
+      "title": "Heavy Normalization",
+      "type": "boolean"
+    },
+    "rows_ignored_after_cutoff": {
+      "additionalProperties": {
+        "type": "integer"
+      },
+      "title": "Rows Ignored After Cutoff",
+      "type": "object"
+    },
+    "cutoff_time": {
+      "description": "ISO local time used as the leakage cutoff.",
+      "title": "Cutoff Time",
+      "type": "string"
+    },
+    "disclaimer": {
+      "title": "Disclaimer",
+      "type": "string"
+    },
+    "out_of_scope_message": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Set when in_scope is false: the text to show instead of an agreement level (config/decision_support.yaml out_of_scope_message). Null when in scope.",
+      "title": "Out Of Scope Message"
+    }
+  },
+  "required": [
+    "request_id",
+    "model",
+    "model_version",
+    "in_scope",
+    "proposed",
+    "alternatives",
+    "evidence",
+    "evidence_scale",
+    "completeness",
+    "normalization_notes",
+    "needs_confirmation",
+    "heavy_normalization",
+    "rows_ignored_after_cutoff",
+    "cutoff_time",
+    "disclaimer"
+  ],
+  "title": "CheckDiagnosisResponse",
+  "type": "object"
+}

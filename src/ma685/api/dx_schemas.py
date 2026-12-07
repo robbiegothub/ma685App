@@ -53,7 +53,9 @@ class RNLab(BaseModel):
     name: str = Field(..., description="Lab name, abbreviation or LOINC, e.g. 'WBC', 'trop', '6690-2'.")
     value: str = Field(..., description="As typed: '12.3', '<0.5', '>1000', '12.3 H', 'pending'.")
     unit: Optional[str] = Field(None, description="e.g. 'mg/dL', 'mmol/L'. Converted to the contract unit.")
-    result_time: Optional[str] = Field(None, description=_DATE + " Missing => treated as not yet resulted.")
+    result_time: Optional[str] = Field(None, description=_DATE + " Missing => assumed known 1 s before "
+                                       "check_time (method assumed_time:check_time, with a note), so it is used. A value like 'pending' is "
+                                       "never a result.")
     order_time: Optional[str] = Field(None, description=_DATE)
 
 
@@ -91,6 +93,9 @@ class RNComplication(BaseModel):
     model_config = _STRICT
     description: str
     time: Optional[str] = Field(None, description=_DATE)
+    current_visit: bool = Field(False, description="True if it happened during THIS visit. For dx_check, "
+                                                   "current-visit complications are never model inputs; they "
+                                                   "are shown back in normalization_notes.")
 
 
 class RNPriorVisit(BaseModel):
@@ -199,6 +204,10 @@ class CheckDiagnosisResponse(BaseModel):
     rows_ignored_after_cutoff: dict[str, int]
     cutoff_time: str = Field(..., description="ISO local time used as the leakage cutoff.")
     disclaimer: str
+    # ---- additive (API agent, round 2)
+    out_of_scope_message: Optional[str] = Field(
+        None, description="Set when in_scope is false: the text to show instead of an agreement level "
+                          "(config/decision_support.yaml out_of_scope_message). Null when in scope.")
 
 
 # ------------------------------------------------------------------------------------------ helpers
@@ -235,3 +244,8 @@ class NormalizePreviewResponse(BaseModel):
     status: MatchStatus
     warnings: list[str] = Field(default_factory=list, description="e.g. 'implausible: HR 400', 'ambiguous date'.")
     candidates: list[VocabSearchResult] = Field(default_factory=list)
+    # ---- additive (API agent, round 2)
+    group: Optional[str] = Field(None, description="kind=dx only: the diagnosis group id of the match "
+                                                   "(config/diagnosis_targets.yaml id, or a history group).")
+    group_display: Optional[str] = Field(None, description="kind=dx only: readable name of `group`, e.g. "
+                                                           "'Heart failure exacerbation'.")

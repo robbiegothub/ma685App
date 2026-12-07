@@ -16,12 +16,14 @@ from pydantic import BaseModel, ConfigDict, Field, NaiveDatetime, create_model, 
 
 from ..contract.spec import TABLES
 from ..contract.spec import Field as SpecField
-from .service import MODELS, TASKS
+from .service import ALL_TASKS, DX_TASK, MODELS, TASKS
 
 if TYPE_CHECKING:  # pragma: no cover
     import pandas as pd
 
 TaskName = Literal[TASKS]  # type: ignore[valid-type]
+#: Tasks /models can list: the binary tasks plus dx_check (round 2). /predict and /explain stay binary-only.
+ModelTaskName = Literal[ALL_TASKS]  # type: ignore[valid-type]
 ModelName = Literal[MODELS]  # type: ignore[valid-type]
 RiskCategory = Literal["low", "moderate", "high"]
 
@@ -237,39 +239,79 @@ class PatientRecord(BaseModel):
 # --------------------------------------------------------------------------------------------------
 # Requests and responses
 # --------------------------------------------------------------------------------------------------
+_BINARY_METRICS = ("auroc", "auprc", "brier", "sensitivity", "specificity")
+_DX_NOTE = " dx_check only (null for binary tasks)."
+
+
 class Metrics(BaseModel):
-    """Point estimates on the test_random split (held-out random patients)."""
+    """Point estimates on the test_random split (held-out random patients).
+
+    Binary tasks always fill auroc..specificity. dx_check (multi-class) leaves those null and fills
+    the dx_check fields instead (see docs/run_outputs.md, v2)."""
 
     model_config = _STRICT
-    auroc: float = Field(..., ge=0, le=1)
-    auprc: float = Field(..., ge=0, le=1)
-    brier: float = Field(..., ge=0, le=1)
-    sensitivity: float = Field(..., ge=0, le=1, description="At `threshold`.")
-    specificity: float = Field(..., ge=0, le=1, description="At `threshold`.")
+    auroc: Optional[float] = Field(None, ge=0, le=1, description="Binary tasks: always present.")
+    auprc: Optional[float] = Field(None, ge=0, le=1, description="Binary tasks: always present.")
+    brier: Optional[float] = Field(None, ge=0, le=1, description="Binary tasks: always present.")
+    sensitivity: Optional[float] = Field(None, ge=0, le=1, description="At `threshold`. Binary tasks: always present.")
+    specificity: Optional[float] = Field(None, ge=0, le=1, description="At `threshold`. Binary tasks: always present.")
+    # dx_check (round 2), additive
+    top1_acc: Optional[float] = Field(None, ge=0, le=1, description="Argmax = confirmed final group." + _DX_NOTE)
+    top3_acc: Optional[float] = Field(None, ge=0, le=1, description="Final group in the top 3." + _DX_NOTE)
+    macro_auroc: Optional[float] = Field(None, ge=0, le=1, description="One-vs-rest, macro average." + _DX_NOTE)
+    agreement_auroc: Optional[float] = Field(
+        None, ge=0, le=1, description="How well support_probability separates correct from incorrect initial "
+                                      "diagnoses." + _DX_NOTE)
+    alert_rate_when_correct: Optional[float] = Field(
+        None, ge=0, le=1, description="Share of correct initial diagnoses shown not_well_supported." + _DX_NOTE)
+    flag_rate_when_incorrect: Optional[float] = Field(
+        None, ge=0, le=1, description="Share of incorrect initial diagnoses shown not_well_supported." + _DX_NOTE)
+    precision_well_supported: Optional[float] = Field(
+        None, ge=0, le=1, description="Share of well_supported cases whose initial diagnosis was correct."
+                                      + _DX_NOTE)
+
+
+class AgreementThresholds(BaseModel):
+    """dx_check agreement thresholds on the calibrated support probability (derived on OOF data)."""
+
+    model_config = _STRICT
+    well_supported: float = Field(..., ge=0, le=1, description="support_probability >= this: well_supported.")
+    uncertain: float = Field(..., ge=0, le=1, description="uncertain if >= this (and below well_supported); "
+                                                          "below it: not_well_supported.")
+    derived_on: str = Field("oof", description="'oof' (out-of-fold training predictions) or 'config' (defaults).")
 
 
 class ModelInfo(BaseModel):
     """One trained (task, model) pair."""
 
     model_config = _STRICT
-    task: TaskName  # type: ignore[valid-type]
+    task: ModelTaskName  # type: ignore[valid-type]
     model: ModelName  # type: ignore[valid-type]
     model_version: str = Field(..., description="Opaque version string, '<run_id>/<task>__<model>'.")
     trained_at: NaiveDatetime = Field(..., description="When the run was created (local time).")
     data_source: str = Field(..., description="Training data source, e.g. 'synthetic'.", examples=["synthetic"])
     metrics: Metrics = Field(..., description="test_random split metrics.")
-    threshold: float = Field(..., ge=0, le=1, description="Decision threshold on the calibrated probability.")
+    threshold: float = Field(..., ge=0, le=1, description="Decision threshold on the calibrated probability. "
+                                                          "dx_check: the well_supported threshold.")
     threshold_policy: str = Field(..., description="How the threshold was chosen (on out-of-fold predictions).",
                                   examples=["max_youden_oof"])
     n_features: int = Field(..., ge=0)
     features: list[str] = Field(..., description="Model-input feature names (after one-hot encoding).")
-    is_default: bool = Field(..., description="Used by /predict and /explain when `model` is omitted. "
-                                              "Exactly one per task.")
+    is_default: bool = Field(..., description="Used by /predict and /explain (/check-diagnosis for dx_check) "
+                                              "when `model` is omitted. Exactly one per task.")
+    agreement_thresholds: Optional[AgreementThresholds] = Field(
+        None, description="dx_check only: the agreement-level thresholds. Null for binary tasks.")
+    classes: Optional[list[str]] = Field(None, description="dx_check only: the modeled target groups (plus "
+                                                           "'other'). Null for binary tasks.")
 
     @model_validator(mode="after")
     def _n_features_matches(self) -> "ModelInfo":
         if self.n_features != len(self.features):
             raise ValueError(f"n_features={self.n_features} but {len(self.features)} features listed")
+        if self.task != DX_TASK:
+            missing = [k for k in _BINARY_METRICS if getattr(self.metrics, k) is None]
+            if missing:
+                raise ValueError(f"binary task {self.task} needs metrics {missing}")
         return self
 
 
@@ -411,6 +453,10 @@ class HealthResponse(BaseModel):
     mode: Literal["mock", "model"] = Field(..., description="mock = fixtures; model = trained models.")
     run_id: Optional[str] = Field(None, description="Run folder serving predictions; null in mock mode.")
     disclaimer: str
+    dx_mode: Optional[Literal["mock", "model"]] = Field(
+        None, description="What serves /check-diagnosis: 'model' = a trained dx_check run, 'mock' = fixtures "
+                          "(also when the binary models are real but no dx_check run exists).")
+    dx_run_id: Optional[str] = Field(None, description="Run folder serving dx_check; null in mock mode.")
 
 
 class ErrorResponse(BaseModel):

@@ -563,6 +563,12 @@
                 "fall_injury",
                 "altered_mental_status",
                 "weakness",
+                "syncope",
+                "urinary_symptoms",
+                "skin_infection",
+                "gi_bleeding",
+                "nausea_vomiting",
+                "hyperglycemia",
                 "other",
                 "unknown"
               ],

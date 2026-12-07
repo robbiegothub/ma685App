@@ -1,0 +1,627 @@
+{
+  "$defs": {
+    "RNAllergy": {
+      "additionalProperties": false,
+      "properties": {
+        "allergen": {
+          "description": "e.g. 'PCN', 'penicillin', 'sulfa', 'peanuts'.",
+          "title": "Allergen",
+          "type": "string"
+        },
+        "reaction": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Reaction"
+        },
+        "severity": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Severity"
+        },
+        "recorded_time": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Date/time as typed: ISO, MM/DD/YYYY, DD/MM/YYYY, '12 Mar 2023 14:05', with or without time and time zone. Ambiguous day/month uses `date_format_hint`, else it is flagged.",
+          "title": "Recorded Time"
+        }
+      },
+      "required": [
+        "allergen"
+      ],
+      "title": "RNAllergy",
+      "type": "object"
+    },
+    "RNComplication": {
+      "additionalProperties": false,
+      "properties": {
+        "description": {
+          "title": "Description",
+          "type": "string"
+        },
+        "time": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Date/time as typed: ISO, MM/DD/YYYY, DD/MM/YYYY, '12 Mar 2023 14:05', with or without time and time zone. Ambiguous day/month uses `date_format_hint`, else it is flagged.",
+          "title": "Time"
+        },
+        "current_visit": {
+          "default": false,
+          "description": "True if it happened during THIS visit. For dx_check, current-visit complications are never model inputs; they are shown back in normalization_notes.",
+          "title": "Current Visit",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "description"
+      ],
+      "title": "RNComplication",
+      "type": "object"
+    },
+    "RNCurrentVisit": {
+      "additionalProperties": false,
+      "properties": {
+        "arrival_time": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Date/time as typed: ISO, MM/DD/YYYY, DD/MM/YYYY, '12 Mar 2023 14:05', with or without time and time zone. Ambiguous day/month uses `date_format_hint`, else it is flagged.",
+          "title": "Arrival Time"
+        },
+        "triage_time": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Date/time as typed: ISO, MM/DD/YYYY, DD/MM/YYYY, '12 Mar 2023 14:05', with or without time and time zone. Ambiguous day/month uses `date_format_hint`, else it is flagged.",
+          "title": "Triage Time"
+        },
+        "chief_complaint": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Free text, e.g. 'SOB', 'chest pain'.",
+          "title": "Chief Complaint"
+        },
+        "acuity": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "ESI 1-5 (text or number).",
+          "title": "Acuity"
+        }
+      },
+      "title": "RNCurrentVisit",
+      "type": "object"
+    },
+    "RNDemographics": {
+      "additionalProperties": false,
+      "properties": {
+        "birth_date": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Date/time as typed: ISO, MM/DD/YYYY, DD/MM/YYYY, '12 Mar 2023 14:05', with or without time and time zone. Ambiguous day/month uses `date_format_hint`, else it is flagged.",
+          "title": "Birth Date"
+        },
+        "age_years": {
+          "anyOf": [
+            {
+              "maximum": 120,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Used if birth_date is missing.",
+          "title": "Age Years"
+        },
+        "sex": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Free text, e.g. 'F', 'female', 'male'.",
+          "title": "Sex"
+        },
+        "race": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Race"
+        },
+        "ethnicity": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Ethnicity"
+        },
+        "language": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Language"
+        },
+        "insurance": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Insurance"
+        }
+      },
+      "title": "RNDemographics",
+      "type": "object"
+    },
+    "RNEntry": {
+      "additionalProperties": false,
+      "description": "Everything the RN entered. All 7 variable groups plus the proposed diagnosis.",
+      "properties": {
+        "demographics": {
+          "$ref": "#/$defs/RNDemographics"
+        },
+        "current_visit": {
+          "$ref": "#/$defs/RNCurrentVisit"
+        },
+        "proposed_diagnosis": {
+          "description": "The diagnosis given for this visit: free text, abbreviation or ICD-10 code.",
+          "minLength": 1,
+          "title": "Proposed Diagnosis",
+          "type": "string"
+        },
+        "labs": {
+          "items": {
+            "$ref": "#/$defs/RNLab"
+          },
+          "title": "Labs",
+          "type": "array"
+        },
+        "vitals": {
+          "items": {
+            "$ref": "#/$defs/RNVital"
+          },
+          "title": "Vitals",
+          "type": "array"
+        },
+        "medications": {
+          "items": {
+            "$ref": "#/$defs/RNMedication"
+          },
+          "title": "Medications",
+          "type": "array"
+        },
+        "allergies": {
+          "items": {
+            "$ref": "#/$defs/RNAllergy"
+          },
+          "title": "Allergies",
+          "type": "array"
+        },
+        "history": {
+          "items": {
+            "$ref": "#/$defs/RNHistoryItem"
+          },
+          "title": "History",
+          "type": "array"
+        },
+        "complications": {
+          "items": {
+            "$ref": "#/$defs/RNComplication"
+          },
+          "title": "Complications",
+          "type": "array"
+        },
+        "prior_visits": {
+          "items": {
+            "$ref": "#/$defs/RNPriorVisit"
+          },
+          "title": "Prior Visits",
+          "type": "array"
+        }
+      },
+      "required": [
+        "proposed_diagnosis"
+      ],
+      "title": "RNEntry",
+      "type": "object"
+    },
+    "RNHistoryItem": {
+      "additionalProperties": false,
+      "description": "Prior diagnosis / problem-list entry (history). Allowed as a feature if recorded before check_time.",
+      "properties": {
+        "diagnosis": {
+          "description": "Free text or ICD-10 code, e.g. 'CHF', 'cirrhosis', 'E11.9'.",
+          "title": "Diagnosis",
+          "type": "string"
+        },
+        "recorded_time": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Date/time as typed: ISO, MM/DD/YYYY, DD/MM/YYYY, '12 Mar 2023 14:05', with or without time and time zone. Ambiguous day/month uses `date_format_hint`, else it is flagged.",
+          "title": "Recorded Time"
+        }
+      },
+      "required": [
+        "diagnosis"
+      ],
+      "title": "RNHistoryItem",
+      "type": "object"
+    },
+    "RNLab": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "description": "Lab name, abbreviation or LOINC, e.g. 'WBC', 'trop', '6690-2'.",
+          "title": "Name",
+          "type": "string"
+        },
+        "value": {
+          "description": "As typed: '12.3', '<0.5', '>1000', '12.3 H', 'pending'.",
+          "title": "Value",
+          "type": "string"
+        },
+        "unit": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "e.g. 'mg/dL', 'mmol/L'. Converted to the contract unit.",
+          "title": "Unit"
+        },
+        "result_time": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Date/time as typed: ISO, MM/DD/YYYY, DD/MM/YYYY, '12 Mar 2023 14:05', with or without time and time zone. Ambiguous day/month uses `date_format_hint`, else it is flagged. Missing => assumed known 1 s before check_time (method assumed_time:check_time, with a note), so it is used. A value like 'pending' is never a result.",
+          "title": "Result Time"
+        },
+        "order_time": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Date/time as typed: ISO, MM/DD/YYYY, DD/MM/YYYY, '12 Mar 2023 14:05', with or without time and time zone. Ambiguous day/month uses `date_format_hint`, else it is flagged.",
+          "title": "Order Time"
+        }
+      },
+      "required": [
+        "name",
+        "value"
+      ],
+      "title": "RNLab",
+      "type": "object"
+    },
+    "RNMedication": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "description": "Drug name, brand, abbreviation or RxNorm, e.g. 'metoprolol', 'Lasix'.",
+          "title": "Name",
+          "type": "string"
+        },
+        "source": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": "home",
+          "description": "home | ordered | administered.",
+          "title": "Source"
+        },
+        "recorded_time": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Date/time as typed: ISO, MM/DD/YYYY, DD/MM/YYYY, '12 Mar 2023 14:05', with or without time and time zone. Ambiguous day/month uses `date_format_hint`, else it is flagged.",
+          "title": "Recorded Time"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "title": "RNMedication",
+      "type": "object"
+    },
+    "RNPriorVisit": {
+      "additionalProperties": false,
+      "properties": {
+        "visit_type": {
+          "description": "ED | inpatient | outpatient (free text accepted).",
+          "title": "Visit Type",
+          "type": "string"
+        },
+        "start": {
+          "description": "Date/time as typed: ISO, MM/DD/YYYY, DD/MM/YYYY, '12 Mar 2023 14:05', with or without time and time zone. Ambiguous day/month uses `date_format_hint`, else it is flagged.",
+          "title": "Start",
+          "type": "string"
+        },
+        "end": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Date/time as typed: ISO, MM/DD/YYYY, DD/MM/YYYY, '12 Mar 2023 14:05', with or without time and time zone. Ambiguous day/month uses `date_format_hint`, else it is flagged.",
+          "title": "End"
+        },
+        "diagnosis": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Final diagnosis of that visit, if known.",
+          "title": "Diagnosis"
+        }
+      },
+      "required": [
+        "visit_type",
+        "start"
+      ],
+      "title": "RNPriorVisit",
+      "type": "object"
+    },
+    "RNVital": {
+      "additionalProperties": false,
+      "properties": {
+        "measure": {
+          "description": "e.g. 'HR', 'heart rate', 'BP', 'temp', 'SpO2', 'weight'.",
+          "title": "Measure",
+          "type": "string"
+        },
+        "value": {
+          "description": "As typed; BP may be '120/80'; temp '101.2 F'.",
+          "title": "Value",
+          "type": "string"
+        },
+        "unit": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "e.g. 'F', 'C', 'lb', 'kg', '%'.",
+          "title": "Unit"
+        },
+        "time": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Date/time as typed: ISO, MM/DD/YYYY, DD/MM/YYYY, '12 Mar 2023 14:05', with or without time and time zone. Ambiguous day/month uses `date_format_hint`, else it is flagged.",
+          "title": "Time"
+        }
+      },
+      "required": [
+        "measure",
+        "value"
+      ],
+      "title": "RNVital",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "entry": {
+      "$ref": "#/$defs/RNEntry"
+    },
+    "check_time": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "When the check happens (Date/time as typed: ISO, MM/DD/YYYY, DD/MM/YYYY, '12 Mar 2023 14:05', with or without time and time zone. Ambiguous day/month uses `date_format_hint`, else it is flagged.). Default: now. Rows with a known time at/after it are ignored (leakage guard).",
+      "title": "Check Time"
+    },
+    "model": {
+      "anyOf": [
+        {
+          "enum": [
+            "logreg",
+            "rf",
+            "lgbm",
+            "ebm"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Default: best OOF model.",
+      "title": "Model"
+    },
+    "date_format_hint": {
+      "anyOf": [
+        {
+          "enum": [
+            "MDY",
+            "DMY"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Resolves 03/04/2025-style dates.",
+      "title": "Date Format Hint"
+    },
+    "top_k_alternatives": {
+      "default": 3,
+      "maximum": 10,
+      "minimum": 1,
+      "title": "Top K Alternatives",
+      "type": "integer"
+    },
+    "top_k_evidence": {
+      "default": 6,
+      "maximum": 20,
+      "minimum": 1,
+      "title": "Top K Evidence",
+      "type": "integer"
+    },
+    "request_id": {
+      "anyOf": [
+        {
+          "maxLength": 128,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Request Id"
+    }
+  },
+  "required": [
+    "entry"
+  ],
+  "title": "CheckDiagnosisRequest",
+  "type": "object"
+}
