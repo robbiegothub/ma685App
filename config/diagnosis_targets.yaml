@@ -52,7 +52,7 @@ pool:
     confusable_with: [aki, sepsis]
   - id: liver_decompensation
     display: Decompensated chronic liver disease
-    icd10_prefixes: [K72, K704, K7031, K7011, K766, K767, I8511]   # decompensation only; compensated cirrhosis
+    icd10_prefixes: [K72, K704, K7031, K7011, K766, K767, K7682, I8511]   # decompensation only; compensated cirrhosis
     # (K74.6x) is the history group chronic_liver_disease (parent of this group in data/vocab/groups.csv)
     confusable_with: [gi_bleed, sepsis]
   - id: stroke_tia

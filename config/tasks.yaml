@@ -14,7 +14,7 @@ tasks:
     description: "Hospital admission from this ED visit, predicted at triage + 60 min."
     index_encounter_type: ed
     cutoff: {anchor: triage_time, fallback_anchor: start_time, offset_minutes: 60}
-    label: {kind: ed_disposition, positive: [admitted]}
+    label: {kind: ed_disposition, positive: [admitted]}   # ASSUMPTION: 'transferred' counts as not admitted (0)
     exclude:
       ed_disposition: [died, left_without_being_seen]   # no admission decision made (ASSUMPTION)
     # Fields of the index encounter itself that may be used (ALLOWLIST). Everything else on the

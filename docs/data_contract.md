@@ -21,7 +21,8 @@ All model code reads ONLY these tables. `load_raw()` in `src/ma685/io/adapter.py
 ## Label definitions
 
 ### dx_check (primary task, round 2): does the chart support the proposed diagnosis?
-- **Index event:** an adult ED visit with an INITIAL diagnosis (`diagnoses.dx_role = initial`, `seq_num = 1`).
+- **Index event:** an adult ED visit with an INITIAL diagnosis (`diagnoses.dx_role = initial`; the row with the
+  lowest `seq_num`, a missing `seq_num` counts as 1).
 - **Proposed diagnosis:** that initial diagnosis, mapped to its modeling group (`dx_group`). It is NEVER a
   model input. It is only compared with the model output.
 - **Cutoff (when the RN checks):** the initial diagnosis `recorded_time`. Features use rows with
@@ -34,13 +35,21 @@ All model code reads ONLY these tables. `load_raw()` in `src/ma685/io/adapter.py
 - **Excluded:** died in the ED, left without being seen, no final principal diagnosis on either the
   admission or the ED visit, no initial diagnosis, or an initial diagnosis without a `recorded_time`.
 - **App vs training cutoff:** in training the cutoff is the initial diagnosis time; in the app it is
-  `check_time` (default: now). RN-entered rows without a time are treated as known at `check_time`
-  (provenance method `assumed_time`), so they are used rather than silently dropped.
+  `check_time` (default: now). RN-entered rows without a time are treated as known just before `check_time`
+  (provenance method `assumed_time`), so they are used rather than silently dropped. Exception: history
+  (problem-list) items without a date are assumed to predate the visit and are flagged for review.
+- **Cutoff sanity:** the initial diagnosis time must fall inside the ED visit [arrival, departure]; a
+  date-only initial time (no clock time) is not usable as a cutoff and the visit is excluded.
+- **Problem-list rows recorded at or after ED arrival** are not features for dx_check (they can echo the
+  working diagnosis).
+- **Unmappable finals:** a final diagnosis that cannot be mapped to a group (no usable code or text match)
+  is skipped; an admitted visit then falls back to the ED final; if neither maps, the visit is excluded.
 - **Never features:** any diagnosis row of the index ED visit or its linked admission (initial, final,
   secondary, or problem-list rows attached to those encounters), whatever its timestamp says.
 - **ASSUMPTION / label noise:** final diagnoses reflect coding practice and later information; they are
   "confirmed final diagnosis", not ground-truth disease. Initial and final groups disagree in roughly
-  15-25% of ED visits (the synthetic generator uses about 20%).
+  15-25% of ED visits (the synthetic generator uses about 20%). Agreement is reported among IN-SCOPE
+  visits (proposed group is a modeled class), with the out-of-scope share reported separately.
 
 ### ed_admit_triage and readmit30_discharge (secondary tasks, round 1)
 See `config/tasks.yaml`: ED disposition = admitted at triage + 60 min; unplanned (non-elective)

@@ -109,8 +109,15 @@ There is also an extra column `data_variant` (clean/messy), plus `train_variant`
 The agreement thresholds derived on OOF data: `{"well_supported": p, "uncertain": p, "derived_on": "oof", ...}`.
 
 ## clean_vs_messy.parquet
-`task, model, train_variant, test_variant, metric, value`, built from the grid (clean→clean, messy→messy,
-clean→messy).
+`task, model, train_variant, test_variant, split, metric, value`, built from the grid (clean→clean,
+messy→messy, clean→messy) on test_random and test_temporal.
+
+All dx_check rows in predictions.parquet and class_probs.parquet also carry `train_variant` (the
+clean→messy cell is written too) and `split_key`. `split_key` is the patient key used for the split:
+the clean patient_id, which in synthetic messy extracts is mapped through the truth key ONLY for split
+assignment and pairing, so every variant uses the same test patients and paired comparisons pair the
+same people. Features never use the truth key. Real data has no truth key, so `split_key = patient_id`
+and `manifest.split_key_source` records which applies.
 
 ## normalization_report.json (copied from the messy load)
 - % auto-mapped / review / unmapped per field
