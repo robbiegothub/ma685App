@@ -1,0 +1,1911 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "MA685 risk prediction API",
+    "description": "Research prototype for MA685 coursework. Not for clinical use. Tasks: ed_admit_triage, readmit30_discharge. See docs/api_contract.md.",
+    "version": "0.1.0"
+  },
+  "paths": {
+    "/health": {
+      "get": {
+        "tags": [
+          "meta"
+        ],
+        "summary": "Health",
+        "operationId": "health_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Server or model error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/models": {
+      "get": {
+        "tags": [
+          "meta"
+        ],
+        "summary": "List Models",
+        "operationId": "list_models_models_get",
+        "parameters": [
+          {
+            "name": "task",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "ed_admit_triage",
+                    "readmit30_discharge"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only models for this task.",
+              "title": "Task"
+            },
+            "description": "Only models for this task."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ModelInfo"
+                  },
+                  "title": "Response List Models Models Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Request failed validation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Server or model error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/predict": {
+      "post": {
+        "tags": [
+          "predict"
+        ],
+        "summary": "Predict",
+        "operationId": "predict_predict_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PredictRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PredictResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown patient, encounter, or model.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Request failed validation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Server or model error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/explain/{patient_id}": {
+      "get": {
+        "tags": [
+          "predict"
+        ],
+        "summary": "Explain",
+        "operationId": "explain_explain__patient_id__get",
+        "parameters": [
+          {
+            "name": "patient_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Patient Id"
+            }
+          },
+          {
+            "name": "task",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "enum": [
+                "ed_admit_triage",
+                "readmit30_discharge"
+              ],
+              "type": "string",
+              "description": "Task to explain.",
+              "title": "Task"
+            },
+            "description": "Task to explain."
+          },
+          {
+            "name": "model",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "logreg",
+                    "rf",
+                    "lgbm",
+                    "ebm"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Defaults to the task's default model.",
+              "title": "Model"
+            },
+            "description": "Defaults to the task's default model."
+          },
+          {
+            "name": "encounter_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Index encounter; defaults to the patient's most recent index encounter for the task.",
+              "title": "Encounter Id"
+            },
+            "description": "Index encounter; defaults to the patient's most recent index encounter for the task."
+          },
+          {
+            "name": "top_k",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 50,
+              "minimum": 1,
+              "default": 5,
+              "title": "Top K"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExplainResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown patient, encounter, or model.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Request failed validation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Server or model error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "AllergyRecord": {
+        "properties": {
+          "patient_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Patient Id",
+            "description": "Stable pseudonymous patient identifier. Optional in the API: the server fills it from demographics.patient_id (or a placeholder)."
+          },
+          "allergen": {
+            "type": "string",
+            "title": "Allergen",
+            "description": "Allergen name, lower case."
+          },
+          "allergen_type": {
+            "type": "string",
+            "enum": [
+              "drug",
+              "food",
+              "environmental",
+              "other"
+            ],
+            "title": "Allergen Type",
+            "description": "Allergen category."
+          },
+          "reaction": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reaction",
+            "description": "Reaction text, if recorded."
+          },
+          "severity": {
+            "type": "string",
+            "enum": [
+              "mild",
+              "moderate",
+              "severe",
+              "unknown"
+            ],
+            "title": "Severity",
+            "description": "Severity."
+          },
+          "recorded_time": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recorded Time",
+            "description": "When documented. KNOWN TIME. Timezone-naive local time (ISO 8601 without offset)."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "allergen",
+          "allergen_type",
+          "severity"
+        ],
+        "title": "AllergyRecord",
+        "description": "One `allergies`-shaped row. known_time = recorded_time (missing => ignored)."
+      },
+      "ComplicationRecord": {
+        "properties": {
+          "patient_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Patient Id",
+            "description": "Stable pseudonymous patient identifier. Optional in the API: the server fills it from demographics.patient_id (or a placeholder)."
+          },
+          "encounter_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Encounter Id",
+            "description": "Encounter identifier (ED visit, admission, or outpatient visit). Optional in the API: null means the row belongs to current_encounter."
+          },
+          "complication": {
+            "type": "string",
+            "enum": [
+              "aki",
+              "sepsis",
+              "fall",
+              "pressure_injury",
+              "vte",
+              "delirium",
+              "cdiff",
+              "surgical_site_infection",
+              "adverse_drug_event",
+              "other"
+            ],
+            "title": "Complication",
+            "description": "Complication category."
+          },
+          "recorded_time": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recorded Time",
+            "description": "When documented. KNOWN TIME. Timezone-naive local time (ISO 8601 without offset)."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "complication"
+        ],
+        "title": "ComplicationRecord",
+        "description": "One `complications`-shaped row. known_time = recorded_time (missing => ignored)."
+      },
+      "Demographics": {
+        "properties": {
+          "patient_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Patient Id",
+            "description": "Stable pseudonymous patient identifier. Optional in the API; a placeholder is used when omitted."
+          },
+          "birth_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Birth Date",
+            "description": "Date of birth (may be shifted for de-identification). Timezone-naive local time (ISO 8601 without offset)."
+          },
+          "sex": {
+            "type": "string",
+            "enum": [
+              "female",
+              "male",
+              "other",
+              "unknown"
+            ],
+            "title": "Sex",
+            "description": "Administrative sex."
+          },
+          "race": {
+            "type": "string",
+            "enum": [
+              "white",
+              "black",
+              "asian",
+              "other",
+              "unknown"
+            ],
+            "title": "Race",
+            "description": "Self-reported race (collapsed)."
+          },
+          "ethnicity": {
+            "type": "string",
+            "enum": [
+              "hispanic",
+              "not_hispanic",
+              "unknown"
+            ],
+            "title": "Ethnicity",
+            "description": "Self-reported ethnicity."
+          },
+          "language": {
+            "type": "string",
+            "enum": [
+              "english",
+              "spanish",
+              "other",
+              "unknown"
+            ],
+            "title": "Language",
+            "description": "Preferred language."
+          },
+          "insurance": {
+            "type": "string",
+            "enum": [
+              "medicare",
+              "medicaid",
+              "private",
+              "self_pay",
+              "other",
+              "unknown"
+            ],
+            "title": "Insurance",
+            "description": "Primary payer."
+          },
+          "marital_status": {
+            "type": "string",
+            "enum": [
+              "single",
+              "married",
+              "divorced",
+              "widowed",
+              "unknown"
+            ],
+            "title": "Marital Status",
+            "description": "Marital status."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "sex",
+          "race",
+          "ethnicity",
+          "language",
+          "insurance",
+          "marital_status"
+        ],
+        "title": "Demographics",
+        "description": "One `patients`-shaped row. death_time is label-only and not accepted. Static: never cut off."
+      },
+      "DiagnosisRecord": {
+        "properties": {
+          "patient_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Patient Id",
+            "description": "Stable pseudonymous patient identifier. Optional in the API: the server fills it from demographics.patient_id (or a placeholder)."
+          },
+          "encounter_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Encounter Id",
+            "description": "Encounter identifier (ED visit, admission, or outpatient visit). Optional in the API: null means the row belongs to current_encounter."
+          },
+          "icd_code": {
+            "type": "string",
+            "title": "Icd Code",
+            "description": "ICD code without dot, upper case (e.g. I509)."
+          },
+          "icd_version": {
+            "type": "integer",
+            "enum": [
+              9,
+              10
+            ],
+            "title": "Icd Version",
+            "description": "ICD version."
+          },
+          "seq_num": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 99.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seq Num",
+            "description": "Diagnosis sequence; 1 = principal."
+          },
+          "recorded_time": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recorded Time",
+            "description": "When the code was entered, if known. Timezone-naive local time (ISO 8601 without offset)."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "icd_code",
+          "icd_version"
+        ],
+        "title": "DiagnosisRecord",
+        "description": "One `diagnoses`-shaped row. known_time = recorded_time, else the end_time of its encounter."
+      },
+      "EncounterRecord": {
+        "properties": {
+          "encounter_id": {
+            "type": "string",
+            "title": "Encounter Id",
+            "description": "Encounter identifier (ED visit, admission, or outpatient visit). Required for prior_encounters (diagnoses link to it). For current_encounter it may be omitted; the server then uses '__current__'."
+          },
+          "patient_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Patient Id",
+            "description": "Stable pseudonymous patient identifier. Optional in the API: the server fills it from demographics.patient_id (or a placeholder)."
+          },
+          "encounter_type": {
+            "type": "string",
+            "enum": [
+              "ed",
+              "inpatient",
+              "outpatient"
+            ],
+            "title": "Encounter Type",
+            "description": "Encounter type."
+          },
+          "start_time": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Start Time",
+            "description": "ED arrival, admission time, or outpatient visit time. Timezone-naive local time (ISO 8601 without offset)."
+          },
+          "end_time": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Time",
+            "description": "ED departure or hospital discharge. Null if still open. Timezone-naive local time (ISO 8601 without offset)."
+          },
+          "triage_time": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Triage Time",
+            "description": "ED triage completion time (ED only). Timezone-naive local time (ISO 8601 without offset)."
+          },
+          "acuity": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 5.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Acuity",
+            "description": "Emergency Severity Index, 1 = most urgent (ED only). Units: ESI level."
+          },
+          "chief_complaint": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "chest_pain",
+                  "dyspnea",
+                  "abdominal_pain",
+                  "fever",
+                  "fall_injury",
+                  "altered_mental_status",
+                  "weakness",
+                  "other",
+                  "unknown"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Chief Complaint",
+            "description": "Chief complaint, mapped to a small vocabulary (ED only)."
+          },
+          "ed_disposition": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "admitted",
+                  "discharged",
+                  "transferred",
+                  "left_without_being_seen",
+                  "died",
+                  "other"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ed Disposition",
+            "description": "ED disposition (ED only). LABEL for ed_admit_triage."
+          },
+          "admission_type": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "emergency",
+                  "urgent",
+                  "elective",
+                  "other"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Admission Type",
+            "description": "Admission type (inpatient only). 'elective' = planned."
+          },
+          "discharge_disposition": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "home",
+                  "home_health",
+                  "snf",
+                  "rehab",
+                  "ama",
+                  "transfer",
+                  "hospice",
+                  "died",
+                  "other"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Discharge Disposition",
+            "description": "Discharge disposition (inpatient only)."
+          },
+          "linked_ed_encounter_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Linked Ed Encounter Id",
+            "description": "ED visit this admission came from (inpatient only)."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "encounter_id",
+          "encounter_type",
+          "start_time"
+        ],
+        "title": "EncounterRecord",
+        "description": "One `encounters`-shaped row. As a PRIOR encounter it is used only if end_time < cutoff. For the CURRENT encounter, triage fields count as known at triage_time and all other fields at end_time (so for the ED task, end_time/ed_disposition/admission fields of the current visit are ignored)."
+      },
+      "ErrorResponse": {
+        "properties": {
+          "error": {
+            "type": "string",
+            "enum": [
+              "validation_error",
+              "not_found",
+              "http_error",
+              "internal_error"
+            ],
+            "title": "Error",
+            "description": "validation_error = 422; not_found = 404; http_error = other 4xx (e.g. 405); internal_error = 500."
+          },
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail",
+            "description": "Message, or for request validation a list of {loc, msg, type}."
+          }
+        },
+        "type": "object",
+        "required": [
+          "error"
+        ],
+        "title": "ErrorResponse",
+        "description": "Body of every non-2xx response."
+      },
+      "ExplainResponse": {
+        "properties": {
+          "patient_id": {
+            "type": "string",
+            "title": "Patient Id"
+          },
+          "encounter_id": {
+            "type": "string",
+            "title": "Encounter Id",
+            "description": "The index encounter explained."
+          },
+          "task": {
+            "type": "string",
+            "enum": [
+              "ed_admit_triage",
+              "readmit30_discharge"
+            ],
+            "title": "Task"
+          },
+          "model": {
+            "type": "string",
+            "enum": [
+              "logreg",
+              "rf",
+              "lgbm",
+              "ebm"
+            ],
+            "title": "Model"
+          },
+          "model_version": {
+            "type": "string",
+            "title": "Model Version"
+          },
+          "cutoff_time": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Cutoff Time"
+          },
+          "probability": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Probability",
+            "description": "CALIBRATED probability."
+          },
+          "explanation": {
+            "$ref": "#/components/schemas/Explanation"
+          },
+          "disclaimer": {
+            "type": "string",
+            "title": "Disclaimer"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "patient_id",
+          "encounter_id",
+          "task",
+          "model",
+          "model_version",
+          "cutoff_time",
+          "probability",
+          "explanation",
+          "disclaimer"
+        ],
+        "title": "ExplainResponse"
+      },
+      "Explanation": {
+        "properties": {
+          "base_value": {
+            "type": "number",
+            "title": "Base Value",
+            "description": "Expected model output on `scale` (before any feature)."
+          },
+          "scale": {
+            "type": "string",
+            "enum": [
+              "logodds",
+              "probability"
+            ],
+            "title": "Scale",
+            "description": "Units of base_value/contribution: 'logodds' for logreg, lgbm, ebm; 'probability' for rf (TreeSHAP on predicted probability)."
+          },
+          "method": {
+            "type": "string",
+            "enum": [
+              "linear",
+              "treeshap",
+              "ebm"
+            ],
+            "title": "Method",
+            "description": "linear = coefficient x standardized value (logreg); treeshap = TreeSHAP (rf, lgbm); ebm = EBM term scores."
+          },
+          "top_features": {
+            "items": {
+              "$ref": "#/components/schemas/FeatureContribution"
+            },
+            "type": "array",
+            "title": "Top Features",
+            "description": "Sorted by |contribution|, descending; at most top_k items."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "base_value",
+          "scale",
+          "method",
+          "top_features"
+        ],
+        "title": "Explanation",
+        "description": "Local explanation of one prediction on the model's UNCALIBRATED scale.\n\nbase_value + sum of ALL feature contributions = the uncalibrated model output on `scale`. The\ncalibrated probability is a monotone transform of that, so contributions explain direction and\nrelative magnitude but do not sum exactly to the reported probability."
+      },
+      "FeatureContribution": {
+        "properties": {
+          "feature": {
+            "type": "string",
+            "title": "Feature",
+            "description": "Model-input feature name (after one-hot), e.g. 'lab_lactate_last'."
+          },
+          "display_name": {
+            "type": "string",
+            "title": "Display Name",
+            "description": "Human-readable label for the UI."
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value",
+            "description": "Feature value used by the model (null = missing; one-hot features are 0/1)."
+          },
+          "contribution": {
+            "type": "number",
+            "title": "Contribution",
+            "description": "Contribution on the explanation's `scale`."
+          },
+          "direction": {
+            "type": "string",
+            "enum": [
+              "increases_risk",
+              "decreases_risk"
+            ],
+            "title": "Direction",
+            "description": "Sign of `contribution` (> 0 increases risk, < 0 decreases)."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "feature",
+          "display_name",
+          "value",
+          "contribution",
+          "direction"
+        ],
+        "title": "FeatureContribution"
+      },
+      "HealthResponse": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "degraded"
+            ],
+            "title": "Status"
+          },
+          "version": {
+            "type": "string",
+            "title": "Version",
+            "description": "Back-end package version."
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "mock",
+              "model"
+            ],
+            "title": "Mode",
+            "description": "mock = fixtures; model = trained models."
+          },
+          "run_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Run Id",
+            "description": "Run folder serving predictions; null in mock mode."
+          },
+          "disclaimer": {
+            "type": "string",
+            "title": "Disclaimer"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "status",
+          "version",
+          "mode",
+          "disclaimer"
+        ],
+        "title": "HealthResponse"
+      },
+      "LabRecord": {
+        "properties": {
+          "patient_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Patient Id",
+            "description": "Stable pseudonymous patient identifier. Optional in the API: the server fills it from demographics.patient_id (or a placeholder)."
+          },
+          "encounter_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Encounter Id",
+            "description": "Encounter the row belongs to, if any."
+          },
+          "lab_code": {
+            "type": "string",
+            "enum": [
+              "wbc",
+              "hgb",
+              "plt",
+              "sodium",
+              "potassium",
+              "bicarbonate",
+              "bun",
+              "creatinine",
+              "glucose",
+              "lactate",
+              "troponin",
+              "albumin"
+            ],
+            "title": "Lab Code",
+            "description": "Harmonized lab code."
+          },
+          "loinc": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Loinc",
+            "description": "LOINC code if available."
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value",
+            "description": "Numeric result in the contract unit (see units)."
+          },
+          "unit": {
+            "type": "string",
+            "title": "Unit",
+            "description": "Unit after harmonization. Contract units: wbc 10^3/uL, hgb g/dL, plt 10^3/uL, sodium/potassium/bicarbonate mmol/L, bun mg/dL, creatinine mg/dL, glucose mg/dL, lactate mmol/L, troponin ng/L, albumin g/dL."
+          },
+          "ref_low": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ref Low",
+            "description": "Lower reference limit."
+          },
+          "ref_high": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ref High",
+            "description": "Upper reference limit."
+          },
+          "abnormal_flag": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "low",
+                  "normal",
+                  "high",
+                  "critical"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Abnormal Flag",
+            "description": "Source abnormal flag."
+          },
+          "lab_context": {
+            "type": "string",
+            "enum": [
+              "triage",
+              "ordered",
+              "outpatient"
+            ],
+            "title": "Lab Context",
+            "description": "triage = drawn under a triage protocol, ordered = ordered later by a clinician, outpatient = outside an ED/inpatient visit."
+          },
+          "order_time": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Order Time",
+            "description": "When the lab was ordered. Timezone-naive local time (ISO 8601 without offset)."
+          },
+          "collect_time": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Collect Time",
+            "description": "Specimen collection time. Timezone-naive local time (ISO 8601 without offset)."
+          },
+          "result_time": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Result Time",
+            "description": "When the result was available. KNOWN TIME. Timezone-naive local time (ISO 8601 without offset)."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "lab_code",
+          "unit",
+          "lab_context"
+        ],
+        "title": "LabRecord",
+        "description": "One `labs`-shaped row. known_time = result_time (missing => ignored)."
+      },
+      "MedicationRecord": {
+        "properties": {
+          "patient_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Patient Id",
+            "description": "Stable pseudonymous patient identifier. Optional in the API: the server fills it from demographics.patient_id (or a placeholder)."
+          },
+          "encounter_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Encounter Id",
+            "description": "Encounter the row belongs to, if any."
+          },
+          "drug_name": {
+            "type": "string",
+            "title": "Drug Name",
+            "description": "Generic drug name, lower case."
+          },
+          "drug_class": {
+            "type": "string",
+            "enum": [
+              "anticoagulant",
+              "antiplatelet",
+              "insulin",
+              "oral_hypoglycemic",
+              "opioid",
+              "benzodiazepine",
+              "antipsychotic",
+              "antidepressant",
+              "diuretic",
+              "beta_blocker",
+              "ace_arb",
+              "statin",
+              "corticosteroid",
+              "immunosuppressant",
+              "antibiotic",
+              "bronchodilator",
+              "ppi",
+              "other"
+            ],
+            "title": "Drug Class",
+            "description": "Therapeutic class (harmonized)."
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "home",
+              "ordered",
+              "administered",
+              "discharge"
+            ],
+            "title": "Source",
+            "description": "Record type."
+          },
+          "start_time": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Time",
+            "description": "Therapy start, if known. Timezone-naive local time (ISO 8601 without offset)."
+          },
+          "end_time": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Time",
+            "description": "Therapy end, if known. Timezone-naive local time (ISO 8601 without offset)."
+          },
+          "recorded_time": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recorded Time",
+            "description": "When the record was entered. KNOWN TIME. Timezone-naive local time (ISO 8601 without offset)."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "drug_name",
+          "drug_class",
+          "source"
+        ],
+        "title": "MedicationRecord",
+        "description": "One `medications`-shaped row. known_time = recorded_time (missing => ignored)."
+      },
+      "Metrics": {
+        "properties": {
+          "auroc": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Auroc"
+          },
+          "auprc": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Auprc"
+          },
+          "brier": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Brier"
+          },
+          "sensitivity": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Sensitivity",
+            "description": "At `threshold`."
+          },
+          "specificity": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Specificity",
+            "description": "At `threshold`."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "auroc",
+          "auprc",
+          "brier",
+          "sensitivity",
+          "specificity"
+        ],
+        "title": "Metrics",
+        "description": "Point estimates on the test_random split (held-out random patients)."
+      },
+      "ModelInfo": {
+        "properties": {
+          "task": {
+            "type": "string",
+            "enum": [
+              "ed_admit_triage",
+              "readmit30_discharge"
+            ],
+            "title": "Task"
+          },
+          "model": {
+            "type": "string",
+            "enum": [
+              "logreg",
+              "rf",
+              "lgbm",
+              "ebm"
+            ],
+            "title": "Model"
+          },
+          "model_version": {
+            "type": "string",
+            "title": "Model Version",
+            "description": "Opaque version string, '<run_id>/<task>__<model>'."
+          },
+          "trained_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Trained At",
+            "description": "When the run was created (local time)."
+          },
+          "data_source": {
+            "type": "string",
+            "title": "Data Source",
+            "description": "Training data source, e.g. 'synthetic'.",
+            "examples": [
+              "synthetic"
+            ]
+          },
+          "metrics": {
+            "$ref": "#/components/schemas/Metrics",
+            "description": "test_random split metrics."
+          },
+          "threshold": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Threshold",
+            "description": "Decision threshold on the calibrated probability."
+          },
+          "threshold_policy": {
+            "type": "string",
+            "title": "Threshold Policy",
+            "description": "How the threshold was chosen (on out-of-fold predictions).",
+            "examples": [
+              "max_youden_oof"
+            ]
+          },
+          "n_features": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "N Features"
+          },
+          "features": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Features",
+            "description": "Model-input feature names (after one-hot encoding)."
+          },
+          "is_default": {
+            "type": "boolean",
+            "title": "Is Default",
+            "description": "Used by /predict and /explain when `model` is omitted. Exactly one per task."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "task",
+          "model",
+          "model_version",
+          "trained_at",
+          "data_source",
+          "metrics",
+          "threshold",
+          "threshold_policy",
+          "n_features",
+          "features",
+          "is_default"
+        ],
+        "title": "ModelInfo",
+        "description": "One trained (task, model) pair."
+      },
+      "PatientRecord": {
+        "properties": {
+          "demographics": {
+            "$ref": "#/components/schemas/Demographics",
+            "description": "One patients-shaped row. Static (never cut off)."
+          },
+          "current_encounter": {
+            "$ref": "#/components/schemas/EncounterRecord",
+            "description": "The index encounter: encounter_type 'ed' for ed_admit_triage, 'inpatient' for readmit30_discharge."
+          },
+          "prior_encounters": {
+            "items": {
+              "$ref": "#/components/schemas/EncounterRecord"
+            },
+            "type": "array",
+            "title": "Prior Encounters",
+            "description": "Earlier encounters (used if end_time < cutoff). The server applies the same as-of cutoff as in training: rows whose known_time is >= the cutoff, or missing, are ignored and counted in n_rows_ignored_after_cutoff."
+          },
+          "diagnoses": {
+            "items": {
+              "$ref": "#/components/schemas/DiagnosisRecord"
+            },
+            "type": "array",
+            "title": "Diagnoses",
+            "description": "The server applies the same as-of cutoff as in training: rows whose known_time is >= the cutoff, or missing, are ignored and counted in n_rows_ignored_after_cutoff."
+          },
+          "labs": {
+            "items": {
+              "$ref": "#/components/schemas/LabRecord"
+            },
+            "type": "array",
+            "title": "Labs",
+            "description": "The server applies the same as-of cutoff as in training: rows whose known_time is >= the cutoff, or missing, are ignored and counted in n_rows_ignored_after_cutoff."
+          },
+          "vitals": {
+            "items": {
+              "$ref": "#/components/schemas/VitalRecord"
+            },
+            "type": "array",
+            "title": "Vitals",
+            "description": "The server applies the same as-of cutoff as in training: rows whose known_time is >= the cutoff, or missing, are ignored and counted in n_rows_ignored_after_cutoff."
+          },
+          "medications": {
+            "items": {
+              "$ref": "#/components/schemas/MedicationRecord"
+            },
+            "type": "array",
+            "title": "Medications",
+            "description": "The server applies the same as-of cutoff as in training: rows whose known_time is >= the cutoff, or missing, are ignored and counted in n_rows_ignored_after_cutoff."
+          },
+          "allergies": {
+            "items": {
+              "$ref": "#/components/schemas/AllergyRecord"
+            },
+            "type": "array",
+            "title": "Allergies",
+            "description": "The server applies the same as-of cutoff as in training: rows whose known_time is >= the cutoff, or missing, are ignored and counted in n_rows_ignored_after_cutoff."
+          },
+          "complications": {
+            "items": {
+              "$ref": "#/components/schemas/ComplicationRecord"
+            },
+            "type": "array",
+            "title": "Complications",
+            "description": "The server applies the same as-of cutoff as in training: rows whose known_time is >= the cutoff, or missing, are ignored and counted in n_rows_ignored_after_cutoff."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "demographics",
+          "current_encounter"
+        ],
+        "title": "PatientRecord",
+        "description": "New (not-yet-loaded) patient data, shaped like the data contract tables."
+      },
+      "PredictRequest": {
+        "properties": {
+          "task": {
+            "type": "string",
+            "enum": [
+              "ed_admit_triage",
+              "readmit30_discharge"
+            ],
+            "title": "Task"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "logreg",
+                  "rf",
+                  "lgbm",
+                  "ebm"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model",
+            "description": "Omit to use the task's default model (ModelInfo.is_default)."
+          },
+          "request_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 128
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Request Id",
+            "description": "Optional client correlation id; echoed back. The server generates one if omitted."
+          },
+          "encounter_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Encounter Id",
+            "description": "Score an index encounter already in the loaded dataset. Mutually exclusive with `patient`."
+          },
+          "patient": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PatientRecord"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Score new data. Requires `index_time`. The server applies the same as-of cutoff as in training: rows whose known_time is >= the cutoff, or missing, are ignored and counted in n_rows_ignored_after_cutoff."
+          },
+          "index_time": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Index Time",
+            "description": "Required with `patient`, not allowed with `encounter_id`. ed_admit_triage: the triage time; the server predicts at triage + 60 min (cutoff = index_time + 60 min). readmit30_discharge: the discharge time (cutoff = index_time). Rows with known_time >= cutoff are ignored. Timezone-naive local time."
+          },
+          "include_explanation": {
+            "type": "boolean",
+            "title": "Include Explanation",
+            "description": "Include per-feature contributions.",
+            "default": false
+          },
+          "top_k": {
+            "type": "integer",
+            "maximum": 50.0,
+            "minimum": 1.0,
+            "title": "Top K",
+            "description": "Number of features in explanation.top_features.",
+            "default": 5
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "task"
+        ],
+        "title": "PredictRequest",
+        "description": "Score EITHER a known encounter (encounter_id) OR new data (patient + index_time).",
+        "examples": [
+          {
+            "encounter_id": "SYN-E000231",
+            "include_explanation": true,
+            "task": "ed_admit_triage",
+            "top_k": 5
+          }
+        ]
+      },
+      "PredictResponse": {
+        "properties": {
+          "request_id": {
+            "type": "string",
+            "title": "Request Id"
+          },
+          "task": {
+            "type": "string",
+            "enum": [
+              "ed_admit_triage",
+              "readmit30_discharge"
+            ],
+            "title": "Task"
+          },
+          "model": {
+            "type": "string",
+            "enum": [
+              "logreg",
+              "rf",
+              "lgbm",
+              "ebm"
+            ],
+            "title": "Model"
+          },
+          "model_version": {
+            "type": "string",
+            "title": "Model Version"
+          },
+          "probability": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Probability",
+            "description": "CALIBRATED probability of the outcome."
+          },
+          "risk_category": {
+            "type": "string",
+            "enum": [
+              "low",
+              "moderate",
+              "high"
+            ],
+            "title": "Risk Category",
+            "description": "high: probability >= threshold. moderate: 0.5 x threshold <= probability < threshold. low: probability < 0.5 x threshold."
+          },
+          "threshold": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Threshold",
+            "description": "The model's decision threshold (see /models)."
+          },
+          "cutoff_time": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Cutoff Time",
+            "description": "As-of time used: data known at or after it was ignored."
+          },
+          "n_rows_ignored_after_cutoff": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "propertyNames": {
+              "enum": [
+                "prior_encounters",
+                "diagnoses",
+                "labs",
+                "vitals",
+                "medications",
+                "allergies",
+                "complications"
+              ]
+            },
+            "type": "object",
+            "title": "N Rows Ignored After Cutoff",
+            "description": "Rows dropped by the leakage guard per group (known_time >= cutoff or missing). Transparency only; all groups are listed, 0 when nothing was dropped."
+          },
+          "missing_feature_groups": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "prior_encounters",
+                "diagnoses",
+                "labs",
+                "vitals",
+                "medications",
+                "allergies",
+                "complications"
+              ]
+            },
+            "type": "array",
+            "title": "Missing Feature Groups",
+            "description": "Groups with zero usable rows before the cutoff; their features are imputed as missing. For allergies/complications, zero rows is often normal."
+          },
+          "explanation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Explanation"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Present if include_explanation was true."
+          },
+          "disclaimer": {
+            "type": "string",
+            "title": "Disclaimer"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "request_id",
+          "task",
+          "model",
+          "model_version",
+          "probability",
+          "risk_category",
+          "threshold",
+          "cutoff_time",
+          "n_rows_ignored_after_cutoff",
+          "missing_feature_groups",
+          "disclaimer"
+        ],
+        "title": "PredictResponse"
+      },
+      "VitalRecord": {
+        "properties": {
+          "patient_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Patient Id",
+            "description": "Stable pseudonymous patient identifier. Optional in the API: the server fills it from demographics.patient_id (or a placeholder)."
+          },
+          "encounter_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Encounter Id",
+            "description": "Encounter identifier (ED visit, admission, or outpatient visit). Optional in the API: null means the row belongs to current_encounter."
+          },
+          "measure": {
+            "type": "string",
+            "enum": [
+              "hr",
+              "sbp",
+              "dbp",
+              "rr",
+              "spo2",
+              "temp",
+              "pain"
+            ],
+            "title": "Measure",
+            "description": "Vital sign."
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value",
+            "description": "Value in contract units: hr /min, sbp/dbp mmHg, rr /min, spo2 %, temp degC, pain 0-10."
+          },
+          "unit": {
+            "type": "string",
+            "title": "Unit",
+            "description": "Unit after harmonization."
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "triage",
+              "repeat"
+            ],
+            "title": "Source",
+            "description": "triage = taken at triage. repeat = later in the visit."
+          },
+          "charttime": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Charttime",
+            "description": "Measurement time. KNOWN TIME. Timezone-naive local time (ISO 8601 without offset)."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "measure",
+          "unit",
+          "source"
+        ],
+        "title": "VitalRecord",
+        "description": "One `vitals`-shaped row. known_time = charttime (missing => ignored)."
+      }
+    }
+  }
+}

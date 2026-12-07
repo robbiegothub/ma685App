@@ -1,0 +1,41 @@
+{
+  "description": "Body of every non-2xx response.",
+  "properties": {
+    "error": {
+      "description": "validation_error = 422; not_found = 404; http_error = other 4xx (e.g. 405); internal_error = 500.",
+      "enum": [
+        "validation_error",
+        "not_found",
+        "http_error",
+        "internal_error"
+      ],
+      "title": "Error",
+      "type": "string"
+    },
+    "detail": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "items": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "type": "array"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Message, or for request validation a list of {loc, msg, type}.",
+      "title": "Detail"
+    }
+  },
+  "required": [
+    "error"
+  ],
+  "title": "ErrorResponse",
+  "type": "object"
+}

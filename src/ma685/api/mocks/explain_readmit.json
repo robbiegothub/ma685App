@@ -1,0 +1,27 @@
+{
+  "patient_id": "SYN-P00017",
+  "encounter_id": "SYN-E000232",
+  "task": "readmit30_discharge",
+  "model": "ebm",
+  "model_version": "mock-20261201-090000/readmit30_discharge__ebm",
+  "cutoff_time": "2026-03-19T11:30:00",
+  "probability": 0.21,
+  "explanation": {
+    "base_value": -1.73,
+    "scale": "logodds",
+    "method": "ebm",
+    "top_features": [
+      {"feature": "n_prior_inpatient_365d", "display_name": "Inpatient stays in prior 365 days", "value": 2, "contribution": 0.34, "direction": "increases_risk"},
+      {"feature": "discharge_disposition_snf", "display_name": "Discharged to skilled nursing facility", "value": 1, "contribution": 0.27, "direction": "increases_risk"},
+      {"feature": "lab_albumin_last", "display_name": "Albumin, last before discharge (g/dL)", "value": 3.9, "contribution": -0.21, "direction": "decreases_risk"},
+      {"feature": "charlson_score", "display_name": "Charlson comorbidity score", "value": 5, "contribution": 0.19, "direction": "increases_risk"},
+      {"feature": "days_since_last_discharge", "display_name": "Days since previous discharge", "value": 212, "contribution": -0.15, "direction": "decreases_risk"},
+      {"feature": "length_of_stay_days", "display_name": "Length of stay (days)", "value": 5.1, "contribution": 0.11, "direction": "increases_risk"},
+      {"feature": "age", "display_name": "Age (years)", "value": 78, "contribution": 0.09, "direction": "increases_risk"},
+      {"feature": "n_abnormal_labs_last_24h", "display_name": "Abnormal labs in last 24 h", "value": 0, "contribution": -0.08, "direction": "decreases_risk"},
+      {"feature": "polypharmacy", "display_name": "Polypharmacy (>= 5 home medications)", "value": 1, "contribution": 0.07, "direction": "increases_risk"},
+      {"feature": "vital_sbp_min", "display_name": "Systolic BP, minimum (mmHg)", "value": 124, "contribution": -0.05, "direction": "decreases_risk"}
+    ]
+  },
+  "disclaimer": "Research prototype for MA685 coursework. Not for clinical use."
+}

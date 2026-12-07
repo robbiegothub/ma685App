@@ -1,0 +1,32 @@
+{
+  "request_id": "mock-0001",
+  "task": "ed_admit_triage",
+  "model": "lgbm",
+  "model_version": "mock-20261201-090000/ed_admit_triage__lgbm",
+  "probability": 0.62,
+  "risk_category": "high",
+  "threshold": 0.35,
+  "cutoff_time": "2026-03-14T09:52:00",
+  "n_rows_ignored_after_cutoff": {"prior_encounters": 0, "diagnoses": 4, "labs": 9, "vitals": 6, "medications": 7, "allergies": 0, "complications": 0},
+  "missing_feature_groups": ["complications"],
+  "explanation": {
+    "base_value": -0.85,
+    "scale": "logodds",
+    "method": "treeshap",
+    "top_features": [
+      {"feature": "lab_lactate_last", "display_name": "Lactate, last before cutoff (mmol/L)", "value": 3.4, "contribution": 0.52, "direction": "increases_risk"},
+      {"feature": "acuity", "display_name": "Triage acuity (ESI, 1 = most urgent)", "value": 2, "contribution": 0.44, "direction": "increases_risk"},
+      {"feature": "age", "display_name": "Age (years)", "value": 78, "contribution": 0.31, "direction": "increases_risk"},
+      {"feature": "vital_sbp_min", "display_name": "Systolic BP, minimum (mmHg)", "value": 96, "contribution": 0.22, "direction": "increases_risk"},
+      {"feature": "n_prior_ed_365d", "display_name": "ED visits in prior 365 days", "value": 3, "contribution": 0.18, "direction": "increases_risk"},
+      {"feature": "charlson_score", "display_name": "Charlson comorbidity score", "value": 5, "contribution": 0.15, "direction": "increases_risk"},
+      {"feature": "chief_complaint_dyspnea", "display_name": "Chief complaint: dyspnea", "value": 1, "contribution": 0.12, "direction": "increases_risk"},
+      {"feature": "vital_spo2_min", "display_name": "SpO2, minimum (%)", "value": 93, "contribution": 0.09, "direction": "increases_risk"},
+      {"feature": "home_med_count", "display_name": "Home medications (count)", "value": 11, "contribution": 0.07, "direction": "increases_risk"},
+      {"feature": "arrival_hour", "display_name": "Arrival hour", "value": 8, "contribution": -0.06, "direction": "decreases_risk"},
+      {"feature": "lab_troponin_last", "display_name": "Troponin, last before cutoff (ng/L)", "value": null, "contribution": -0.05, "direction": "decreases_risk"},
+      {"feature": "polypharmacy", "display_name": "Polypharmacy (>= 5 home medications)", "value": 1, "contribution": 0.04, "direction": "increases_risk"}
+    ]
+  },
+  "disclaimer": "Research prototype for MA685 coursework. Not for clinical use."
+}

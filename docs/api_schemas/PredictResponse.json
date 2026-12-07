@@ -1,0 +1,229 @@
+{
+  "$defs": {
+    "Explanation": {
+      "additionalProperties": false,
+      "description": "Local explanation of one prediction on the model's UNCALIBRATED scale.\n\nbase_value + sum of ALL feature contributions = the uncalibrated model output on `scale`. The\ncalibrated probability is a monotone transform of that, so contributions explain direction and\nrelative magnitude but do not sum exactly to the reported probability.",
+      "properties": {
+        "base_value": {
+          "description": "Expected model output on `scale` (before any feature).",
+          "title": "Base Value",
+          "type": "number"
+        },
+        "scale": {
+          "description": "Units of base_value/contribution: 'logodds' for logreg, lgbm, ebm; 'probability' for rf (TreeSHAP on predicted probability).",
+          "enum": [
+            "logodds",
+            "probability"
+          ],
+          "title": "Scale",
+          "type": "string"
+        },
+        "method": {
+          "description": "linear = coefficient x standardized value (logreg); treeshap = TreeSHAP (rf, lgbm); ebm = EBM term scores.",
+          "enum": [
+            "linear",
+            "treeshap",
+            "ebm"
+          ],
+          "title": "Method",
+          "type": "string"
+        },
+        "top_features": {
+          "description": "Sorted by |contribution|, descending; at most top_k items.",
+          "items": {
+            "$ref": "#/$defs/FeatureContribution"
+          },
+          "title": "Top Features",
+          "type": "array"
+        }
+      },
+      "required": [
+        "base_value",
+        "scale",
+        "method",
+        "top_features"
+      ],
+      "title": "Explanation",
+      "type": "object"
+    },
+    "FeatureContribution": {
+      "additionalProperties": false,
+      "properties": {
+        "feature": {
+          "description": "Model-input feature name (after one-hot), e.g. 'lab_lactate_last'.",
+          "title": "Feature",
+          "type": "string"
+        },
+        "display_name": {
+          "description": "Human-readable label for the UI.",
+          "title": "Display Name",
+          "type": "string"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Feature value used by the model (null = missing; one-hot features are 0/1).",
+          "title": "Value"
+        },
+        "contribution": {
+          "description": "Contribution on the explanation's `scale`.",
+          "title": "Contribution",
+          "type": "number"
+        },
+        "direction": {
+          "description": "Sign of `contribution` (> 0 increases risk, < 0 decreases).",
+          "enum": [
+            "increases_risk",
+            "decreases_risk"
+          ],
+          "title": "Direction",
+          "type": "string"
+        }
+      },
+      "required": [
+        "feature",
+        "display_name",
+        "value",
+        "contribution",
+        "direction"
+      ],
+      "title": "FeatureContribution",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "request_id": {
+      "title": "Request Id",
+      "type": "string"
+    },
+    "task": {
+      "enum": [
+        "ed_admit_triage",
+        "readmit30_discharge"
+      ],
+      "title": "Task",
+      "type": "string"
+    },
+    "model": {
+      "enum": [
+        "logreg",
+        "rf",
+        "lgbm",
+        "ebm"
+      ],
+      "title": "Model",
+      "type": "string"
+    },
+    "model_version": {
+      "title": "Model Version",
+      "type": "string"
+    },
+    "probability": {
+      "description": "CALIBRATED probability of the outcome.",
+      "maximum": 1,
+      "minimum": 0,
+      "title": "Probability",
+      "type": "number"
+    },
+    "risk_category": {
+      "description": "high: probability >= threshold. moderate: 0.5 x threshold <= probability < threshold. low: probability < 0.5 x threshold.",
+      "enum": [
+        "low",
+        "moderate",
+        "high"
+      ],
+      "title": "Risk Category",
+      "type": "string"
+    },
+    "threshold": {
+      "description": "The model's decision threshold (see /models).",
+      "maximum": 1,
+      "minimum": 0,
+      "title": "Threshold",
+      "type": "number"
+    },
+    "cutoff_time": {
+      "description": "As-of time used: data known at or after it was ignored.",
+      "format": "date-time",
+      "title": "Cutoff Time",
+      "type": "string"
+    },
+    "n_rows_ignored_after_cutoff": {
+      "additionalProperties": {
+        "type": "integer"
+      },
+      "description": "Rows dropped by the leakage guard per group (known_time >= cutoff or missing). Transparency only; all groups are listed, 0 when nothing was dropped.",
+      "propertyNames": {
+        "enum": [
+          "prior_encounters",
+          "diagnoses",
+          "labs",
+          "vitals",
+          "medications",
+          "allergies",
+          "complications"
+        ]
+      },
+      "title": "N Rows Ignored After Cutoff",
+      "type": "object"
+    },
+    "missing_feature_groups": {
+      "description": "Groups with zero usable rows before the cutoff; their features are imputed as missing. For allergies/complications, zero rows is often normal.",
+      "items": {
+        "enum": [
+          "prior_encounters",
+          "diagnoses",
+          "labs",
+          "vitals",
+          "medications",
+          "allergies",
+          "complications"
+        ],
+        "type": "string"
+      },
+      "title": "Missing Feature Groups",
+      "type": "array"
+    },
+    "explanation": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Explanation"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Present if include_explanation was true."
+    },
+    "disclaimer": {
+      "title": "Disclaimer",
+      "type": "string"
+    }
+  },
+  "required": [
+    "request_id",
+    "task",
+    "model",
+    "model_version",
+    "probability",
+    "risk_category",
+    "threshold",
+    "cutoff_time",
+    "n_rows_ignored_after_cutoff",
+    "missing_feature_groups",
+    "disclaimer"
+  ],
+  "title": "PredictResponse",
+  "type": "object"
+}

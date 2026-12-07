@@ -1,0 +1,169 @@
+{
+  "$defs": {
+    "Explanation": {
+      "additionalProperties": false,
+      "description": "Local explanation of one prediction on the model's UNCALIBRATED scale.\n\nbase_value + sum of ALL feature contributions = the uncalibrated model output on `scale`. The\ncalibrated probability is a monotone transform of that, so contributions explain direction and\nrelative magnitude but do not sum exactly to the reported probability.",
+      "properties": {
+        "base_value": {
+          "description": "Expected model output on `scale` (before any feature).",
+          "title": "Base Value",
+          "type": "number"
+        },
+        "scale": {
+          "description": "Units of base_value/contribution: 'logodds' for logreg, lgbm, ebm; 'probability' for rf (TreeSHAP on predicted probability).",
+          "enum": [
+            "logodds",
+            "probability"
+          ],
+          "title": "Scale",
+          "type": "string"
+        },
+        "method": {
+          "description": "linear = coefficient x standardized value (logreg); treeshap = TreeSHAP (rf, lgbm); ebm = EBM term scores.",
+          "enum": [
+            "linear",
+            "treeshap",
+            "ebm"
+          ],
+          "title": "Method",
+          "type": "string"
+        },
+        "top_features": {
+          "description": "Sorted by |contribution|, descending; at most top_k items.",
+          "items": {
+            "$ref": "#/$defs/FeatureContribution"
+          },
+          "title": "Top Features",
+          "type": "array"
+        }
+      },
+      "required": [
+        "base_value",
+        "scale",
+        "method",
+        "top_features"
+      ],
+      "title": "Explanation",
+      "type": "object"
+    },
+    "FeatureContribution": {
+      "additionalProperties": false,
+      "properties": {
+        "feature": {
+          "description": "Model-input feature name (after one-hot), e.g. 'lab_lactate_last'.",
+          "title": "Feature",
+          "type": "string"
+        },
+        "display_name": {
+          "description": "Human-readable label for the UI.",
+          "title": "Display Name",
+          "type": "string"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Feature value used by the model (null = missing; one-hot features are 0/1).",
+          "title": "Value"
+        },
+        "contribution": {
+          "description": "Contribution on the explanation's `scale`.",
+          "title": "Contribution",
+          "type": "number"
+        },
+        "direction": {
+          "description": "Sign of `contribution` (> 0 increases risk, < 0 decreases).",
+          "enum": [
+            "increases_risk",
+            "decreases_risk"
+          ],
+          "title": "Direction",
+          "type": "string"
+        }
+      },
+      "required": [
+        "feature",
+        "display_name",
+        "value",
+        "contribution",
+        "direction"
+      ],
+      "title": "FeatureContribution",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "patient_id": {
+      "title": "Patient Id",
+      "type": "string"
+    },
+    "encounter_id": {
+      "description": "The index encounter explained.",
+      "title": "Encounter Id",
+      "type": "string"
+    },
+    "task": {
+      "enum": [
+        "ed_admit_triage",
+        "readmit30_discharge"
+      ],
+      "title": "Task",
+      "type": "string"
+    },
+    "model": {
+      "enum": [
+        "logreg",
+        "rf",
+        "lgbm",
+        "ebm"
+      ],
+      "title": "Model",
+      "type": "string"
+    },
+    "model_version": {
+      "title": "Model Version",
+      "type": "string"
+    },
+    "cutoff_time": {
+      "format": "date-time",
+      "title": "Cutoff Time",
+      "type": "string"
+    },
+    "probability": {
+      "description": "CALIBRATED probability.",
+      "maximum": 1,
+      "minimum": 0,
+      "title": "Probability",
+      "type": "number"
+    },
+    "explanation": {
+      "$ref": "#/$defs/Explanation"
+    },
+    "disclaimer": {
+      "title": "Disclaimer",
+      "type": "string"
+    }
+  },
+  "required": [
+    "patient_id",
+    "encounter_id",
+    "task",
+    "model",
+    "model_version",
+    "cutoff_time",
+    "probability",
+    "explanation",
+    "disclaimer"
+  ],
+  "title": "ExplainResponse",
+  "type": "object"
+}

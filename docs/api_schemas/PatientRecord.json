@@ -1,0 +1,1012 @@
+{
+  "$defs": {
+    "AllergyRecord": {
+      "additionalProperties": false,
+      "description": "One `allergies`-shaped row. known_time = recorded_time (missing => ignored).",
+      "properties": {
+        "patient_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Stable pseudonymous patient identifier. Optional in the API: the server fills it from demographics.patient_id (or a placeholder).",
+          "title": "Patient Id"
+        },
+        "allergen": {
+          "description": "Allergen name, lower case.",
+          "title": "Allergen",
+          "type": "string"
+        },
+        "allergen_type": {
+          "description": "Allergen category.",
+          "enum": [
+            "drug",
+            "food",
+            "environmental",
+            "other"
+          ],
+          "title": "Allergen Type",
+          "type": "string"
+        },
+        "reaction": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Reaction text, if recorded.",
+          "title": "Reaction"
+        },
+        "severity": {
+          "description": "Severity.",
+          "enum": [
+            "mild",
+            "moderate",
+            "severe",
+            "unknown"
+          ],
+          "title": "Severity",
+          "type": "string"
+        },
+        "recorded_time": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "When documented. KNOWN TIME. Timezone-naive local time (ISO 8601 without offset).",
+          "title": "Recorded Time"
+        }
+      },
+      "required": [
+        "allergen",
+        "allergen_type",
+        "severity"
+      ],
+      "title": "AllergyRecord",
+      "type": "object"
+    },
+    "ComplicationRecord": {
+      "additionalProperties": false,
+      "description": "One `complications`-shaped row. known_time = recorded_time (missing => ignored).",
+      "properties": {
+        "patient_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Stable pseudonymous patient identifier. Optional in the API: the server fills it from demographics.patient_id (or a placeholder).",
+          "title": "Patient Id"
+        },
+        "encounter_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Encounter identifier (ED visit, admission, or outpatient visit). Optional in the API: null means the row belongs to current_encounter.",
+          "title": "Encounter Id"
+        },
+        "complication": {
+          "description": "Complication category.",
+          "enum": [
+            "aki",
+            "sepsis",
+            "fall",
+            "pressure_injury",
+            "vte",
+            "delirium",
+            "cdiff",
+            "surgical_site_infection",
+            "adverse_drug_event",
+            "other"
+          ],
+          "title": "Complication",
+          "type": "string"
+        },
+        "recorded_time": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "When documented. KNOWN TIME. Timezone-naive local time (ISO 8601 without offset).",
+          "title": "Recorded Time"
+        }
+      },
+      "required": [
+        "complication"
+      ],
+      "title": "ComplicationRecord",
+      "type": "object"
+    },
+    "Demographics": {
+      "additionalProperties": false,
+      "description": "One `patients`-shaped row. death_time is label-only and not accepted. Static: never cut off.",
+      "properties": {
+        "patient_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Stable pseudonymous patient identifier. Optional in the API; a placeholder is used when omitted.",
+          "title": "Patient Id"
+        },
+        "birth_date": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Date of birth (may be shifted for de-identification). Timezone-naive local time (ISO 8601 without offset).",
+          "title": "Birth Date"
+        },
+        "sex": {
+          "description": "Administrative sex.",
+          "enum": [
+            "female",
+            "male",
+            "other",
+            "unknown"
+          ],
+          "title": "Sex",
+          "type": "string"
+        },
+        "race": {
+          "description": "Self-reported race (collapsed).",
+          "enum": [
+            "white",
+            "black",
+            "asian",
+            "other",
+            "unknown"
+          ],
+          "title": "Race",
+          "type": "string"
+        },
+        "ethnicity": {
+          "description": "Self-reported ethnicity.",
+          "enum": [
+            "hispanic",
+            "not_hispanic",
+            "unknown"
+          ],
+          "title": "Ethnicity",
+          "type": "string"
+        },
+        "language": {
+          "description": "Preferred language.",
+          "enum": [
+            "english",
+            "spanish",
+            "other",
+            "unknown"
+          ],
+          "title": "Language",
+          "type": "string"
+        },
+        "insurance": {
+          "description": "Primary payer.",
+          "enum": [
+            "medicare",
+            "medicaid",
+            "private",
+            "self_pay",
+            "other",
+            "unknown"
+          ],
+          "title": "Insurance",
+          "type": "string"
+        },
+        "marital_status": {
+          "description": "Marital status.",
+          "enum": [
+            "single",
+            "married",
+            "divorced",
+            "widowed",
+            "unknown"
+          ],
+          "title": "Marital Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "sex",
+        "race",
+        "ethnicity",
+        "language",
+        "insurance",
+        "marital_status"
+      ],
+      "title": "Demographics",
+      "type": "object"
+    },
+    "DiagnosisRecord": {
+      "additionalProperties": false,
+      "description": "One `diagnoses`-shaped row. known_time = recorded_time, else the end_time of its encounter.",
+      "properties": {
+        "patient_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Stable pseudonymous patient identifier. Optional in the API: the server fills it from demographics.patient_id (or a placeholder).",
+          "title": "Patient Id"
+        },
+        "encounter_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Encounter identifier (ED visit, admission, or outpatient visit). Optional in the API: null means the row belongs to current_encounter.",
+          "title": "Encounter Id"
+        },
+        "icd_code": {
+          "description": "ICD code without dot, upper case (e.g. I509).",
+          "title": "Icd Code",
+          "type": "string"
+        },
+        "icd_version": {
+          "description": "ICD version.",
+          "enum": [
+            9,
+            10
+          ],
+          "title": "Icd Version",
+          "type": "integer"
+        },
+        "seq_num": {
+          "anyOf": [
+            {
+              "maximum": 99,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Diagnosis sequence; 1 = principal.",
+          "title": "Seq Num"
+        },
+        "recorded_time": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "When the code was entered, if known. Timezone-naive local time (ISO 8601 without offset).",
+          "title": "Recorded Time"
+        }
+      },
+      "required": [
+        "icd_code",
+        "icd_version"
+      ],
+      "title": "DiagnosisRecord",
+      "type": "object"
+    },
+    "EncounterRecord": {
+      "additionalProperties": false,
+      "description": "One `encounters`-shaped row. As a PRIOR encounter it is used only if end_time < cutoff. For the CURRENT encounter, triage fields count as known at triage_time and all other fields at end_time (so for the ED task, end_time/ed_disposition/admission fields of the current visit are ignored).",
+      "properties": {
+        "encounter_id": {
+          "description": "Encounter identifier (ED visit, admission, or outpatient visit). Required for prior_encounters (diagnoses link to it). For current_encounter it may be omitted; the server then uses '__current__'.",
+          "title": "Encounter Id",
+          "type": "string"
+        },
+        "patient_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Stable pseudonymous patient identifier. Optional in the API: the server fills it from demographics.patient_id (or a placeholder).",
+          "title": "Patient Id"
+        },
+        "encounter_type": {
+          "description": "Encounter type.",
+          "enum": [
+            "ed",
+            "inpatient",
+            "outpatient"
+          ],
+          "title": "Encounter Type",
+          "type": "string"
+        },
+        "start_time": {
+          "description": "ED arrival, admission time, or outpatient visit time. Timezone-naive local time (ISO 8601 without offset).",
+          "format": "date-time",
+          "title": "Start Time",
+          "type": "string"
+        },
+        "end_time": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "ED departure or hospital discharge. Null if still open. Timezone-naive local time (ISO 8601 without offset).",
+          "title": "End Time"
+        },
+        "triage_time": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "ED triage completion time (ED only). Timezone-naive local time (ISO 8601 without offset).",
+          "title": "Triage Time"
+        },
+        "acuity": {
+          "anyOf": [
+            {
+              "maximum": 5,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Emergency Severity Index, 1 = most urgent (ED only). Units: ESI level.",
+          "title": "Acuity"
+        },
+        "chief_complaint": {
+          "anyOf": [
+            {
+              "enum": [
+                "chest_pain",
+                "dyspnea",
+                "abdominal_pain",
+                "fever",
+                "fall_injury",
+                "altered_mental_status",
+                "weakness",
+                "other",
+                "unknown"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Chief complaint, mapped to a small vocabulary (ED only).",
+          "title": "Chief Complaint"
+        },
+        "ed_disposition": {
+          "anyOf": [
+            {
+              "enum": [
+                "admitted",
+                "discharged",
+                "transferred",
+                "left_without_being_seen",
+                "died",
+                "other"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "ED disposition (ED only). LABEL for ed_admit_triage.",
+          "title": "Ed Disposition"
+        },
+        "admission_type": {
+          "anyOf": [
+            {
+              "enum": [
+                "emergency",
+                "urgent",
+                "elective",
+                "other"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Admission type (inpatient only). 'elective' = planned.",
+          "title": "Admission Type"
+        },
+        "discharge_disposition": {
+          "anyOf": [
+            {
+              "enum": [
+                "home",
+                "home_health",
+                "snf",
+                "rehab",
+                "ama",
+                "transfer",
+                "hospice",
+                "died",
+                "other"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Discharge disposition (inpatient only).",
+          "title": "Discharge Disposition"
+        },
+        "linked_ed_encounter_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "ED visit this admission came from (inpatient only).",
+          "title": "Linked Ed Encounter Id"
+        }
+      },
+      "required": [
+        "encounter_id",
+        "encounter_type",
+        "start_time"
+      ],
+      "title": "EncounterRecord",
+      "type": "object"
+    },
+    "LabRecord": {
+      "additionalProperties": false,
+      "description": "One `labs`-shaped row. known_time = result_time (missing => ignored).",
+      "properties": {
+        "patient_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Stable pseudonymous patient identifier. Optional in the API: the server fills it from demographics.patient_id (or a placeholder).",
+          "title": "Patient Id"
+        },
+        "encounter_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Encounter the row belongs to, if any.",
+          "title": "Encounter Id"
+        },
+        "lab_code": {
+          "description": "Harmonized lab code.",
+          "enum": [
+            "wbc",
+            "hgb",
+            "plt",
+            "sodium",
+            "potassium",
+            "bicarbonate",
+            "bun",
+            "creatinine",
+            "glucose",
+            "lactate",
+            "troponin",
+            "albumin"
+          ],
+          "title": "Lab Code",
+          "type": "string"
+        },
+        "loinc": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "LOINC code if available.",
+          "title": "Loinc"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Numeric result in the contract unit (see units).",
+          "title": "Value"
+        },
+        "unit": {
+          "description": "Unit after harmonization. Contract units: wbc 10^3/uL, hgb g/dL, plt 10^3/uL, sodium/potassium/bicarbonate mmol/L, bun mg/dL, creatinine mg/dL, glucose mg/dL, lactate mmol/L, troponin ng/L, albumin g/dL.",
+          "title": "Unit",
+          "type": "string"
+        },
+        "ref_low": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Lower reference limit.",
+          "title": "Ref Low"
+        },
+        "ref_high": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Upper reference limit.",
+          "title": "Ref High"
+        },
+        "abnormal_flag": {
+          "anyOf": [
+            {
+              "enum": [
+                "low",
+                "normal",
+                "high",
+                "critical"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Source abnormal flag.",
+          "title": "Abnormal Flag"
+        },
+        "lab_context": {
+          "description": "triage = drawn under a triage protocol, ordered = ordered later by a clinician, outpatient = outside an ED/inpatient visit.",
+          "enum": [
+            "triage",
+            "ordered",
+            "outpatient"
+          ],
+          "title": "Lab Context",
+          "type": "string"
+        },
+        "order_time": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "When the lab was ordered. Timezone-naive local time (ISO 8601 without offset).",
+          "title": "Order Time"
+        },
+        "collect_time": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Specimen collection time. Timezone-naive local time (ISO 8601 without offset).",
+          "title": "Collect Time"
+        },
+        "result_time": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "When the result was available. KNOWN TIME. Timezone-naive local time (ISO 8601 without offset).",
+          "title": "Result Time"
+        }
+      },
+      "required": [
+        "lab_code",
+        "unit",
+        "lab_context"
+      ],
+      "title": "LabRecord",
+      "type": "object"
+    },
+    "MedicationRecord": {
+      "additionalProperties": false,
+      "description": "One `medications`-shaped row. known_time = recorded_time (missing => ignored).",
+      "properties": {
+        "patient_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Stable pseudonymous patient identifier. Optional in the API: the server fills it from demographics.patient_id (or a placeholder).",
+          "title": "Patient Id"
+        },
+        "encounter_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Encounter the row belongs to, if any.",
+          "title": "Encounter Id"
+        },
+        "drug_name": {
+          "description": "Generic drug name, lower case.",
+          "title": "Drug Name",
+          "type": "string"
+        },
+        "drug_class": {
+          "description": "Therapeutic class (harmonized).",
+          "enum": [
+            "anticoagulant",
+            "antiplatelet",
+            "insulin",
+            "oral_hypoglycemic",
+            "opioid",
+            "benzodiazepine",
+            "antipsychotic",
+            "antidepressant",
+            "diuretic",
+            "beta_blocker",
+            "ace_arb",
+            "statin",
+            "corticosteroid",
+            "immunosuppressant",
+            "antibiotic",
+            "bronchodilator",
+            "ppi",
+            "other"
+          ],
+          "title": "Drug Class",
+          "type": "string"
+        },
+        "source": {
+          "description": "Record type.",
+          "enum": [
+            "home",
+            "ordered",
+            "administered",
+            "discharge"
+          ],
+          "title": "Source",
+          "type": "string"
+        },
+        "start_time": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Therapy start, if known. Timezone-naive local time (ISO 8601 without offset).",
+          "title": "Start Time"
+        },
+        "end_time": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Therapy end, if known. Timezone-naive local time (ISO 8601 without offset).",
+          "title": "End Time"
+        },
+        "recorded_time": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "When the record was entered. KNOWN TIME. Timezone-naive local time (ISO 8601 without offset).",
+          "title": "Recorded Time"
+        }
+      },
+      "required": [
+        "drug_name",
+        "drug_class",
+        "source"
+      ],
+      "title": "MedicationRecord",
+      "type": "object"
+    },
+    "VitalRecord": {
+      "additionalProperties": false,
+      "description": "One `vitals`-shaped row. known_time = charttime (missing => ignored).",
+      "properties": {
+        "patient_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Stable pseudonymous patient identifier. Optional in the API: the server fills it from demographics.patient_id (or a placeholder).",
+          "title": "Patient Id"
+        },
+        "encounter_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Encounter identifier (ED visit, admission, or outpatient visit). Optional in the API: null means the row belongs to current_encounter.",
+          "title": "Encounter Id"
+        },
+        "measure": {
+          "description": "Vital sign.",
+          "enum": [
+            "hr",
+            "sbp",
+            "dbp",
+            "rr",
+            "spo2",
+            "temp",
+            "pain"
+          ],
+          "title": "Measure",
+          "type": "string"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Value in contract units: hr /min, sbp/dbp mmHg, rr /min, spo2 %, temp degC, pain 0-10.",
+          "title": "Value"
+        },
+        "unit": {
+          "description": "Unit after harmonization.",
+          "title": "Unit",
+          "type": "string"
+        },
+        "source": {
+          "description": "triage = taken at triage. repeat = later in the visit.",
+          "enum": [
+            "triage",
+            "repeat"
+          ],
+          "title": "Source",
+          "type": "string"
+        },
+        "charttime": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Measurement time. KNOWN TIME. Timezone-naive local time (ISO 8601 without offset).",
+          "title": "Charttime"
+        }
+      },
+      "required": [
+        "measure",
+        "unit",
+        "source"
+      ],
+      "title": "VitalRecord",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "New (not-yet-loaded) patient data, shaped like the data contract tables.",
+  "properties": {
+    "demographics": {
+      "$ref": "#/$defs/Demographics",
+      "description": "One patients-shaped row. Static (never cut off)."
+    },
+    "current_encounter": {
+      "$ref": "#/$defs/EncounterRecord",
+      "description": "The index encounter: encounter_type 'ed' for ed_admit_triage, 'inpatient' for readmit30_discharge."
+    },
+    "prior_encounters": {
+      "description": "Earlier encounters (used if end_time < cutoff). The server applies the same as-of cutoff as in training: rows whose known_time is >= the cutoff, or missing, are ignored and counted in n_rows_ignored_after_cutoff.",
+      "items": {
+        "$ref": "#/$defs/EncounterRecord"
+      },
+      "title": "Prior Encounters",
+      "type": "array"
+    },
+    "diagnoses": {
+      "description": "The server applies the same as-of cutoff as in training: rows whose known_time is >= the cutoff, or missing, are ignored and counted in n_rows_ignored_after_cutoff.",
+      "items": {
+        "$ref": "#/$defs/DiagnosisRecord"
+      },
+      "title": "Diagnoses",
+      "type": "array"
+    },
+    "labs": {
+      "description": "The server applies the same as-of cutoff as in training: rows whose known_time is >= the cutoff, or missing, are ignored and counted in n_rows_ignored_after_cutoff.",
+      "items": {
+        "$ref": "#/$defs/LabRecord"
+      },
+      "title": "Labs",
+      "type": "array"
+    },
+    "vitals": {
+      "description": "The server applies the same as-of cutoff as in training: rows whose known_time is >= the cutoff, or missing, are ignored and counted in n_rows_ignored_after_cutoff.",
+      "items": {
+        "$ref": "#/$defs/VitalRecord"
+      },
+      "title": "Vitals",
+      "type": "array"
+    },
+    "medications": {
+      "description": "The server applies the same as-of cutoff as in training: rows whose known_time is >= the cutoff, or missing, are ignored and counted in n_rows_ignored_after_cutoff.",
+      "items": {
+        "$ref": "#/$defs/MedicationRecord"
+      },
+      "title": "Medications",
+      "type": "array"
+    },
+    "allergies": {
+      "description": "The server applies the same as-of cutoff as in training: rows whose known_time is >= the cutoff, or missing, are ignored and counted in n_rows_ignored_after_cutoff.",
+      "items": {
+        "$ref": "#/$defs/AllergyRecord"
+      },
+      "title": "Allergies",
+      "type": "array"
+    },
+    "complications": {
+      "description": "The server applies the same as-of cutoff as in training: rows whose known_time is >= the cutoff, or missing, are ignored and counted in n_rows_ignored_after_cutoff.",
+      "items": {
+        "$ref": "#/$defs/ComplicationRecord"
+      },
+      "title": "Complications",
+      "type": "array"
+    }
+  },
+  "required": [
+    "demographics",
+    "current_encounter"
+  ],
+  "title": "PatientRecord",
+  "type": "object"
+}

@@ -1,0 +1,144 @@
+{
+  "$defs": {
+    "Metrics": {
+      "additionalProperties": false,
+      "description": "Point estimates on the test_random split (held-out random patients).",
+      "properties": {
+        "auroc": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Auroc",
+          "type": "number"
+        },
+        "auprc": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Auprc",
+          "type": "number"
+        },
+        "brier": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Brier",
+          "type": "number"
+        },
+        "sensitivity": {
+          "description": "At `threshold`.",
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Sensitivity",
+          "type": "number"
+        },
+        "specificity": {
+          "description": "At `threshold`.",
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Specificity",
+          "type": "number"
+        }
+      },
+      "required": [
+        "auroc",
+        "auprc",
+        "brier",
+        "sensitivity",
+        "specificity"
+      ],
+      "title": "Metrics",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "One trained (task, model) pair.",
+  "properties": {
+    "task": {
+      "enum": [
+        "ed_admit_triage",
+        "readmit30_discharge"
+      ],
+      "title": "Task",
+      "type": "string"
+    },
+    "model": {
+      "enum": [
+        "logreg",
+        "rf",
+        "lgbm",
+        "ebm"
+      ],
+      "title": "Model",
+      "type": "string"
+    },
+    "model_version": {
+      "description": "Opaque version string, '<run_id>/<task>__<model>'.",
+      "title": "Model Version",
+      "type": "string"
+    },
+    "trained_at": {
+      "description": "When the run was created (local time).",
+      "format": "date-time",
+      "title": "Trained At",
+      "type": "string"
+    },
+    "data_source": {
+      "description": "Training data source, e.g. 'synthetic'.",
+      "examples": [
+        "synthetic"
+      ],
+      "title": "Data Source",
+      "type": "string"
+    },
+    "metrics": {
+      "$ref": "#/$defs/Metrics",
+      "description": "test_random split metrics."
+    },
+    "threshold": {
+      "description": "Decision threshold on the calibrated probability.",
+      "maximum": 1,
+      "minimum": 0,
+      "title": "Threshold",
+      "type": "number"
+    },
+    "threshold_policy": {
+      "description": "How the threshold was chosen (on out-of-fold predictions).",
+      "examples": [
+        "max_youden_oof"
+      ],
+      "title": "Threshold Policy",
+      "type": "string"
+    },
+    "n_features": {
+      "minimum": 0,
+      "title": "N Features",
+      "type": "integer"
+    },
+    "features": {
+      "description": "Model-input feature names (after one-hot encoding).",
+      "items": {
+        "type": "string"
+      },
+      "title": "Features",
+      "type": "array"
+    },
+    "is_default": {
+      "description": "Used by /predict and /explain when `model` is omitted. Exactly one per task.",
+      "title": "Is Default",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "task",
+    "model",
+    "model_version",
+    "trained_at",
+    "data_source",
+    "metrics",
+    "threshold",
+    "threshold_policy",
+    "n_features",
+    "features",
+    "is_default"
+  ],
+  "title": "ModelInfo",
+  "type": "object"
+}

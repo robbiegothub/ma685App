@@ -1,0 +1,52 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "status": {
+      "enum": [
+        "ok",
+        "degraded"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "version": {
+      "description": "Back-end package version.",
+      "title": "Version",
+      "type": "string"
+    },
+    "mode": {
+      "description": "mock = fixtures; model = trained models.",
+      "enum": [
+        "mock",
+        "model"
+      ],
+      "title": "Mode",
+      "type": "string"
+    },
+    "run_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Run folder serving predictions; null in mock mode.",
+      "title": "Run Id"
+    },
+    "disclaimer": {
+      "title": "Disclaimer",
+      "type": "string"
+    }
+  },
+  "required": [
+    "status",
+    "version",
+    "mode",
+    "disclaimer"
+  ],
+  "title": "HealthResponse",
+  "type": "object"
+}
