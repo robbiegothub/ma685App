@@ -22,3 +22,4 @@ where = ["src"]
 testpaths = ["tests"]
 addopts = "-q"
 markers = ["slow: trains real models (deselect with -m 'not slow')"]
+filterwarnings = ["ignore:Missing values detected:UserWarning"]

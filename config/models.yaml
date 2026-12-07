@@ -1,0 +1,54 @@
+# Model settings, search spaces, CV and threshold policy. Logged into every run's params.json.
+
+cv:
+  outer_folds: 5          # nested CV, outer: honest performance estimate (out-of-fold predictions)
+  inner_folds: 3          # nested CV, inner: hyperparameter search
+  calibration_folds: 3    # out-of-fold predictions used to fit the calibrator
+  scoring: roc_auc
+  seed: 685
+
+quick:                    # `--quick` for smoke runs and tests
+  outer_folds: 2
+  inner_folds: 2
+  n_iter: 2
+
+calibration: sigmoid      # sigmoid (Platt) is safer with few positives; isotonic needs more data
+
+# Threshold chosen on out-of-fold (training) predictions only, never on a test set.
+# Clinical motivation (placeholders for the team to justify in the design doc):
+#  - readmission: screening for a transitional-care program -> favor sensitivity
+#  - ED admission: early bed-management flag -> balance (Youden), or set a PPV target
+threshold_policy:
+  readmit30_discharge: {kind: sensitivity, target: 0.80}
+  ed_admit_triage: {kind: youden}
+
+models:
+  logreg:
+    n_iter: 10
+    search_space:
+      clf__C: {loguniform: [0.001, 10]}
+      clf__l1_ratio: {uniform: [0.0, 1.0]}
+  rf:
+    n_iter: 8
+    search_space:
+      clf__n_estimators: {choice: [300]}
+      clf__max_depth: {choice: [6, 10, 16, null]}
+      clf__min_samples_leaf: {choice: [5, 10, 25, 50]}
+      clf__max_features: {choice: [sqrt, 0.2, 0.4]}
+  lgbm:
+    n_iter: 12
+    search_space:
+      clf__n_estimators: {choice: [200, 400, 800]}
+      clf__learning_rate: {loguniform: [0.01, 0.1]}
+      clf__num_leaves: {choice: [7, 15, 31]}
+      clf__min_child_samples: {choice: [20, 50, 100]}
+      clf__subsample: {uniform: [0.6, 0.4]}         # scipy uniform(loc, scale): 0.6-1.0
+      clf__colsample_bytree: {uniform: [0.5, 0.5]}
+      clf__reg_lambda: {loguniform: [0.001, 10]}
+  ebm:
+    n_iter: 4
+    search_space:
+      clf__max_bins: {choice: [64, 256]}
+      clf__interactions: {choice: [0, 5, 10]}
+      clf__learning_rate: {choice: [0.01, 0.03]}
+      clf__min_samples_leaf: {choice: [4, 20]}
