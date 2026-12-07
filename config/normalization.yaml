@@ -9,5 +9,5 @@ columns:
 dates:
   min_unambiguous_evidence: 5     # unambiguous values needed to decide MDY vs DMY for a column
   local_timezone: America/New_York
-review_queue_path: runs/review_queue.csv
+review_queue_path: "{run_dir}/review_queue.csv"   # one queue per load/run
 review_decisions_path: config/review_decisions.csv

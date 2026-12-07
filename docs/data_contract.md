@@ -28,9 +28,14 @@ All model code reads ONLY these tables. `load_raw()` in `src/ma685/io/adapter.py
   `known_time < cutoff` (strict).
 - **Ground truth ("confirmed final diagnosis"):** if the visit led to an admission
   (`encounters.linked_ed_encounter_id`), the admission's `final_principal` diagnosis; otherwise the ED
-  visit's own `final_principal` diagnosis. Mapped to `dx_group`, then to one of the N target classes in
+  visit's own `final_principal` diagnosis. If an admitted visit's admission has no final principal
+  diagnosis, the ED final principal is used. Mapped to `dx_group`, then to one of the N target classes in
   `config/diagnosis_targets.yaml` or `other`.
-- **Excluded:** died in the ED, left without being seen, no final principal diagnosis, no initial diagnosis.
+- **Excluded:** died in the ED, left without being seen, no final principal diagnosis on either the
+  admission or the ED visit, no initial diagnosis, or an initial diagnosis without a `recorded_time`.
+- **App vs training cutoff:** in training the cutoff is the initial diagnosis time; in the app it is
+  `check_time` (default: now). RN-entered rows without a time are treated as known at `check_time`
+  (provenance method `assumed_time`), so they are used rather than silently dropped.
 - **Never features:** any diagnosis row of the index ED visit or its linked admission (initial, final,
   secondary, or problem-list rows attached to those encounters), whatever its timestamp says.
 - **ASSUMPTION / label noise:** final diagnoses reflect coding practice and later information; they are
@@ -81,7 +86,7 @@ One row per encounter. ED visits, inpatient admissions, outpatient visits. Index
 | `end_time` | datetime |  |  | yes | ED departure or hospital discharge. Null if still open. |
 | `triage_time` | datetime |  |  | yes | ED triage completion time (ED only). |
 | `acuity` | int | ESI level | 1-5 | yes | Emergency Severity Index, 1 = most urgent (ED only). |
-| `chief_complaint` | str |  | chest_pain, dyspnea, abdominal_pain, fever, fall_injury, altered_mental_status, weakness, other, unknown | yes | Chief complaint, mapped to a small vocabulary (ED only). |
+| `chief_complaint` | str |  | chest_pain, dyspnea, abdominal_pain, fever, fall_injury, altered_mental_status, weakness, syncope, urinary_symptoms, skin_infection, gi_bleeding, nausea_vomiting, hyperglycemia, other, unknown | yes | Chief complaint, mapped to a small vocabulary (ED only). |
 | `ed_disposition` | str |  | admitted, discharged, transferred, left_without_being_seen, died, other | yes | ED disposition (ED only). LABEL for ed_admit_triage. |
 | `admission_type` | str |  | emergency, urgent, elective, other | yes | Admission type (inpatient only). 'elective' = planned. |
 | `discharge_disposition` | str |  | home, home_health, snf, rehab, ama, transfer, hospice, died, other | yes | Discharge disposition (inpatient only). |

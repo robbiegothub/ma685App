@@ -32,7 +32,7 @@ raw extract dir/                       e.g. data/synthetic/output_messy/
 | Problem | Examples | Normalizer behavior |
 |---|---|---|
 | Column names | `pt_age`, `HeartRate`, `Dx`, `DOB`, `ResultDT`, `Lab Result` | fuzzy name match + type/value checks -> `config/column_map.yaml` proposals; unmapped REQUIRED field -> error |
-| Synonyms / overlapping concepts | "liver failure", "ESLD", "stage 4 cirrhosis", "decompensated cirrhosis" | map to specific concept, keep the group (`chronic_liver_disease`); never silently merge specifics |
+| Synonyms / overlapping concepts | "liver failure", "ESLD", "stage 4 cirrhosis", "decompensated cirrhosis" | map to the specific concept and keep its group (decompensation concepts -> `liver_decompensation`, compensated cirrhosis -> `chronic_liver_disease`, its parent); never silently merge specifics |
 | Typos / abbreviations | "cirhosis", "pnuemonia", "CHF exac", "afib", "HTN", "PCN" | abbreviation dict -> synonyms -> fuzzy; confidence per match; low confidence -> review queue (kept, not dropped) |
 | Codes mixed with text | "I50.9", "i509", "CHF (I50.9)" | ICD pattern extraction; code wins over text when both present and consistent; conflict -> review |
 | Dates | ISO, `MM/DD/YYYY`, `DD/MM/YYYY`, "12 Mar 2023 14:05", with/without time, with/without tz offset | infer format PER (site, file, column) from unambiguous values (day > 12); ambiguous columns flagged, never guessed row by row; tz-aware -> local naive |
@@ -69,7 +69,9 @@ same `normalize_record()` used for raw extracts, so training and serving clean i
 
 `group` values for dx_check targets MUST equal the ids in `config/diagnosis_targets.yaml`. Overlapping
 concepts (cirrhosis vs. liver failure) are separate rows with their own `concept_id`, related through
-`group`/`parent_group`. The reason for each grouping goes in `grouping_note`.
+`group`/`parent_group` (e.g. ESLD, liver failure, hepatic encephalopathy, decompensated cirrhosis ->
+`liver_decompensation`; compensated cirrhosis -> `chronic_liver_disease`, the parent group). The reason for
+each grouping goes in `grouping_note`.
 
 Optional: the full public CMS ICD-10-CM code file in `data/vocab/external/` (gitignored, fetched by
 `scripts/fetch_icd10cm.py`) widens code lookup and fuzzy search, but curated synonyms take precedence.

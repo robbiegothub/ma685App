@@ -316,7 +316,7 @@ class _Cleaner:
                 if df["row_id"].notna().all():
                     pass
                 elif name == "diagnoses":  # row_id not assigned yet: fall back to the natural key
-                    pk = ["encounter_id", "dx_role", "icd_code"]
+                    pk = ["patient_id", "encounter_id", "dx_role", "icd_code"]
                 else:
                     continue
             if name == "diagnoses":

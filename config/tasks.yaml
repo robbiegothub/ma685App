@@ -39,7 +39,8 @@ tasks:
     current_encounter_fields: [start_time, end_time, admission_type, discharge_disposition, linked_ed_encounter_id]
     # Index-stay diagnoses become known at discharge + coding lag, and the cutoff is strict, so
     # final billing codes of the index stay are excluded by default (ASSUMPTION: coded after discharge).
-    current_encounter_denied_tables: []
+    # Index-stay diagnoses are never features for any task (contract rule), even if timestamped early.
+    current_encounter_denied_tables: [diagnoses]
     denied_fields: [ed_disposition]
     split_buffer_days: 30     # training index events must end 30 days before the temporal cutoff
 

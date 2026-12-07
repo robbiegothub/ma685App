@@ -28,7 +28,7 @@ pool:
     confusable_with: [pneumonia, acs]
   - id: acs
     display: Acute coronary syndrome
-    icd10_prefixes: [I20, I21, I22, I24]
+    icd10_prefixes: [I200, I21, I22, I24]          # I20.0 unstable angina only (not stable angina)
     confusable_with: [pulmonary_embolism, heart_failure]
   - id: sepsis
     display: Sepsis
@@ -52,11 +52,12 @@ pool:
     confusable_with: [aki, sepsis]
   - id: liver_decompensation
     display: Decompensated chronic liver disease
-    icd10_prefixes: [K72, K704, K7031, K7460, K7469, K766, K767]
+    icd10_prefixes: [K72, K704, K7031, K7011, K766, K767, I8511]   # decompensation only; compensated cirrhosis
+    # (K74.6x) is the history group chronic_liver_disease (parent of this group in data/vocab/groups.csv)
     confusable_with: [gi_bleed, sepsis]
   - id: stroke_tia
     display: Stroke or TIA
-    icd10_prefixes: [I63, I64, G45]
+    icd10_prefixes: [I63, G45]
     confusable_with: [syncope]
   - id: cellulitis
     display: Cellulitis
