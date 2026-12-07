@@ -1263,8 +1263,7 @@ class _Generator:
                     emit(p, e, c, k + 1, rec, "final_principal" if k == 0 else "final_secondary")
         enc = np.array(out["enc"], int)
         codes = np.array(out["code"], dtype=object)
-        prefixes = self.targets["prefixes"]
-        grp_of = {c: DX.icd_to_group(c, prefixes) for c in set(codes)}
+        grp_of = {c: DX.icd_to_group(c) for c in set(codes)}  # curated vocabulary (single source of truth)
         return pd.DataFrame({
             "patient_id": self.pids(out["pid"]),
             "encounter_id": np.where(enc >= 0, self.e_id[np.maximum(enc, 0)], None).astype(object),
@@ -1465,7 +1464,12 @@ def inject_dirty(tables: dict[str, pd.DataFrame], seed: int = 686,
         df = t[name]
         i = take(name, k_of(len(df), 1.0 if name != "diagnoses" else 0.5), df["recorded_time"].notna())
         df.iloc[i, df.columns.get_loc("recorded_time")] = df["recorded_time"].iloc[i].dt.normalize().to_numpy()
-        note(name, "date_only_time", len(i))
+        if name == "diagnoses":  # a date-only INITIAL diagnosis is a broken cutoff anchor (quality: date_only_anchor)
+            anchor = int((df["dx_role"].to_numpy()[i] == "initial").sum())
+            note(name, "date_only_anchor", anchor)
+            note(name, "date_only_time", len(i) - anchor)
+        else:
+            note(name, "date_only_time", len(i))
     meds = t["medications"]
     i = take("medications", k_of(len(meds), 0.2))
     meds.iloc[i, meds.columns.get_loc("patient_id")] = [f"PX{700000 + j:06d}" for j in range(len(i))]

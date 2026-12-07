@@ -1,0 +1,8 @@
+PatientID,EncounterID,Drug,Type,Start
+B001,,Lasix,home,03/04/2023
+B001,BE01,albuterol neb,administered,03/03/2023
+B002,,ASA 81 mg,home,01/02/2023
+B002,BE02,heparin drip,ordered,02/05/2023
+B004,BE04,ceftriaxone,given,08/08/2023
+B005,BE05,Pip-tazo,ordered,09/09/2023
+B007,,Eliquis,home,10/10/2023

@@ -1,0 +1,16 @@
+PatientID,EncounterID,Diagnosis,ICD10,DiagType,Seq,Recorded
+B001,BE01,,I509,ED Diagnosis,1,14/03/2023 09:50
+B001,BI01,Heart failure,I50.23,Discharge Diagnosis,1,20/03/2023 12:00
+B001,BI01,,i10,Secondary,2,20/03/2023 12:00
+B002,BE02,NSTEMI,,ED Diagnosis,1,02/05/2023 15:00
+B002,BE02,chest pain,R07.9,Final,1,02/05/2023 19:30
+B003,BE03,pancreatitis,,ED Diagnosis,1,15/07/2023 09:00
+B003,BI03,gallstone pancreatitis,K85.10,Principal,1,19/07/2023 11:00
+B004,BE04,pnuemonia,J18.9,ED Diagnosis,1,20/08/2023 11:00
+B004,BE04,COPD exac,,Final,1,20/08/2023 15:30
+B005,BE05,?sepsis,,ED Diagnosis,1,13/09/2023 21:30
+B005,BE05,UTI,N39.0,Final,1,14/09/2023 01:30
+B006,BE06,stroke,,Working,1,18/10/2023 12:30
+B007,BE07,GI bleed,K92.2,Working,1,20/11/2023 07:30
+B007,,stage 4 cirrhosis,,PMH,,01/01/2020
+B003,,Hx of CHF,,Problem List,,01/01/2019

@@ -1,0 +1,8 @@
+PatientID,BirthDate,pt_age,Sex,Race,Ethnicity,Language,Insurance
+B001,23/04/1958,65,M,White,Not Hispanic,English,Private
+B002,19/08/1948,75,Female,white,not hispanic,English,Medicare
+B003,30/01/1972,51,F,Black,Not Hispanic,French,Medicaid
+B004,,70,M,Asian,Not Hispanic,English,Medicare
+B005,14/02/1985,38,F,White,Hispanic,Spanish,Self-pay
+B006,05/06/1966,57,M,White,Not Hispanic,English,Medicare
+B007,28/11/1940,83,F,White,Not Hispanic,English,Medicare

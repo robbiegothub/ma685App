@@ -1,0 +1,3 @@
+PatientID,EncounterID,Complication,Recorded
+B001,BI01,delirium,16/03/2023 02:00
+B003,BI03,C. diff,17/07/2023 09:00

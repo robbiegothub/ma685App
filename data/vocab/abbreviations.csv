@@ -1,0 +1,147 @@
+abbreviation,expansion,domain,note
+chf,congestive heart failure,dx,
+hf,heart failure,dx,
+hfref,heart failure with reduced ejection fraction,dx,
+hfpef,heart failure with preserved ejection fraction,dx,
+adhf,acute decompensated heart failure,dx,
+exac,exacerbation,general,
+exacerb,exacerbation,general,
+exacer,exacerbation,general,
+acute on chronic,acute on chronic,general,
+htn,hypertension,dx,
+dm,diabetes mellitus,dx,ICD-10-CM default type is 2 when not documented.
+dm2,type 2 diabetes mellitus,dx,
+t2dm,type 2 diabetes mellitus,dx,
+dm1,type 1 diabetes mellitus,dx,
+t1dm,type 1 diabetes mellitus,dx,
+afib,atrial fibrillation,dx,
+a-fib,atrial fibrillation,dx,
+af,atrial fibrillation,dx,
+rvr,rapid ventricular response,dx,
+copd,chronic obstructive pulmonary disease,dx,
+aecopd,acute exacerbation of copd,dx,
+pna,pneumonia,dx,
+cap,community acquired pneumonia,dx,
+hcap,healthcare associated pneumonia,dx,
+uti,urinary tract infection,dx,
+pe,pulmonary embolism,dx,In an ED diagnosis 'PE' is read as pulmonary embolism (also physical exam; pleural effusion is written out).
+dvt,deep vein thrombosis,dx,
+vte,venous thromboembolism,dx,
+mi,myocardial infarction,dx,
+ami,acute myocardial infarction,dx,
+nstemi,non-st elevation myocardial infarction,dx,
+stemi,st elevation myocardial infarction,dx,
+acs,acute coronary syndrome,dx,
+ua,unstable angina,dx,In a diagnosis 'UA' is unstable angina; as a lab it is urinalysis (not a contract lab).
+cad,coronary artery disease,dx,
+ckd,chronic kidney disease,dx,
+esrd,end stage renal disease,dx,
+aki,acute kidney injury,dx,
+arf,acute renal failure,dx,AMBIGUOUS: acute renal failure OR acute respiratory failure. Always sent to review.
+arf,acute respiratory failure,dx,AMBIGUOUS: acute renal failure OR acute respiratory failure. Always sent to review.
+atn,acute tubular necrosis,dx,
+gib,gastrointestinal bleed,dx,
+gi,gastrointestinal,general,
+ugib,upper gastrointestinal bleed,dx,
+lgib,lower gastrointestinal bleed,dx,
+dka,diabetic ketoacidosis,dx,
+hhs,hyperosmolar hyperglycemic state,dx,
+esld,end stage liver disease,dx,
+he,hepatic encephalopathy,dx,Only as a whole diagnosis ('HE'); never expanded inside longer text.
+hrs,hepatorenal syndrome,dx,
+sbp,spontaneous bacterial peritonitis,dx,In vitals 'SBP' is systolic blood pressure. Spontaneous bacterial peritonitis is not a curated concept: review.
+cva,cerebrovascular accident,dx,
+tia,transient ischemic attack,dx,
+ich,intracerebral hemorrhage,dx,
+sah,subarachnoid hemorrhage,dx,
+ams,altered mental status,dx,
+sob,shortness of breath,dx,
+doe,dyspnea on exertion,dx,
+cp,chest pain,dx,Also cerebral palsy; in ED complaints and diagnoses read as chest pain.
+n/v,nausea and vomiting,dx,
+abd,abdominal,general,
+hx,history,general,History cue: in a proposed/final diagnosis this goes to review (negation_or_uncertainty).
+h/o,history of,general,History cue.
+pmh,past medical history,general,History cue.
+r/o,rule out,general,Uncertainty cue: always review.
+s/p,status post,general,
+w/,with,general,
+w/o,without,general,
+c/o,complains of,general,
+lle,left lower extremity,general,
+rle,right lower extremity,general,
+lue,left upper extremity,general,
+rue,right upper extremity,general,
+le,lower extremity,general,
+rll,right lower lobe,general,
+lll,left lower lobe,general,
+rul,right upper lobe,general,
+lul,left upper lobe,general,
+rml,right middle lobe,general,
+bilat,bilateral,general,
+osa,obstructive sleep apnea,dx,
+gerd,gastroesophageal reflux disease,dx,
+hld,hyperlipidemia,dx,
+sbo,small bowel obstruction,dx,
+etoh,alcohol,general,
+ms,multiple sclerosis,dx,AMBIGUOUS: multiple sclerosis / mitral stenosis / morphine sulfate. Not curated as a diagnosis: review.
+ms,morphine sulfate,med,AMBIGUOUS in free text (also multiple sclerosis / mitral stenosis): review.
+mso4,morphine sulfate,med,
+asa,aspirin,med,
+apap,acetaminophen,med,
+ntg,nitroglycerin,med,
+kcl,potassium chloride,med,
+hctz,hydrochlorothiazide,med,
+vanc,vancomycin,med,
+vanco,vancomycin,med,
+pip-tazo,piperacillin-tazobactam,med,
+tmp-smx,sulfamethoxazole-trimethoprim,med,
+ssi,sliding scale insulin,med,
+nph,insulin isophane (nph),med,
+lmwh,enoxaparin,med,Low molecular weight heparin; enoxaparin is the usual agent.
+ufh,heparin,med,
+tpa,alteplase,med,
+ctx,ceftriaxone,med,AMBIGUOUS in free text (ceftriaxone / cyclophosphamide): review.
+dex,dexamethasone,med,AMBIGUOUS (dexamethasone / dextrose / dexmedetomidine): review.
+ns,sodium chloride,med,Normal saline.
+lr,lactated ringer,med,Lactated Ringer's.
+abx,antibiotics,med,Class only; no ingredient.
+wbc,white blood cell count,lab,
+hgb,hemoglobin,lab,
+hb,hemoglobin,lab,
+plt,platelet count,lab,
+na,sodium,lab,'NA' in a value column means not available; only read as sodium in a lab-name field.
+k,potassium,lab,
+hco3,bicarbonate,lab,
+co2,bicarbonate,lab,Total CO2 (serum) is read as bicarbonate.
+bun,urea nitrogen,lab,
+cr,creatinine,lab,
+creat,creatinine,lab,
+glu,glucose,lab,
+bg,glucose,lab,
+trop,troponin,lab,
+tni,troponin,lab,
+tnt,troponin,lab,
+alb,albumin,lab,
+bnp,b-type natriuretic peptide,lab,
+nt-probnp,n-terminal pro-b-type natriuretic peptide,lab,NOT EQUIVALENT to BNP (different analyte and scale). Not mapped to bnp: unmapped.
+ntprobnp,n-terminal pro-b-type natriuretic peptide,lab,NOT EQUIVALENT to BNP (different analyte and scale). Not mapped to bnp: unmapped.
+dd,d-dimer,lab,
+tbili,total bilirubin,lab,
+inr,international normalized ratio,lab,
+hr,heart rate,vital,
+p,pulse,vital,
+bp,blood pressure,vital,Split into sbp/dbp.
+nibp,blood pressure,vital,
+sbp,systolic blood pressure,vital,
+dbp,diastolic blood pressure,vital,
+rr,respiratory rate,vital,
+spo2,oxygen saturation,vital,
+sao2,oxygen saturation,vital,
+t,temperature,vital,
+wt,weight,vital,
+pcn,penicillin,allergy,
+nkda,no known drug allergies,allergy,Not an allergy: the row is excluded and reported.
+nka,no known allergies,allergy,Not an allergy: the row is excluded and reported.
+sulfa,sulfonamide antibiotics,allergy,
+nsaid,nsaids,allergy,

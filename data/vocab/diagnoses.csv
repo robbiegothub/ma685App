@@ -1,0 +1,241 @@
+concept_id,preferred_term,icd10,group,specificity,synonyms,abbreviations,grouping_note
+pneumonia_unspecified,"Pneumonia, unspecified organism",J18.9,pneumonia,specific,pneumonia;community acquired pneumonia;community-acquired pneumonia;lung infection;chest infection;hospital acquired pneumonia;healthcare associated pneumonia;pneumonia unspecified;bacterial pneumonia suspected,PNA;CAP;HAP;HCAP,Default code when the organism is not documented.
+lobar_pneumonia,"Lobar pneumonia, unspecified organism",J18.1,pneumonia,specific,lobar pneumonia;rll pneumonia;lll pneumonia;rul pneumonia;lul pneumonia;rml pneumonia;right lower lobe pneumonia;left lower lobe pneumonia;right upper lobe pneumonia;left upper lobe pneumonia;right middle lobe pneumonia;multilobar pneumonia,,
+bronchopneumonia,"Bronchopneumonia, unspecified organism",J18.0,pneumonia,specific,bronchopneumonia;lobular pneumonia,,
+viral_pneumonia,"Viral pneumonia, unspecified",J12.9,pneumonia,specific,viral pneumonia,,
+covid_pneumonia,Pneumonia due to coronavirus disease 2019,J12.82,pneumonia,specific,covid pneumonia;covid-19 pneumonia;covid 19 pneumonia;sars-cov-2 pneumonia,,Code also U07.1 (COVID-19). Pneumonia is the dx_check group.
+pneumococcal_pneumonia,Pneumonia due to Streptococcus pneumoniae,J13,pneumonia,specific,pneumococcal pneumonia;strep pneumoniae pneumonia;streptococcus pneumoniae pneumonia,,
+bacterial_pneumonia,Unspecified bacterial pneumonia,J15.9,pneumonia,specific,bacterial pneumonia,,
+mrsa_pneumonia,Pneumonia due to Methicillin resistant Staphylococcus aureus,J15.212,pneumonia,specific,mrsa pneumonia,,
+pseudomonas_pneumonia,Pneumonia due to Pseudomonas,J15.1,pneumonia,specific,pseudomonas pneumonia,,
+aspiration_pneumonia,Pneumonitis due to inhalation of food and vomit,J69.0,pneumonia,specific,aspiration pneumonia;aspiration pneumonitis,,"J69.0 is OUTSIDE the pneumonia icd10_prefixes (J12-J18). Grouped with pneumonia because the ED treats and confuses it as pneumonia. ASSUMPTION for clinical review; a prefix-only grouping would make it 'other'."
+heart_failure_unspecified,"Heart failure, unspecified",I50.9,heart_failure,specific,heart failure;congestive heart failure;congestive heart failure exacerbation;heart failure exacerbation;chf exacerbation;acute heart failure;decompensated heart failure;acute decompensated heart failure;cardiac failure;heart failure with fluid overload,CHF;HF;CHF exac;ADHF,Type (systolic/diastolic) not documented. Chronic HF on the problem list shares the group; dx_role separates history from the acute episode.
+lv_failure,"Left ventricular failure, unspecified",I50.1,heart_failure,specific,left ventricular failure;left heart failure;cardiogenic pulmonary edema;acute pulmonary edema;flash pulmonary edema,LVF,ICD-10-CM indexes acute (cardiogenic) pulmonary edema to I50.1.
+systolic_hf,Unspecified systolic (congestive) heart failure,I50.20,heart_failure,specific,systolic heart failure;heart failure with reduced ejection fraction;systolic chf;reduced ejection fraction heart failure,HFrEF,
+acute_systolic_hf,Acute systolic (congestive) heart failure,I50.21,heart_failure,specific,acute systolic heart failure;acute hfref,,
+chronic_systolic_hf,Chronic systolic (congestive) heart failure,I50.22,heart_failure,specific,chronic systolic heart failure;chronic hfref,,
+acute_on_chronic_systolic_hf,Acute on chronic systolic (congestive) heart failure,I50.23,heart_failure,specific,acute on chronic systolic heart failure;acute on chronic hfref;hfref exacerbation;systolic heart failure exacerbation;acute on chronic systolic chf,,
+diastolic_hf,Unspecified diastolic (congestive) heart failure,I50.30,heart_failure,specific,diastolic heart failure;heart failure with preserved ejection fraction;diastolic chf,HFpEF,
+acute_diastolic_hf,Acute diastolic (congestive) heart failure,I50.31,heart_failure,specific,acute diastolic heart failure,,
+chronic_diastolic_hf,Chronic diastolic (congestive) heart failure,I50.32,heart_failure,specific,chronic diastolic heart failure;chronic hfpef,,
+acute_on_chronic_diastolic_hf,Acute on chronic diastolic (congestive) heart failure,I50.33,heart_failure,specific,acute on chronic diastolic heart failure;hfpef exacerbation;diastolic heart failure exacerbation,,
+combined_hf,Unspecified combined systolic (congestive) and diastolic (congestive) heart failure,I50.40,heart_failure,specific,combined systolic and diastolic heart failure,,
+right_hf,"Right heart failure, unspecified",I50.810,heart_failure,specific,right heart failure;right sided heart failure,RHF,
+hypertensive_heart_disease_hf,Hypertensive heart disease with heart failure,I11.0,heart_failure,specific,hypertensive heart disease with heart failure;hypertensive heart failure,,Code also the type of heart failure (I50.-).
+hypertensive_heart_ckd_hf,"Hypertensive heart and chronic kidney disease with heart failure and stage 1 through stage 4 chronic kidney disease, or unspecified chronic kidney disease",I13.0,heart_failure,specific,hypertensive heart and kidney disease with heart failure,,
+hypertensive_heart_ckd5_hf,"Hypertensive heart and chronic kidney disease with heart failure and with stage 5 chronic kidney disease, or end stage renal disease",I13.2,heart_failure,specific,hypertensive heart and kidney disease with heart failure and esrd,,
+cardiomyopathy,"Cardiomyopathy, unspecified",I42.9,cardiovascular_other,specific,cardiomyopathy,,Cardiomyopathy without documented heart failure is NOT the heart_failure group (I50); kept separate from CHF/HFrEF.
+copd_exacerbation,Chronic obstructive pulmonary disease with (acute) exacerbation,J44.1,copd_asthma,specific,copd exacerbation;acute exacerbation of copd;copd flare;chronic bronchitis exacerbation;emphysema exacerbation,AECOPD;COPD exac;COPDE,
+copd_lri,Chronic obstructive pulmonary disease with (acute) lower respiratory infection,J44.0,copd_asthma,specific,copd with lower respiratory infection;copd with acute bronchitis,,Code also the infection; when pneumonia is present the pneumonia is often principal.
+copd,"Chronic obstructive pulmonary disease, unspecified",J44.9,copd_asthma,specific,chronic obstructive pulmonary disease;chronic obstructive lung disease;chronic airway obstruction,COPD;COLD,Chronic COPD shares the copd_asthma group by ICD prefix J44; dx_role separates history from an acute exacerbation.
+emphysema,"Emphysema, unspecified",J43.9,copd_asthma,specific,emphysema;pulmonary emphysema,,J43.9 is OUTSIDE the copd_asthma icd10_prefixes (J44/J45). Grouped with COPD as the same chronic disease. ASSUMPTION for clinical review.
+asthma_exacerbation,Unspecified asthma with (acute) exacerbation,J45.901,copd_asthma,specific,asthma exacerbation;asthma attack;asthma flare;acute asthma;acute asthma exacerbation;reactive airway disease exacerbation,,
+status_asthmaticus,Unspecified asthma with status asthmaticus,J45.902,copd_asthma,specific,status asthmaticus;severe asthma attack,,
+asthma,"Unspecified asthma, uncomplicated",J45.909,copd_asthma,specific,asthma;reactive airway disease;bronchial asthma,RAD,
+mild_intermittent_asthma,"Mild intermittent asthma, uncomplicated",J45.20,copd_asthma,specific,mild intermittent asthma,,
+moderate_persistent_asthma_exac,Moderate persistent asthma with (acute) exacerbation,J45.41,copd_asthma,specific,moderate persistent asthma exacerbation,,
+pe,Other pulmonary embolism without acute cor pulmonale,I26.99,pulmonary_embolism,specific,pulmonary embolism;pulmonary embolus;pulmonary emboli;acute pulmonary embolism;blood clot in lung;lung clot,PE,Usual code for PE without further detail.
+saddle_pe,Saddle embolus of pulmonary artery without acute cor pulmonale,I26.92,pulmonary_embolism,specific,saddle pe;saddle pulmonary embolism;saddle embolus,,
+pe_cor_pulmonale,Other pulmonary embolism with acute cor pulmonale,I26.09,pulmonary_embolism,specific,pulmonary embolism with acute cor pulmonale;pulmonary embolism with right heart strain;pe with rv strain;submassive pe;massive pe,,
+subsegmental_pe,Single subsegmental pulmonary embolism without acute cor pulmonale,I26.93,pulmonary_embolism,specific,subsegmental pe;subsegmental pulmonary embolism,,
+septic_pe,Septic pulmonary embolism without acute cor pulmonale,I26.90,pulmonary_embolism,specific,septic pulmonary embolism;septic pulmonary emboli,,
+dvt_leg,Acute embolism and thrombosis of unspecified deep veins of unspecified lower extremity,I82.409,vte,specific,deep vein thrombosis;deep venous thrombosis;leg dvt;blood clot in leg,DVT,
+history_pe,Personal history of pulmonary embolism,Z86.711,vte,specific,history of pulmonary embolism;history of pe;prior pe;prior pulmonary embolism,,History code: NOT an acute PE (group vte; not pulmonary_embolism).
+history_dvt,Personal history of other venous thrombosis and embolism,Z86.718,vte,specific,history of dvt;prior dvt;history of blood clots,,History code.
+nstemi,Non-ST elevation (NSTEMI) myocardial infarction,I21.4,acs,specific,non-st elevation myocardial infarction;non st elevation mi;non-stemi;nstemi mi,NSTEMI;NSTE-MI,
+stemi,ST elevation (STEMI) myocardial infarction of unspecified site,I21.3,acs,specific,st elevation myocardial infarction;st elevation mi,STEMI,
+stemi_anterior,ST elevation (STEMI) myocardial infarction involving other coronary artery of anterior wall,I21.09,acs,specific,anterior stemi;anterior wall mi;anterior myocardial infarction,,
+stemi_inferior,ST elevation (STEMI) myocardial infarction involving other coronary artery of inferior wall,I21.19,acs,specific,inferior stemi;inferior wall mi;inferior myocardial infarction,,
+ami,"Acute myocardial infarction, unspecified",I21.9,acs,specific,acute myocardial infarction;myocardial infarction;heart attack;acute mi,MI;AMI,
+type2_mi,Myocardial infarction type 2,I21.A1,acs,specific,type 2 mi;type 2 myocardial infarction;demand mi,T2MI,
+unstable_angina,Unstable angina,I20.0,acs,specific,unstable angina;crescendo angina;preinfarction angina;rest angina,UA,Only I20.0 counts toward acs (contract decision). Stable angina (I20.8/I20.9) is group cad.
+acs,"Acute ischemic heart disease, unspecified",I24.9,acs,grouping,acute coronary syndrome;acute ischemic heart disease,ACS,Umbrella term without MI type; coded I24.9.
+demand_ischemia,Other forms of acute ischemic heart disease,I24.89,acs,specific,demand ischemia;myocardial demand ischemia,,I24.89 since FY2023 (I24.8 expanded).
+subsequent_stemi,Subsequent ST elevation (STEMI) myocardial infarction of unspecified site,I22.9,acs,specific,subsequent myocardial infarction;recurrent myocardial infarction,,
+stable_angina,"Angina pectoris, unspecified",I20.9,cad,specific,angina;stable angina;angina pectoris;exertional angina;chronic stable angina,,Stable angina is NOT acs (contract decision: only I20.0 unstable angina counts toward acs).
+cad,Atherosclerotic heart disease of native coronary artery without angina pectoris,I25.10,cad,specific,coronary artery disease;coronary heart disease;ischemic heart disease;atherosclerotic heart disease;coronary atherosclerosis,CAD;ASHD;IHD,
+old_mi,Old myocardial infarction,I25.2,cad,specific,history of myocardial infarction;history of mi;prior mi;old mi;remote mi;prior myocardial infarction,,History code: NOT acs.
+cabg_status,Presence of aortocoronary bypass graft,Z95.1,cad,specific,history of cabg;s/p cabg;status post cabg;coronary bypass;coronary artery bypass graft,CABG,
+coronary_stent_status,Presence of coronary angioplasty implant and graft,Z95.5,cad,specific,coronary stent;history of pci;s/p pci;s/p stent;cardiac stent;history of coronary stent,PCI,
+ischemic_cardiomyopathy,Ischemic cardiomyopathy,I25.5,cad,specific,ischemic cardiomyopathy,ICM,
+sepsis,"Sepsis, unspecified organism",A41.9,sepsis,specific,sepsis;septicemia;septicaemia;sepsis syndrome;blood infection,,
+severe_sepsis,Severe sepsis without septic shock,R65.20,sepsis,specific,severe sepsis;sepsis with organ dysfunction,,Code first the underlying infection; R65.2 is in the sepsis target prefixes.
+septic_shock,Severe sepsis with septic shock,R65.21,sepsis,specific,septic shock;sepsis with shock,,
+ecoli_sepsis,Sepsis due to Escherichia coli [E. coli],A41.51,sepsis,specific,e coli sepsis;e. coli sepsis;escherichia coli sepsis,,
+mrsa_sepsis,Sepsis due to Methicillin resistant Staphylococcus aureus,A41.02,sepsis,specific,mrsa sepsis,,
+mssa_sepsis,Sepsis due to Methicillin susceptible Staphylococcus aureus,A41.01,sepsis,specific,mssa sepsis;staph aureus sepsis,,
+strep_sepsis,"Streptococcal sepsis, unspecified",A40.9,sepsis,specific,strep sepsis;streptococcal sepsis,,
+gram_negative_sepsis,"Gram-negative sepsis, unspecified",A41.50,sepsis,specific,gram negative sepsis;gram-negative sepsis,,
+urosepsis,Urosepsis (no ICD-10-CM code),,sepsis,grouping,urosepsis;uro sepsis,,"ICD-10-CM has NO code for 'urosepsis' (the coder must query sepsis vs. UTI). Grouped with sepsis without a code; always sent to review."
+bacteremia,Bacteremia,R78.81,infection_other,specific,bacteremia;positive blood cultures,,Bacteremia without sepsis is not the sepsis group.
+uti,"Urinary tract infection, site not specified",N39.0,uti,specific,urinary tract infection;urine infection;complicated urinary tract infection,UTI,
+pyelonephritis,Acute pyelonephritis,N10,uti,specific,acute pyelonephritis;pyelonephritis;kidney infection;pyelo;upper urinary tract infection,,
+cystitis,"Cystitis, unspecified without hematuria",N30.90,uti,specific,cystitis;bladder infection,,
+acute_cystitis,Acute cystitis without hematuria,N30.00,uti,specific,acute cystitis,,
+acute_cystitis_hematuria,Acute cystitis with hematuria,N30.01,uti,specific,acute cystitis with hematuria;hemorrhagic cystitis,,
+aki,"Acute kidney failure, unspecified",N17.9,aki,specific,acute kidney injury;acute kidney failure;acute renal failure;acute renal insufficiency;acute renal injury;aki on ckd;acute on chronic kidney injury;acute on chronic renal failure,AKI,'ARF' is ambiguous (acute renal vs. respiratory failure) and is NOT an abbreviation of this concept; see abbreviations.csv.
+atn,Acute kidney failure with tubular necrosis,N17.0,aki,specific,acute tubular necrosis,ATN,
+aki_other,Other acute kidney failure,N17.8,aki,specific,other acute kidney failure,,
+gi_bleed,"Gastrointestinal hemorrhage, unspecified",K92.2,gi_bleed,specific,gi bleed;gi bleeding;gastrointestinal bleed;gastrointestinal bleeding;gastrointestinal hemorrhage;gi hemorrhage,GIB,
+ugib,Upper gastrointestinal bleeding,K92.2,gi_bleed,grouping,upper gi bleed;upper gi bleeding;upper gastrointestinal bleed;upper gastrointestinal bleeding;upper gastrointestinal hemorrhage,UGIB,No separate ICD-10-CM code; K92.2 unless the source (ulcer; varices) is documented. Separate concept for display/audit.
+lgib,Lower gastrointestinal bleeding,K92.2,gi_bleed,grouping,lower gi bleed;lower gi bleeding;lower gastrointestinal bleed;lower gastrointestinal bleeding,LGIB,No separate ICD-10-CM code; K92.2 unless the source is documented.
+hematemesis,Hematemesis,K92.0,gi_bleed,specific,hematemesis;vomiting blood;coffee ground emesis;coffee-ground emesis;bloody vomit,,
+melena,Melena,K92.1,gi_bleed,specific,melena;black tarry stools;tarry stools;dark tarry stool;hematochezia,,ICD-10-CM indexes hematochezia to melena (K92.1). Bright red blood per rectum (K62.5) is not curated.
+gastric_ulcer_bleed,Chronic or unspecified gastric ulcer with hemorrhage,K25.4,gi_bleed,specific,bleeding gastric ulcer;gastric ulcer with hemorrhage;bleeding stomach ulcer,,
+acute_gastric_ulcer_bleed,Acute gastric ulcer with hemorrhage,K25.0,gi_bleed,specific,acute gastric ulcer with hemorrhage,,
+duodenal_ulcer_bleed,Chronic or unspecified duodenal ulcer with hemorrhage,K26.4,gi_bleed,specific,bleeding duodenal ulcer;duodenal ulcer with hemorrhage,,
+acute_duodenal_ulcer_bleed,Acute duodenal ulcer with hemorrhage,K26.0,gi_bleed,specific,acute duodenal ulcer with hemorrhage,,
+dka_t2,Type 2 diabetes mellitus with ketoacidosis without coma,E11.10,dka,specific,type 2 dka;dka type 2;type 2 diabetes with ketoacidosis;type 2 diabetic ketoacidosis,,
+dka,Diabetic ketoacidosis (type not documented),E11.10,dka,grouping,diabetic ketoacidosis;ketoacidosis;diabetic ketoacidosis without coma,DKA,Diabetes type not documented: ICD-10-CM defaults to type 2 (E11.10). Confirm the type.
+dka_t1,Type 1 diabetes mellitus with ketoacidosis without coma,E10.10,dka,specific,type 1 dka;dka type 1;type 1 diabetes with ketoacidosis;type 1 diabetic ketoacidosis,,
+dka_t1_coma,Type 1 diabetes mellitus with ketoacidosis with coma,E10.11,dka,specific,dka with coma;type 1 diabetic ketoacidosis with coma,,
+dka_other_dm,Other specified diabetes mellitus with ketoacidosis without coma,E13.10,dka,specific,secondary diabetes with ketoacidosis,,
+hhs,Type 2 diabetes mellitus with hyperosmolarity without nonketotic hyperglycemic-hyperosmolar coma (NKHHC),E11.00,dka,specific,hyperosmolar hyperglycemic state;hyperosmolar hyperglycemic syndrome;hyperosmolar nonketotic state;hyperosmolar hyperglycemic nonketotic syndrome,HHS;HHNK;HHNS,Hyperglycemic crisis; shares the dka target group by prefix E11.00.
+hhs_coma,Type 2 diabetes mellitus with hyperosmolarity with coma,E11.01,dka,specific,hhs with coma;hyperosmolar coma,,
+liver_failure,"Hepatic failure, unspecified without coma",K72.90,liver_decompensation,specific,liver failure;hepatic failure;hepatic insufficiency;liver insufficiency,,"Separate concept from cirrhosis (grouped, not merged). Decompensation -> liver_decompensation (contract decision)."
+esld,End-stage liver disease,K72.90,liver_decompensation,grouping,end stage liver disease;end-stage liver disease;end stage liver failure,ESLD,"ICD-10-CM indexes end-stage liver disease to hepatic failure (K72.90); kept as its own concept for display/audit. Group liver_decompensation (contract decision)."
+liver_failure_coma,"Hepatic failure, unspecified with coma",K72.91,liver_decompensation,specific,hepatic coma;liver failure with coma,,
+acute_liver_failure,Acute and subacute hepatic failure without coma,K72.00,liver_decompensation,specific,acute liver failure;acute hepatic failure;fulminant hepatic failure,ALF,
+chronic_liver_failure,Chronic hepatic failure without coma,K72.10,liver_decompensation,specific,chronic liver failure;chronic hepatic failure,,
+hepatic_encephalopathy,Hepatic encephalopathy,K76.82,liver_decompensation,specific,hepatic encephalopathy;portosystemic encephalopathy;portal systemic encephalopathy,HE,"Hepatic encephalopathy is a decompensation event (K76.82, new in FY2023; in the liver_decompensation icd10_prefixes since contract commit 5982633)."
+decompensated_cirrhosis,Decompensated cirrhosis of liver,K74.60,liver_decompensation,grouping,decompensated cirrhosis;decompensated liver cirrhosis;decompensated liver disease;decompensated chronic liver disease;cirrhosis with ascites;cirrhosis with hepatic encephalopathy,,"No single ICD-10-CM code for 'decompensated': coded K74.60 plus manifestation codes (ascites; encephalopathy; varices). The group liver_decompensation comes from the CONCEPT (contract decision), not from the code: in code-prefix fallbacks K74.6x maps to chronic_liver_disease (the parent group)."
+alcoholic_cirrhosis_ascites,Alcoholic cirrhosis of liver with ascites,K70.31,liver_decompensation,specific,alcoholic cirrhosis with ascites;ethanol cirrhosis with ascites,,
+alcoholic_hepatic_failure,Alcoholic hepatic failure without coma,K70.40,liver_decompensation,specific,alcoholic liver failure;alcoholic hepatic failure,,
+alcoholic_hepatic_failure_coma,Alcoholic hepatic failure with coma,K70.41,liver_decompensation,specific,alcoholic hepatic failure with coma,,
+alcoholic_hepatitis_ascites,Alcoholic hepatitis with ascites,K70.11,liver_decompensation,specific,alcoholic hepatitis with ascites,,
+hepatorenal,Hepatorenal syndrome,K76.7,liver_decompensation,specific,hepatorenal syndrome,HRS,
+portal_hypertension,Portal hypertension,K76.6,liver_decompensation,specific,portal hypertension;portal htn,,
+variceal_bleed,Secondary esophageal varices with bleeding,I85.11,liver_decompensation,specific,variceal bleed;variceal bleeding;bleeding esophageal varices;esophageal variceal hemorrhage;bleeding varices,,"I85.11 is in the liver_decompensation prefixes (contract decision), NOT gi_bleed; the two groups are confusable."
+cirrhosis,Cirrhosis of liver,K74.60,chronic_liver_disease,specific,cirrhosis;liver cirrhosis;cirrhosis of liver;cirrhosis of the liver;hepatic cirrhosis;compensated cirrhosis;stage 4 cirrhosis;stage 4 liver fibrosis;stage iv fibrosis;unspecified cirrhosis of liver,,"Compensated cirrhosis (K74.6x) is the history group chronic_liver_disease, the parent of liver_decompensation (contract decision). Kept separate from liver failure / ESLD (grouped, not merged)."
+other_cirrhosis,Other cirrhosis of liver,K74.69,chronic_liver_disease,specific,cryptogenic cirrhosis;nash cirrhosis;mash cirrhosis;other cirrhosis of liver,,
+alcoholic_cirrhosis,Alcoholic cirrhosis of liver without ascites,K70.30,chronic_liver_disease,specific,alcoholic cirrhosis;alcohol related cirrhosis;laennec cirrhosis;ethanol cirrhosis,,Without ascites = compensated -> chronic_liver_disease. With ascites (K70.31) -> liver_decompensation.
+alcoholic_liver_disease,"Alcoholic liver disease, unspecified",K70.9,chronic_liver_disease,specific,alcoholic liver disease;alcohol related liver disease,ALD,
+hepatitis_c,Chronic viral hepatitis C,B18.2,chronic_liver_disease,specific,hepatitis c;chronic hepatitis c;hep c,HCV,
+hepatitis_b,Chronic viral hepatitis B without delta-agent,B18.1,chronic_liver_disease,specific,chronic hepatitis b;hepatitis b;hep b,HBV,
+nash,Nonalcoholic steatohepatitis (NASH),K75.81,chronic_liver_disease,specific,nonalcoholic steatohepatitis;non-alcoholic steatohepatitis;metabolic dysfunction associated steatohepatitis,NASH;MASH,
+fatty_liver,"Fatty (change of) liver, not elsewhere classified",K76.0,chronic_liver_disease,specific,fatty liver;hepatic steatosis;nonalcoholic fatty liver disease;non-alcoholic fatty liver disease,NAFLD;MASLD,
+liver_disease_unspecified,"Liver disease, unspecified",K76.9,chronic_liver_disease,specific,liver disease;chronic liver disease,CLD,
+esophageal_varices,Esophageal varices without bleeding,I85.00,chronic_liver_disease,specific,esophageal varices;varices without bleeding,,Non-bleeding varices: chronic liver disease. Bleeding secondary varices (I85.11) -> liver_decompensation.
+ascites,Other ascites,R18.8,symptom_other,specific,ascites,,Ascites without a documented cause is not assumed to be hepatic.
+ischemic_stroke,"Cerebral infarction, unspecified",I63.9,stroke_tia,specific,stroke;ischemic stroke;acute ischemic stroke;cerebral infarction;cerebrovascular accident;brain attack;acute stroke,CVA,
+embolic_stroke,Cerebral infarction due to embolism of unspecified cerebral artery,I63.40,stroke_tia,specific,embolic stroke;cardioembolic stroke,,
+thrombotic_stroke,Cerebral infarction due to thrombosis of unspecified cerebral artery,I63.30,stroke_tia,specific,thrombotic stroke,,
+tia,"Transient cerebral ischemic attack, unspecified",G45.9,stroke_tia,specific,transient ischemic attack;mini stroke;mini-stroke,TIA,
+ich,"Nontraumatic intracerebral hemorrhage, unspecified",I61.9,intracranial_hemorrhage,specific,intracerebral hemorrhage;hemorrhagic stroke;brain bleed;intraparenchymal hemorrhage,ICH,Hemorrhagic stroke is NOT in the stroke_tia target prefixes (I63; G45); sibling group under cerebrovascular.
+sah,"Nontraumatic subarachnoid hemorrhage, unspecified",I60.9,intracranial_hemorrhage,specific,subarachnoid hemorrhage,SAH,
+stroke_history,"Personal history of transient ischemic attack (TIA), and cerebral infarction without residual deficits",Z86.73,cerebrovascular_history,specific,history of stroke;history of cva;prior stroke;old stroke;remote stroke;history of tia;prior cva,,History code: not an acute stroke.
+stroke_sequelae,Unspecified sequelae of cerebral infarction,I69.30,cerebrovascular_history,specific,stroke with residual deficits;late effects of stroke;sequelae of stroke;residual stroke deficits,,
+cellulitis,"Cellulitis, unspecified",L03.90,cellulitis,specific,cellulitis;skin infection;soft tissue infection;skin and soft tissue infection,SSTI,
+cellulitis_rle,Cellulitis of right lower limb,L03.115,cellulitis,specific,right leg cellulitis;rle cellulitis;cellulitis of right leg;right lower extremity cellulitis;cellulitis right lower extremity,,
+cellulitis_lle,Cellulitis of left lower limb,L03.116,cellulitis,specific,left leg cellulitis;lle cellulitis;cellulitis of left leg;left lower extremity cellulitis;cellulitis left lower extremity,,
+cellulitis_limb,Cellulitis of unspecified part of limb,L03.119,cellulitis,specific,leg cellulitis;lower extremity cellulitis;cellulitis of leg;limb cellulitis,,
+cellulitis_rue,Cellulitis of right upper limb,L03.113,cellulitis,specific,right arm cellulitis;rue cellulitis;cellulitis of right arm,,
+cellulitis_lue,Cellulitis of left upper limb,L03.114,cellulitis,specific,left arm cellulitis;lue cellulitis;cellulitis of left arm,,
+cellulitis_face,Cellulitis of face,L03.211,cellulitis,specific,facial cellulitis;cellulitis of face,,
+abscess,"Cutaneous abscess, unspecified",L02.91,infection_other,specific,abscess;skin abscess;cutaneous abscess,,Abscess (L02) is not in the cellulitis prefix (L03).
+acute_pancreatitis,"Acute pancreatitis without necrosis or infection, unspecified",K85.90,pancreatitis,specific,pancreatitis;acute pancreatitis,,
+biliary_pancreatitis,Biliary acute pancreatitis without necrosis or infection,K85.10,pancreatitis,specific,gallstone pancreatitis;biliary pancreatitis,,
+alcoholic_pancreatitis,Alcohol induced acute pancreatitis without necrosis or infection,K85.20,pancreatitis,specific,alcoholic pancreatitis;alcohol induced pancreatitis;etoh pancreatitis,,
+necrotizing_pancreatitis,"Acute pancreatitis with uninfected necrosis, unspecified",K85.91,pancreatitis,specific,necrotizing pancreatitis,,
+chronic_pancreatitis,Other chronic pancreatitis,K86.1,digestive_other,specific,chronic pancreatitis,,Chronic pancreatitis (K86) is NOT acute pancreatitis (K85).
+syncope,Syncope and collapse,R55,syncope,specific,syncope;fainting;fainted;passed out;syncopal episode;collapse,,
+presyncope,Presyncope,R55,syncope,grouping,presyncope;pre-syncope;near syncope;near-syncope,,ICD-10-CM indexes presyncope to R55.
+vasovagal_syncope,Vasovagal syncope,R55,syncope,grouping,vasovagal syncope;neurocardiogenic syncope;vasovagal episode;vasovagal reaction,,No separate ICD-10-CM code: R55. Kept as its own concept for display/audit.
+situational_syncope,Situational syncope,R55,syncope,grouping,situational syncope;micturition syncope;cough syncope,,No separate ICD-10-CM code: R55.
+hypertension,Essential (primary) hypertension,I10,hypertension,specific,hypertension;high blood pressure;essential hypertension,HTN,
+hypertensive_urgency,Hypertensive urgency,I16.0,hypertension,specific,hypertensive urgency,,
+hypertensive_emergency,Hypertensive emergency,I16.1,hypertension,specific,hypertensive emergency,,
+hypertensive_crisis,"Hypertensive crisis, unspecified",I16.9,hypertension,specific,hypertensive crisis,,
+hypertensive_ckd,"Hypertensive chronic kidney disease with stage 1 through stage 4 chronic kidney disease, or unspecified chronic kidney disease",I12.9,ckd,specific,hypertensive kidney disease;hypertensive nephropathy;hypertensive ckd,,
+diabetes_t2,Type 2 diabetes mellitus without complications,E11.9,diabetes,specific,type 2 diabetes;type 2 diabetes mellitus;diabetes mellitus type 2;diabetes;diabetes mellitus;adult onset diabetes;non insulin dependent diabetes,DM2;T2DM;DM;DMII;NIDDM;DM 2;DM II,Type not documented: ICD-10-CM default is type 2.
+diabetes_t1,Type 1 diabetes mellitus without complications,E10.9,diabetes,specific,type 1 diabetes;type 1 diabetes mellitus;diabetes mellitus type 1;juvenile diabetes;insulin dependent diabetes,DM1;T1DM;IDDM;DMI;DM 1,
+t2dm_hyperglycemia,Type 2 diabetes mellitus with hyperglycemia,E11.65,diabetes,specific,uncontrolled diabetes;diabetes with hyperglycemia;poorly controlled diabetes;uncontrolled type 2 diabetes,,Hyperglycemia without DKA/HHS is NOT the dka group.
+t2dm_ckd,Type 2 diabetes mellitus with diabetic chronic kidney disease,E11.22,diabetes,specific,diabetic nephropathy;diabetic kidney disease;type 2 diabetes with ckd,,
+t2dm_neuropathy,"Type 2 diabetes mellitus with diabetic neuropathy, unspecified",E11.40,diabetes,specific,diabetic neuropathy;diabetic peripheral neuropathy,,
+t2dm_hypoglycemia,Type 2 diabetes mellitus with hypoglycemia without coma,E11.649,diabetes,specific,diabetic hypoglycemia;hypoglycemia in diabetic;insulin reaction,,
+hypoglycemia,"Hypoglycemia, unspecified",E16.2,metabolic_other,specific,hypoglycemia;low blood sugar,,Meaning-flip hazard: never fuzzy-matched to hyperglycemia.
+hyperglycemia,"Hyperglycemia, unspecified",R73.9,metabolic_other,specific,hyperglycemia;high blood sugar;elevated blood sugar,,Meaning-flip hazard: never fuzzy-matched to hypoglycemia.
+ckd,"Chronic kidney disease, unspecified",N18.9,ckd,specific,chronic kidney disease;chronic renal insufficiency;chronic renal failure;chronic renal disease,CKD;CRI;CRF,
+ckd3,"Chronic kidney disease, stage 3 unspecified",N18.30,ckd,specific,ckd stage 3;ckd 3;chronic kidney disease stage 3;ckd iii;stage 3 ckd,,
+ckd4,"Chronic kidney disease, stage 4 (severe)",N18.4,ckd,specific,ckd stage 4;ckd 4;chronic kidney disease stage 4;ckd iv;stage 4 ckd,,
+ckd5,"Chronic kidney disease, stage 5",N18.5,ckd,specific,ckd stage 5;ckd 5;chronic kidney disease stage 5;stage 5 ckd,,
+esrd,End stage renal disease,N18.6,ckd,specific,end stage renal disease;end stage kidney disease;end-stage renal disease;kidney failure on dialysis,ESRD;ESKD,
+dialysis,Dependence on renal dialysis,Z99.2,ckd,specific,on dialysis;dialysis dependent;hemodialysis dependent;hemodialysis;peritoneal dialysis,HD,
+afib,Unspecified atrial fibrillation,I48.91,arrhythmia,specific,atrial fibrillation;afib;a fib;atrial fib;atrial fibrillation with rapid ventricular response;afib with rvr;af with rvr;afib rvr,AF;AFib;A-fib;AFRVR,
+paroxysmal_afib,Paroxysmal atrial fibrillation,I48.0,arrhythmia,specific,paroxysmal atrial fibrillation;paroxysmal afib,PAF,
+persistent_afib,Other persistent atrial fibrillation,I48.19,arrhythmia,specific,persistent atrial fibrillation;persistent afib,,
+permanent_afib,Permanent atrial fibrillation,I48.21,arrhythmia,specific,permanent atrial fibrillation;permanent afib,,
+chronic_afib,"Chronic atrial fibrillation, unspecified",I48.20,arrhythmia,specific,chronic atrial fibrillation;chronic afib,,
+aflutter,Unspecified atrial flutter,I48.92,arrhythmia,specific,atrial flutter;a flutter;aflutter,AFL,
+bradycardia,"Bradycardia, unspecified",R00.1,arrhythmia,specific,bradycardia,,
+tachycardia,"Tachycardia, unspecified",R00.0,arrhythmia,specific,tachycardia,,
+obesity,"Obesity, unspecified",E66.9,obesity,specific,obesity;obese,,
+morbid_obesity,Morbid (severe) obesity due to excess calories,E66.01,obesity,specific,morbid obesity;severe obesity;class 3 obesity,,
+cancer,"Malignant (primary) neoplasm, unspecified",C80.1,cancer,specific,cancer;malignancy;malignant neoplasm;carcinoma,,'CA' is ambiguous (cancer / calcium) and is not an abbreviation of this concept.
+lung_cancer,Malignant neoplasm of unspecified part of unspecified bronchus or lung,C34.90,cancer,specific,lung cancer;lung carcinoma;non small cell lung cancer;small cell lung cancer,NSCLC;SCLC,
+breast_cancer,Malignant neoplasm of unspecified site of unspecified female breast,C50.919,cancer,specific,breast cancer,,
+colon_cancer,"Malignant neoplasm of colon, unspecified",C18.9,cancer,specific,colon cancer,,
+prostate_cancer,Malignant neoplasm of prostate,C61,cancer,specific,prostate cancer,,
+pancreatic_cancer,"Malignant neoplasm of pancreas, unspecified",C25.9,cancer,specific,pancreatic cancer,,
+hcc,Liver cell carcinoma,C22.0,cancer,specific,hepatocellular carcinoma;liver cancer;hepatoma,HCC,HCC is cancer; not liver decompensation (even though it often occurs with cirrhosis).
+metastatic_cancer,Secondary malignant neoplasm of unspecified site,C79.9,cancer,specific,metastatic cancer;metastatic disease;metastases,,
+cancer_history,"Personal history of malignant neoplasm, unspecified",Z85.9,cancer,specific,history of cancer;cancer survivor;personal history of cancer,,
+dementia,"Unspecified dementia, unspecified severity, without behavioral disturbance, psychotic disturbance, mood disturbance, and anxiety",F03.90,dementia,specific,dementia;senile dementia;major neurocognitive disorder,,
+alzheimers,"Alzheimer's disease, unspecified",G30.9,dementia,specific,alzheimer's disease;alzheimers disease;alzheimer disease;alzheimers;alzheimer's dementia,,
+hyperlipidemia,"Hyperlipidemia, unspecified",E78.5,hyperlipidemia,specific,hyperlipidemia;high cholesterol;dyslipidemia,HLD;HL,
+hypercholesterolemia,"Pure hypercholesterolemia, unspecified",E78.00,hyperlipidemia,specific,hypercholesterolemia;pure hypercholesterolemia,,
+hypothyroidism,"Hypothyroidism, unspecified",E03.9,metabolic_other,specific,hypothyroidism;underactive thyroid,,
+hyponatremia,Hypo-osmolality and hyponatremia,E87.1,metabolic_other,specific,hyponatremia;low sodium,,
+hypokalemia,Hypokalemia,E87.6,metabolic_other,specific,hypokalemia;low potassium,,Meaning-flip hazard: never fuzzy-matched to hyperkalemia.
+hyperkalemia,Hyperkalemia,E87.5,metabolic_other,specific,hyperkalemia;high potassium,,Meaning-flip hazard: never fuzzy-matched to hypokalemia.
+dehydration,Dehydration,E86.0,metabolic_other,specific,dehydration;dehydrated,,
+depression,"Depression, unspecified",F32.A,psych,specific,depression;depressive disorder,,
+mdd,"Major depressive disorder, single episode, unspecified",F32.9,psych,specific,major depressive disorder;major depression,MDD,
+anxiety,"Anxiety disorder, unspecified",F41.9,psych,specific,anxiety;anxiety disorder,,
+alcohol_dependence,"Alcohol dependence, uncomplicated",F10.20,substance_use,specific,alcohol dependence;alcoholism;alcohol use disorder,AUD,
+alcohol_abuse,"Alcohol abuse, uncomplicated",F10.10,substance_use,specific,alcohol abuse;etoh abuse;heavy drinking,,
+alcohol_withdrawal,"Alcohol dependence with withdrawal, unspecified",F10.239,substance_use,specific,alcohol withdrawal;etoh withdrawal,AWS,
+tobacco,"Nicotine dependence, cigarettes, uncomplicated",F17.210,substance_use,specific,smoker;tobacco use;cigarette smoker;nicotine dependence;current smoker;tobacco abuse,,
+osa,Obstructive sleep apnea (adult) (pediatric),G47.33,respiratory_other,specific,obstructive sleep apnea;sleep apnea,OSA,
+acute_resp_failure,"Acute respiratory failure, unspecified whether with hypoxia or hypercapnia",J96.00,respiratory_other,specific,acute respiratory failure,,'ARF' is ambiguous (acute renal vs. respiratory failure); see abbreviations.csv.
+acute_resp_failure_hypoxia,Acute respiratory failure with hypoxia,J96.01,respiratory_other,specific,acute hypoxic respiratory failure;acute hypoxemic respiratory failure;hypoxic respiratory failure,AHRF,
+pleural_effusion,"Pleural effusion, not elsewhere classified",J90,respiratory_other,specific,pleural effusion,,
+bronchitis,"Acute bronchitis, unspecified",J20.9,infection_other,specific,bronchitis;acute bronchitis,,
+uri,"Acute upper respiratory infection, unspecified",J06.9,infection_other,specific,upper respiratory infection;upper respiratory tract infection,URI,
+covid,COVID-19,U07.1,infection_other,specific,covid-19;covid;covid 19;coronavirus disease 2019;sars-cov-2 infection,,COVID-19 without pneumonia. COVID pneumonia (J12.82) is pneumonia.
+influenza,Influenza due to unidentified influenza virus with other respiratory manifestations,J11.1,infection_other,specific,influenza;flu;influenza like illness,ILI,
+cdiff,"Enterocolitis due to Clostridium difficile, not specified as recurrent",A04.72,infection_other,specific,c diff;c. diff;c diff colitis;clostridium difficile colitis;c difficile infection;clostridioides difficile infection,CDI,
+gastroenteritis,"Infectious gastroenteritis and colitis, unspecified",A09,infection_other,specific,gastroenteritis;stomach flu;infectious diarrhea,,
+hiv,Human immunodeficiency virus [HIV] disease,B20,infection_other,specific,hiv disease;aids;hiv infection,HIV,
+cholecystitis,Acute cholecystitis,K81.0,digestive_other,specific,acute cholecystitis;cholecystitis,,
+cholelithiasis,Calculus of gallbladder without cholecystitis without obstruction,K80.20,digestive_other,specific,gallstones;cholelithiasis;biliary colic,,
+appendicitis,Unspecified acute appendicitis,K35.80,digestive_other,specific,appendicitis;acute appendicitis,,
+sbo,"Unspecified intestinal obstruction, unspecified as to partial versus complete obstruction",K56.609,digestive_other,specific,small bowel obstruction;bowel obstruction;intestinal obstruction,SBO,
+diverticulitis,"Diverticulitis of intestine, part unspecified, without perforation or abscess without bleeding",K57.92,digestive_other,specific,diverticulitis,,
+gerd,Gastro-esophageal reflux disease without esophagitis,K21.9,digestive_other,specific,gastroesophageal reflux disease;acid reflux;reflux,GERD,
+anemia,"Anemia, unspecified",D64.9,anemia,specific,anemia;anaemia;low hemoglobin,,
+ida,"Iron deficiency anemia, unspecified",D50.9,anemia,specific,iron deficiency anemia,IDA,
+pvd,"Peripheral vascular disease, unspecified",I73.9,cardiovascular_other,specific,peripheral vascular disease;peripheral arterial disease;peripheral artery disease,PVD;PAD,
+aortic_stenosis,Nonrheumatic aortic (valve) stenosis,I35.0,cardiovascular_other,specific,aortic stenosis;aortic valve stenosis,,
+hypotension,"Hypotension, unspecified",I95.9,cardiovascular_other,specific,hypotension;low blood pressure,,
+chest_pain,"Chest pain, unspecified",R07.9,symptom_other,specific,chest pain,CP,
+atypical_chest_pain,Other chest pain,R07.89,symptom_other,specific,atypical chest pain;noncardiac chest pain;non-cardiac chest pain;chest pressure;chest tightness,,
+abdominal_pain,Unspecified abdominal pain,R10.9,symptom_other,specific,abdominal pain;abd pain;belly pain;stomach pain,,
+dyspnea,"Dyspnea, unspecified",R06.00,symptom_other,specific,dyspnea;difficulty breathing;breathlessness,,
+shortness_of_breath,Shortness of breath,R06.02,symptom_other,specific,shortness of breath,SOB,
+fever,"Fever, unspecified",R50.9,symptom_other,specific,fever;febrile;pyrexia,,
+ams,"Altered mental status, unspecified",R41.82,symptom_other,specific,altered mental status;confusion;altered,AMS,
+weakness,Weakness,R53.1,symptom_other,specific,weakness;generalized weakness;asthenia,,
+dizziness,Dizziness and giddiness,R42,symptom_other,specific,dizziness;lightheadedness;lightheaded;dizzy,,
+nausea_vomiting,"Nausea with vomiting, unspecified",R11.2,symptom_other,specific,nausea and vomiting;nausea with vomiting;vomiting;nausea vomiting,N/V,
+headache,"Headache, unspecified",R51.9,symptom_other,specific,headache,,
+seizure,Unspecified convulsions,R56.9,neuro_other,specific,seizure;seizures;convulsion;convulsions,,
+epilepsy,"Epilepsy, unspecified, not intractable, without status epilepticus",G40.909,neuro_other,specific,epilepsy;seizure disorder,,
+delirium,Delirium due to known physiological condition,F05,neuro_other,specific,delirium;acute confusional state,,
+rhabdomyolysis,Rhabdomyolysis,M62.82,other,specific,rhabdomyolysis;rhabdo,,
+anticoagulant_use,Long term (current) use of anticoagulants,Z79.01,other,specific,on anticoagulation;long term anticoagulation;chronic anticoagulation,,
+general_exam,Encounter for general adult medical examination without abnormal findings,Z00.00,other,specific,routine exam;annual physical;general medical exam;routine physical;wellness visit,,
+low_back_pain,"Low back pain, unspecified",M54.50,other,specific,low back pain;back pain;lumbago,LBP,M54.50 since FY2022 (M54.5 expanded).
+pad_atherosclerosis,"Unspecified atherosclerosis of native arteries of extremities, unspecified extremity",I70.209,cardiovascular_other,specific,atherosclerosis of native arteries of extremities;peripheral atherosclerosis,,
+malaise,Other malaise,R53.81,symptom_other,specific,malaise;general malaise;unwell;feeling unwell;generally unwell;not feeling well,,
+other_unspecified,Other / unspecified diagnosis,,other,grouping,other diagnosis;unspecified diagnosis,,Fallback concept: never assigned by matching from free text; used when a reviewer assigns it.

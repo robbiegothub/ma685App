@@ -1,0 +1,18 @@
+lab_code,loinc,preferred_name,synonyms,contract_unit,accepted_units
+wbc,6690-2,White blood cell count,white blood cells;white blood cell count;white count;white cell count;leukocytes;leukocyte count;wbc count;wbcs;26464-8,10^3/uL,10^3/uL;x10^3/uL;x10^3/µL;K/uL;K/mm3;10*3/uL;thou/uL;10^9/L;x10^9/L;/uL;cells/uL
+hgb,718-7,Hemoglobin,hemoglobin;haemoglobin;hgb;hb;hemoglobin level,g/dL,g/dL;g/L;mmol/L
+plt,777-3,Platelet count,platelets;platelet count;plt count;plts;thrombocytes;26515-7,10^3/uL,10^3/uL;x10^3/uL;x10^3/µL;K/uL;K/mm3;10*3/uL;thou/uL;10^9/L;x10^9/L;/uL;cells/uL
+sodium,2951-2,Sodium,sodium;na;na+;serum sodium;2947-0,mmol/L,mmol/L;mEq/L
+potassium,2823-3,Potassium,potassium;k;k+;serum potassium;6298-4,mmol/L,mmol/L;mEq/L
+bicarbonate,1963-8,Bicarbonate,bicarbonate;bicarb;hco3;total co2;co2;carbon dioxide;tco2;2028-9,mmol/L,mmol/L;mEq/L
+bun,3094-0,Urea nitrogen (BUN),blood urea nitrogen;urea nitrogen;urea;serum urea nitrogen,mg/dL,mg/dL;mmol/L
+creatinine,2160-0,Creatinine,creatinine;creat;cr;scr;serum creatinine,mg/dL,mg/dL;umol/L;µmol/L
+glucose,2345-7,Glucose,glucose;blood glucose;serum glucose;blood sugar;bg;glu;gluc;poc glucose;fingerstick glucose;fsbg;accucheck;2339-0,mg/dL,mg/dL;mmol/L
+lactate,2524-7,Lactate,lactate;lactic acid;lactic acid whole blood;serum lactate;venous lactate;arterial lactate;32693-4,mmol/L,mmol/L;mg/dL
+troponin,89579-7,Troponin (high sensitivity),troponin;troponin i;troponin t;troponin i hs;troponin t hs;hs troponin;hs-troponin;high sensitivity troponin;hs-tni;hs-tnt;hstni;hstnt;tni;tnt;trop;trop i;trop t;cardiac troponin;67151-1;10839-9;6598-7,ng/L,ng/L;pg/mL;ng/mL;ug/L
+albumin,1751-7,Albumin,albumin;serum albumin;alb,g/dL,g/dL;g/L
+bnp,30934-4,B-type natriuretic peptide (BNP),bnp;b-type natriuretic peptide;b natriuretic peptide;brain natriuretic peptide;natriuretic peptide b,pg/mL,pg/mL;ng/L;pmol/L
+d_dimer,48065-7,D-dimer (FEU),d-dimer;d dimer;ddimer;fibrin d-dimer;d-dimer feu;48066-5,ng/mL FEU,ng/mL FEU;ug/L FEU;ug/mL FEU;mg/L FEU;ng/mL DDU;ug/mL DDU
+lipase,3040-3,Lipase,lipase;serum lipase,U/L,U/L;IU/L;units/L
+bilirubin,1975-2,Total bilirubin,bilirubin;total bilirubin;bilirubin total;t bili;tbili;bili;tbil,mg/dL,mg/dL;umol/L;µmol/L
+inr,6301-6,INR,inr;international normalized ratio;prothrombin inr;pt-inr;pt/inr;pt inr;prothrombin time inr;34714-6,ratio,ratio;{INR};INR;{ratio}

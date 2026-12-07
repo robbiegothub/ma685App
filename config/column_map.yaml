@@ -1,5 +1,5 @@
 # Raw column -> contract field mapping, per source and file. Proposals are written by
-#   python -m ma685 suggest-columns <raw extract dir>
+#   python -m ma685.normalize suggest-columns <raw extract dir>      (python -m ma685 suggest-columns once wired)
 # and MUST be reviewed by a human: set status to "confirmed" (or fix the field) before loading.
 # Loading fails loudly when a REQUIRED contract field has no confirmed mapping. Nothing is guessed silently.
 #
@@ -7,10 +7,23 @@
 #   site_a:
 #     labs:
 #       file: labs.csv
-#       layout: long                      # vitals only: wide | long
 #       columns:
 #         LabName:   {field: lab_code,    confidence: 0.93, method: "name_fuzzy+values", status: confirmed}
-#         ResultDT:  {field: result_time, confidence: 0.88, method: "name_fuzzy+type",   status: proposed}
+#         ResultDT:  {field: result_time, confidence: 0.88, method: "name_fuzzy+values", status: proposed}
+#         RefRange:  {field: ref_range,   confidence: 1.0,  method: "name_exact",        status: confirmed}  # "3.5-5.0"
+#         Comment:   {field: null,        confidence: 0.31, method: "no_candidate",      status: ignored}
 #       date_formats:
-#         ResultDT: "%m/%d/%Y %H:%M"      # inferred from unambiguous values; reviewed
+#         ResultDT: "%m/%d/%Y %H:%M"      # inferred from unambiguous values; "AMBIGUOUS" = flagged, set a format
+#     vitals:
+#       file: vitals.csv
+#       layout: wide                      # vitals only: wide | long
+#       columns:
+#         HeartRate: {field: hr,            status: confirmed}   # wide: a measure name
+#         BP:        {field: split:sbp/dbp, status: confirmed}   # "120/80" -> sbp + dbp rows
+#         TempUnit:  {field: unit:temp,     status: confirmed}   # unit column of one measure
+#     diagnoses:
+#       file: diagnoses.csv
+#       constants: {dx_role: problem_list}  # optional: a fixed value for a field the file does not carry
+#
+# Helper fields (not contract fields): age_years (derives birth_date, review), ref_range (-> ref_low/ref_high).
 sources: {}

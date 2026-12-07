@@ -176,7 +176,11 @@ class _Cleaner:
         self.t["diagnoses"] = dx
         self.q("diagnoses", (dx["icd_version"].notna() & ~dx["icd_version"].isin([9, 10])).to_numpy(),
                "icd_version_invalid")
-        self.q("diagnoses", self.t["diagnoses"]["icd_code"].isna().to_numpy(), "missing_required")
+        # Unmapped free text is KEPT (contract: icd_code nullable; it is in the review queue and simply
+        # carries no group). Only rows with no text, no concept and no code at all are quarantined.
+        d = self.t["diagnoses"]
+        empty = d["icd_code"].isna() & d["concept_id"].isna() & d["dx_text"].isna()
+        self.q("diagnoses", empty.to_numpy(), "missing_required")
         for name, col in (("medications", "drug_name"), ("allergies", "allergen")):
             df = self.t[name]
             low = df[col].str.lower()
@@ -217,6 +221,13 @@ class _Cleaner:
                 if name not in R.KNOWN_TIME_HAS_FALLBACK:
                     self.rep.add(name, "missing_known_time", int(s.isna().sum()))
                 midnight = s.notna() & (s == s.dt.normalize())
+                if name == "diagnoses":
+                    # an INITIAL diagnosis time is the dx_check cutoff anchor: a date without a clock time is not
+                    # usable as a cutoff (end of day would be wrong), so it becomes NaT and the visit is excluded
+                    anchor = (midnight & (df["dx_role"] == "initial")).fillna(False)
+                    df.loc[anchor, c] = pd.NaT
+                    self.rep.add(name, "date_only_anchor", int(anchor.sum()))
+                    midnight = midnight & ~anchor
                 df.loc[midnight, c] = s[midnight] + pd.Timedelta(hours=23, minutes=59, seconds=59)
                 self.rep.add(name, "date_only_time", int(midnight.sum()))
             self.t[name] = df

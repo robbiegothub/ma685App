@@ -1,0 +1,10 @@
+pt_id,DOB,Gender,Race,Ethnicity,Language,Payer,Marital
+A001,03/15/1950,F,White,Not Hispanic,English,Medicare,Married
+A002,07/22/1962,Male,Black or African American,non-hispanic,eng,BCBS,S
+A003,11/30/1945,f,Caucasian,Not Hispanic or Latino,English,Medicare Advantage,Widowed
+A003,11/03/1945,F,White,Not Hispanic,English,Medicare,Widowed
+A004,12/25/1970,M,Asian,Not Hispanic,Spanish,Medicaid,Married
+A005,01/02/1980,F,Other,Hispanic,espanol,Self Pay,single
+A006,05/17/1955,M,White,,English,commercial,M
+A007,08/19/1948,F,White,Not Hispanic,English,Medicare,Married
+A008,09/09/1990,M,Declined,Unknown,English,,U

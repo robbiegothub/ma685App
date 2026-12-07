@@ -349,35 +349,20 @@ NOISE_CODES = ["E785", "F419", "Z87891", "K219", "E039", "M5450", "G4733", "F329
 ELECTIVE_CODES = ["Z5111", "M1611", "M1711", "I2510", "K8020", "C189", "M48061", "N400", "I350"]
 COMPLICATION_CODES = ["N179", "A419", "F05", "Y848"]
 
-# Descriptive groups for non-pool codes (dx_group of history/secondary rows).
-_NONPOOL_GROUP = {}
-for _c in COMORB_CODES["chf"]:
-    _NONPOOL_GROUP[_c] = "chronic_heart_failure"
-for _name, _grp in (("diabetes", "diabetes"), ("ckd", "chronic_kidney_disease"), ("copd", "chronic_lung_disease"),
-                    ("cancer", "cancer"), ("mi", "coronary_artery_disease"), ("stroke", "cerebrovascular_history"),
-                    ("dementia", "dementia"), ("liver", "chronic_liver_disease"), ("pvd", "peripheral_vascular_disease"),
-                    ("htn", "hypertension")):
-    for _c in COMORB_CODES[_name]:
-        _NONPOOL_GROUP.setdefault(_c, _grp)
+def icd_to_group(code: str, prefixes: dict[str, list[str]] | None = None) -> str:
+    """dx_group of an ICD-10-CM code. The curated vocabulary is the single source of truth for group ids
+    (target and non-target): ``ma685.normalize.vocab.group_for_code``. ``prefixes`` is unused (kept for
+    backward compatibility)."""
+    from ma685.normalize.vocab import group_for_code
+    return group_for_code(str(code))
 
 
-def icd_to_group(code: str, prefixes: dict[str, list[str]]) -> str:
-    """Pool group by longest matching ICD-10 prefix, else a descriptive non-pool group."""
-    code = str(code).upper().replace(".", "")
-    best, blen = None, 0
-    for g, pf in prefixes.items():
-        for p in pf:
-            if code.startswith(p) and len(p) > blen:
-                best, blen = g, len(p)
-    if best is not None:
-        return best
-    if code in _NONPOOL_GROUP:
-        return _NONPOOL_GROUP[code]
-    if code[:1] in ("S", "T", "W", "Y"):
-        return "injury_or_external"
-    if code[:1] == "R":
-        return "symptom_sign"
-    return "other_condition"
+def all_codes() -> set[str]:
+    """Every ICD code the generator can emit."""
+    out = set(CODE_TEXT)
+    for d in (GROUP_CODES, OTHER_CODES_BY_CC, SYMPTOM_CODES_BY_CC, COMORB_CODES):
+        out |= {c for v in d.values() for c in v}
+    return out | set(NOISE_CODES) | set(ELECTIVE_CODES) | set(COMPLICATION_CODES)
 
 
 def build_tables(targets: dict, signal: float = 1.0):

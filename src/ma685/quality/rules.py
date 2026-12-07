@@ -33,6 +33,8 @@ ISSUES: dict[str, str] = {
     "implausible_value": "Value outside the physiologic range; value set to null (not clipped).",
     "missing_known_time": "Known-time column is null; kept as NaT = never available to features.",
     "date_only_time": "Known-time timestamp at exactly midnight (date only); moved to 23:59:59 that day.",
+    "date_only_anchor": "Initial-diagnosis recorded_time is date only (cutoff anchor); set to NaT, the visit is "
+                        "excluded from dx_check (contract: cutoff sanity).",
     "collect_before_order": "Lab collect_time < order_time; row quarantined.",
     "result_before_collect": "Lab result_time < collect_time; row quarantined.",
     "med_end_before_start": "Medication end_time < start_time; end_time set to null.",
@@ -117,9 +119,11 @@ CONTRACT_LAB_UNITS = {
     "wbc": "10^3/uL", "hgb": "g/dL", "plt": "10^3/uL", "sodium": "mmol/L", "potassium": "mmol/L",
     "bicarbonate": "mmol/L", "bun": "mg/dL", "creatinine": "mg/dL", "glucose": "mg/dL", "lactate": "mmol/L",
     "troponin": "ng/L", "albumin": "g/dL",
+    # round 2 (dx_check targets)
+    "bnp": "pg/mL", "d_dimer": "ng/mL FEU", "lipase": "U/L", "bilirubin": "mg/dL", "inr": "ratio",
 }
 CONTRACT_VITAL_UNITS = {"hr": "/min", "sbp": "mmHg", "dbp": "mmHg", "rr": "/min", "spo2": "%", "temp": "degC",
-                        "pain": "0-10"}
+                        "pain": "0-10", "weight": "kg"}
 
 # (code, normalised unit) -> (multiplier, addend applied BEFORE multiplying). contract = (x + add) * mult
 _CELL = {"10^3/ul": 1.0, "k/ul": 1.0, "x10^3/ul": 1.0, "10*3/ul": 1.0, "10^9/l": 1.0, "x10^9/l": 1.0,
@@ -136,6 +140,13 @@ LAB_UNIT_CONVERSIONS: dict[tuple[str, str], tuple[float, float]] = {
     ("troponin", "ng/l"): (1.0, 0.0), ("troponin", "pg/ml"): (1.0, 0.0), ("troponin", "ng/ml"): (1000.0, 0.0),
     ("troponin", "ug/l"): (1000.0, 0.0),
     ("albumin", "g/dl"): (1.0, 0.0), ("albumin", "g/l"): (0.1, 0.0),
+    # round 2 labs
+    ("bnp", "pg/ml"): (1.0, 0.0), ("bnp", "ng/l"): (1.0, 0.0), ("bnp", "pmol/l"): (3.464, 0.0),
+    ("d_dimer", "ng/mlfeu"): (1.0, 0.0), ("d_dimer", "ug/lfeu"): (1.0, 0.0),
+    ("d_dimer", "ug/mlfeu"): (1000.0, 0.0), ("d_dimer", "mg/lfeu"): (1000.0, 0.0),
+    ("lipase", "u/l"): (1.0, 0.0), ("lipase", "iu/l"): (1.0, 0.0), ("lipase", "units/l"): (1.0, 0.0),
+    ("bilirubin", "mg/dl"): (1.0, 0.0), ("bilirubin", "umol/l"): (1 / 17.1, 0.0),
+    ("inr", "ratio"): (1.0, 0.0), ("inr", "{ratio}"): (1.0, 0.0), ("inr", "{inr}"): (1.0, 0.0), ("inr", "inr"): (1.0, 0.0),
 }
 VITAL_UNIT_CONVERSIONS: dict[tuple[str, str], tuple[float, float]] = {
     **{("hr", u): (1.0, 0.0) for u in ("/min", "bpm", "beats/min", "min-1")},
@@ -145,6 +156,8 @@ VITAL_UNIT_CONVERSIONS: dict[tuple[str, str], tuple[float, float]] = {
     **{("temp", u): (1.0, 0.0) for u in ("degc", "c", "°c", "celsius", "cel")},
     **{("temp", u): (5.0 / 9.0, -32.0) for u in ("degf", "f", "°f", "fahrenheit", "[degf]")},
     **{("pain", u): (1.0, 0.0) for u in ("0-10", "score", "{score}", "/10")},
+    **{("weight", u): (1.0, 0.0) for u in ("kg", "kgs", "kilogram", "kilograms")},
+    **{("weight", u): (0.4536, 0.0) for u in ("lb", "lbs", "pound", "pounds", "[lb_av]")},
 }
 
 # ---- physiologic plausibility ranges in CONTRACT units (inclusive). Outside -> value NaN.
@@ -154,10 +167,12 @@ PHYSIO_RANGES: dict[str, dict[str, tuple[float, float]]] = {
         "wbc": (0.1, 500.0), "hgb": (2.0, 25.0), "plt": (1.0, 2000.0), "sodium": (90.0, 200.0),
         "potassium": (1.0, 12.0), "bicarbonate": (2.0, 60.0), "bun": (1.0, 300.0), "creatinine": (0.1, 30.0),
         "glucose": (10.0, 3000.0), "lactate": (0.1, 35.0), "troponin": (0.0, 100000.0), "albumin": (0.5, 7.0),
+        "bnp": (0.0, 50000.0), "d_dimer": (0.0, 100000.0), "lipase": (0.0, 20000.0), "bilirubin": (0.0, 60.0),
+        "inr": (0.5, 15.0),
     },
     "vitals": {
         "hr": (20.0, 300.0), "sbp": (40.0, 300.0), "dbp": (15.0, 200.0), "rr": (3.0, 80.0),
-        "spo2": (40.0, 100.0), "temp": (25.0, 45.0), "pain": (0.0, 10.0),
+        "spo2": (40.0, 100.0), "temp": (25.0, 45.0), "pain": (0.0, 10.0), "weight": (20.0, 350.0),
     },
 }
 

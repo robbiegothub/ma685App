@@ -1,0 +1,6 @@
+PatientID,Allergen,Type,Reaction,Severity
+B001,Penicillin,drug,anaphylaxis,severe
+B003,shellfish,food,hives,moderate
+B005,none,,,
+B006,iodine contrast,drug,,mild
+B007,cat dander,environmental,sneezing,mild

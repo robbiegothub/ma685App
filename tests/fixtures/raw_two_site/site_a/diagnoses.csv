@@ -1,0 +1,21 @@
+pt_id,VisitID,Dx,DxType,EnteredDT
+A001,AE01,CHF exac,Working,03/14/2023 09:40
+A001,AI01,CHF (I50.9),Final,03/18/2023 12:00
+A001,AI01,afib,Secondary,03/18/2023 12:00
+A001,,HTN,History,01/15/2020
+A001,,cirhosis,Problem list,01/15/2020
+A002,AE02,r/o PE,ED dx,04/21/2023 22:45
+A002,AE02,pneumonia (I50.9),Final,04/22/2023 03:30
+A003,AE03,liver failure,Admitting,05/13/2023 08:50
+A003,AI03,ESLD,Principal,05/20/2023 11:00
+A003,AI03,decompensated cirrhosis,Secondary,05/20/2023 11:00
+A004,AE04,UTI,Working,06/16/2023 12:00
+A004,AE04,pyelo,Final,06/16/2023 17:30
+A005,AE05,syncope,Working,07/19/2023 13:30
+A005,AE05,asdfgh qwerty,Final,07/19/2023 18:50
+A006,AO06,DM2,Final,02/14/2023 10:25
+A006,AE06,UGIB,Working,08/23/2023 03:00
+A006,AE06,variceal bleed,Final,08/23/2023 08:50
+A007,AE07,cellulitis RLE,Working,09/26/2023 17:30
+A008,AE08,DKA,Working,10/13/2023 06:30
+A008,AE08,hyperglycemia,Final,10/13/2023 07:50

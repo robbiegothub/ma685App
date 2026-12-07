@@ -1,0 +1,176 @@
+rxnorm,ingredient,drug_class,synonyms,brands
+11289,warfarin,anticoagulant,warfarin sodium,Coumadin;Jantoven
+1364430,apixaban,anticoagulant,,Eliquis
+1114195,rivaroxaban,anticoagulant,,Xarelto
+1037042,dabigatran,anticoagulant,dabigatran etexilate,Pradaxa
+1599538,edoxaban,anticoagulant,,Savaysa
+5224,heparin,anticoagulant,heparin sodium;unfractionated heparin;heparin drip;heparin infusion;ufh,
+67108,enoxaparin,anticoagulant,enoxaparin sodium;low molecular weight heparin;lmwh,Lovenox
+1191,aspirin,antiplatelet,acetylsalicylic acid;asa;baby aspirin;aspirin ec;aspirin 81,Bayer;Ecotrin
+32968,clopidogrel,antiplatelet,clopidogrel bisulfate,Plavix
+1116632,ticagrelor,antiplatelet,,Brilinta
+613391,prasugrel,antiplatelet,,Effient
+274783,insulin glargine,insulin,glargine;long acting insulin;basal insulin,Lantus;Basaglar;Toujeo;Semglee
+86009,insulin lispro,insulin,lispro,Humalog;Admelog;Lyumjev
+51428,insulin aspart,insulin,aspart,Novolog;Fiasp
+253182,insulin regular,insulin,"insulin regular, human";regular insulin;insulin r;short acting insulin;insulin drip;insulin infusion,Humulin R;Novolin R
+139825,insulin detemir,insulin,detemir,Levemir
+,insulin isophane (nph),insulin,nph insulin;nph;insulin nph;isophane insulin,Humulin N;Novolin N
+5856,insulin,insulin,insulin sliding scale;sliding scale insulin;ssi,
+6809,metformin,oral_hypoglycemic,metformin hcl;metformin er,Glucophage;Glumetza
+4821,glipizide,oral_hypoglycemic,,Glucotrol
+4815,glyburide,oral_hypoglycemic,glibenclamide,Diabeta;Glynase
+25789,glimepiride,oral_hypoglycemic,,Amaryl
+593411,sitagliptin,oral_hypoglycemic,,Januvia
+1100699,linagliptin,oral_hypoglycemic,,Tradjenta
+1545653,empagliflozin,oral_hypoglycemic,,Jardiance
+1488564,dapagliflozin,oral_hypoglycemic,,Farxiga
+33738,pioglitazone,oral_hypoglycemic,,Actos
+1991302,semaglutide,oral_hypoglycemic,,Ozempic;Rybelsus;Wegovy
+475968,liraglutide,oral_hypoglycemic,,Victoza;Saxenda
+7052,morphine,opioid,morphine sulfate;mso4,MS Contin
+7804,oxycodone,opioid,oxycodone hcl;oxycodone acetaminophen,Roxicodone;OxyContin;Percocet
+3423,hydromorphone,opioid,,Dilaudid
+4337,fentanyl,opioid,fentanyl citrate,Duragesic;Sublimaze
+5489,hydrocodone,opioid,hydrocodone acetaminophen;hydrocodone apap,Norco;Vicodin;Lortab
+10689,tramadol,opioid,,Ultram
+6813,methadone,opioid,,Dolophine
+1819,buprenorphine,opioid,buprenorphine naloxone,Subutex;Suboxone
+2670,codeine,opioid,tylenol with codeine;tylenol #3,
+6470,lorazepam,benzodiazepine,,Ativan
+596,alprazolam,benzodiazepine,,Xanax
+3322,diazepam,benzodiazepine,,Valium
+2598,clonazepam,benzodiazepine,,Klonopin
+6960,midazolam,benzodiazepine,,Versed
+2356,chlordiazepoxide,benzodiazepine,,Librium
+10355,temazepam,benzodiazepine,,Restoril
+5093,haloperidol,antipsychotic,,Haldol
+51272,quetiapine,antipsychotic,,Seroquel
+61381,olanzapine,antipsychotic,,Zyprexa
+35636,risperidone,antipsychotic,,Risperdal
+89013,aripiprazole,antipsychotic,,Abilify
+115698,ziprasidone,antipsychotic,,Geodon
+36437,sertraline,antidepressant,,Zoloft
+2556,citalopram,antidepressant,,Celexa
+321988,escitalopram,antidepressant,,Lexapro
+4493,fluoxetine,antidepressant,,Prozac
+32937,paroxetine,antidepressant,,Paxil
+10737,trazodone,antidepressant,,Desyrel
+15996,mirtazapine,antidepressant,,Remeron
+42347,bupropion,antidepressant,,Wellbutrin
+72625,duloxetine,antidepressant,,Cymbalta
+39786,venlafaxine,antidepressant,,Effexor
+704,amitriptyline,antidepressant,,Elavil
+4603,furosemide,diuretic,frusemide;furosemide iv,Lasix
+1808,bumetanide,diuretic,,Bumex
+38413,torsemide,diuretic,,Demadex;Soaanz
+5487,hydrochlorothiazide,diuretic,hctz,Microzide
+2409,chlorthalidone,diuretic,,Thalitone
+9997,spironolactone,diuretic,,Aldactone
+6916,metolazone,diuretic,,Zaroxolyn
+298869,eplerenone,diuretic,,Inspra
+167,acetazolamide,diuretic,,Diamox
+6918,metoprolol,beta_blocker,metoprolol tartrate;metoprolol succinate;metoprolol xl,Lopressor;Toprol XL;Toprol
+20352,carvedilol,beta_blocker,,Coreg
+1202,atenolol,beta_blocker,,Tenormin
+8787,propranolol,beta_blocker,,Inderal
+6185,labetalol,beta_blocker,,Trandate
+7226,nadolol,beta_blocker,,Corgard
+19484,bisoprolol,beta_blocker,,Zebeta
+49737,esmolol,beta_blocker,,Brevibloc
+31555,nebivolol,beta_blocker,,Bystolic
+29046,lisinopril,ace_arb,,Prinivil;Zestril
+3827,enalapril,ace_arb,,Vasotec
+35296,ramipril,ace_arb,,Altace
+18867,benazepril,ace_arb,,Lotensin
+1998,captopril,ace_arb,,Capoten
+52175,losartan,ace_arb,losartan potassium,Cozaar
+69749,valsartan,ace_arb,,Diovan
+83818,irbesartan,ace_arb,,Avapro
+321064,olmesartan,ace_arb,,Benicar
+214354,candesartan,ace_arb,,Atacand
+,sacubitril-valsartan,ace_arb,sacubitril / valsartan;sacubitril valsartan;arni,Entresto
+83367,atorvastatin,statin,,Lipitor
+36567,simvastatin,statin,,Zocor
+301542,rosuvastatin,statin,,Crestor
+42463,pravastatin,statin,,Pravachol
+6472,lovastatin,statin,,Mevacor
+8640,prednisone,corticosteroid,,Deltasone
+6902,methylprednisolone,corticosteroid,solumedrol;methylpred,Solu-Medrol;Medrol
+3264,dexamethasone,corticosteroid,,Decadron
+5492,hydrocortisone,corticosteroid,,Solu-Cortef;Cortef
+8638,prednisolone,corticosteroid,,Orapred
+19831,budesonide,corticosteroid,,Pulmicort;Entocort
+41126,fluticasone,corticosteroid,fluticasone propionate,Flovent;Flonase
+42316,tacrolimus,immunosuppressant,,Prograf
+68149,mycophenolate mofetil,immunosuppressant,mycophenolate;mmf,CellCept
+3008,cyclosporine,immunosuppressant,ciclosporin,Neoral;Sandimmune
+1256,azathioprine,immunosuppressant,,Imuran
+6851,methotrexate,immunosuppressant,mtx,Trexall
+35302,sirolimus,immunosuppressant,,Rapamune
+2193,ceftriaxone,antibiotic,,Rocephin
+18631,azithromycin,antibiotic,z pak;zpak;azithro,Zithromax;Z-Pak
+,piperacillin-tazobactam,antibiotic,piperacillin / tazobactam;piperacillin tazobactam;pip tazo;pip-tazo;pip/tazo,Zosyn
+11124,vancomycin,antibiotic,vanc;vanco;vancomycin iv;oral vancomycin,Vancocin
+7454,nitrofurantoin,antibiotic,,Macrobid;Macrodantin
+2231,cephalexin,antibiotic,,Keflex
+2180,cefazolin,antibiotic,,Ancef
+20481,cefepime,antibiotic,,Maxipime
+2194,cefuroxime,antibiotic,,Ceftin;Zinacef
+29561,meropenem,antibiotic,,Merrem
+325642,ertapenem,antibiotic,,Invanz
+82122,levofloxacin,antibiotic,,Levaquin
+2551,ciprofloxacin,antibiotic,cipro,Cipro
+6922,metronidazole,antibiotic,,Flagyl
+3640,doxycycline,antibiotic,,Vibramycin;Doryx
+723,amoxicillin,antibiotic,,Amoxil
+,amoxicillin-clavulanate,antibiotic,amoxicillin / clavulanate;amoxicillin clavulanate;amox clav;amox-clav,Augmentin
+733,ampicillin,antibiotic,,
+,ampicillin-sulbactam,antibiotic,ampicillin / sulbactam;ampicillin sulbactam,Unasyn
+2582,clindamycin,antibiotic,,Cleocin
+190376,linezolid,antibiotic,,Zyvox
+,sulfamethoxazole-trimethoprim,antibiotic,sulfamethoxazole / trimethoprim;tmp-smx;tmp smx;smx-tmp;trimethoprim sulfamethoxazole;co-trimoxazole,Bactrim;Septra
+435,albuterol,bronchodilator,salbutamol;albuterol nebulizer;albuterol neb;albuterol inhaler,ProAir;Ventolin;Proventil
+7213,ipratropium,bronchodilator,ipratropium bromide,Atrovent
+,albuterol-ipratropium,bronchodilator,albuterol / ipratropium;ipratropium albuterol;albuterol ipratropium,DuoNeb;Combivent
+69120,tiotropium,bronchodilator,,Spiriva
+237159,levalbuterol,bronchodilator,,Xopenex
+36117,salmeterol,bronchodilator,,Serevent
+25255,formoterol,bronchodilator,,Perforomist
+40790,pantoprazole,ppi,,Protonix
+7646,omeprazole,ppi,,Prilosec
+283742,esomeprazole,ppi,,Nexium
+17128,lansoprazole,ppi,,Prevacid
+6218,lactulose,other,,Enulose;Kristalose
+35619,rifaximin,antibiotic,,Xifaxan
+26225,ondansetron,other,ondansetron odt,Zofran;Zofran ODT
+161,acetaminophen,other,paracetamol;apap,Tylenol
+5640,ibuprofen,other,,Advil;Motrin
+35827,ketorolac,other,,Toradol
+7258,naproxen,other,,Aleve;Naprosyn
+17767,amlodipine,other,,Norvasc
+3443,diltiazem,other,,Cardizem
+3407,digoxin,other,,Lanoxin
+703,amiodarone,other,,Pacerone;Cordarone
+4917,nitroglycerin,other,ntg;nitro;nitroglycerin sl,Nitrostat
+5470,hydralazine,other,,
+8591,potassium chloride,other,kcl;k-dur;potassium,Klor-Con
+10582,levothyroxine,other,,Synthroid;Levoxyl
+25480,gabapentin,other,,Neurontin
+4278,famotidine,other,,Pepcid
+6915,metoclopramide,other,,Reglan
+7617,octreotide,other,,Sandostatin
+7242,naloxone,other,,Narcan
+260101,oseltamivir,other,,Tamiflu
+281,acyclovir,other,,Zovirax
+8410,alteplase,other,tpa;t-pa;tissue plasminogen activator,Activase
+8745,promethazine,other,,Phenergan
+10454,thiamine,other,vitamin b1,
+4511,folic acid,other,folate,
+5521,hydroxychloroquine,other,,Plaquenil
+88249,montelukast,other,,Singulair
+77492,tamsulosin,other,,Flomax
+135447,donepezil,other,,Aricept
+9863,sodium chloride,other,normal saline;ns;0.9% nacl;0.9% sodium chloride;saline;nacl 0.9%;ns bolus,
+,lactated ringer,other,lactated ringer's;lactated ringers;ringer's lactate;ringers lactate;lr;lr bolus,
+,fluticasone-salmeterol,bronchodilator,fluticasone / salmeterol;fluticasone salmeterol;fluticasone/salmeterol,Advair;Wixela

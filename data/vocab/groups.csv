@@ -1,0 +1,52 @@
+group,display,parent_group,note
+infection,Infections,,Top-level body-system group.
+cardiovascular,Cardiovascular disease,,Top-level body-system group.
+respiratory,Respiratory disease,,Top-level body-system group.
+renal,Kidney disease,,Top-level body-system group.
+digestive,Digestive and liver disease,,Top-level body-system group.
+endocrine_metabolic,Endocrine and metabolic disease,,Top-level body-system group.
+neuro,Neurologic disease,,Top-level body-system group.
+oncology,Cancer,,Top-level body-system group.
+psych_substance,Mental health and substance use,,Top-level body-system group.
+hematologic,Blood disorders,,Top-level body-system group.
+symptom,Symptoms and signs,,Top-level group for symptom codes (R codes) that are not a disease.
+other,Other / unspecified,,Fallback group. Every non-target final diagnosis becomes the class 'other' in dx_check.
+pneumonia,Pneumonia,infection,dx_check target. ICD-10-CM J12-J18 (config/diagnosis_targets.yaml); aspiration pneumonia J69.0 also grouped here (see its grouping_note).
+heart_failure,Heart failure exacerbation,cardiovascular,dx_check target. I50; I11.0; I13.0; I13.2. Chronic HF on the problem list shares the group; dx_role tells history from an acute episode.
+copd_asthma,COPD or asthma exacerbation,respiratory,dx_check target. J44; J45 (emphysema J43.9 also grouped here; see its grouping_note).
+pulmonary_embolism,Pulmonary embolism,vte,dx_check target. I26. History of PE (Z86.711) is group vte instead.
+acs,Acute coronary syndrome,cad,dx_check target. I20.0 (unstable angina only); I21; I22; I24. Stable angina I20.8/I20.9 is group cad (contract decision).
+sepsis,Sepsis,infection,dx_check target. A40; A41; R65.2.
+uti,Urinary tract infection / pyelonephritis,infection,dx_check target. N39.0; N10; N30.
+aki,Acute kidney injury,renal,dx_check target. N17.
+gi_bleed,Gastrointestinal bleeding,digestive,dx_check target. K92.0-K92.2; K25.0/K25.4; K26.0/K26.4. Variceal bleeding (I85.11) is liver_decompensation (contract decision).
+dka,Diabetic ketoacidosis / hyperglycemic crisis,diabetes,dx_check target. E10.1; E11.1; E13.1; E11.00; E11.01 (HHS).
+liver_decompensation,Decompensated chronic liver disease,chronic_liver_disease,dx_check target. K72; K70.4; K70.31; K70.11; K76.6; K76.7; I85.11 plus hepatic encephalopathy K76.82 and 'decompensated cirrhosis'. Child of chronic_liver_disease: grouped with but not merged into compensated cirrhosis.
+stroke_tia,Stroke or TIA,cerebrovascular,dx_check target. I63; G45. Intracranial hemorrhage is a sibling group.
+cellulitis,Cellulitis,infection,dx_check target. L03. Abscess (L02) is infection_other.
+pancreatitis,Acute pancreatitis,digestive,dx_check target. K85. Chronic pancreatitis (K86) is digestive_other.
+syncope,Syncope,symptom,dx_check target. R55 (includes presyncope).
+chronic_liver_disease,Chronic liver disease (compensated),digestive,History group: compensated cirrhosis (K74.6x); alcoholic cirrhosis without ascites; chronic viral hepatitis; fatty liver / NASH. Parent of liver_decompensation (contract decision).
+vte,Venous thromboembolism,cardiovascular,DVT and history of VTE. Parent of pulmonary_embolism.
+cad,Coronary artery disease,cardiovascular,Chronic/stable coronary disease; stable angina; old MI; stents and bypass. Parent of acs.
+hypertension,Hypertension,cardiovascular,Essential hypertension and hypertensive urgency/emergency.
+arrhythmia,Arrhythmia,cardiovascular,Atrial fibrillation / flutter and rate disorders.
+cardiovascular_other,Other cardiovascular disease,cardiovascular,"Cardiomyopathy without documented heart failure, valve disease, PVD, hypotension."
+ckd,Chronic kidney disease,renal,CKD stages; ESRD; dialysis dependence; hypertensive CKD.
+diabetes,Diabetes mellitus,endocrine_metabolic,Diabetes without ketoacidosis/hyperosmolar crisis. Parent of dka.
+obesity,Obesity,endocrine_metabolic,
+hyperlipidemia,Hyperlipidemia,endocrine_metabolic,
+metabolic_other,Other metabolic / electrolyte disorders,endocrine_metabolic,"Electrolyte disorders, dehydration, hypo-/hyperglycemia without diabetes coding, thyroid."
+digestive_other,Other digestive disease,digestive,"GERD, gallbladder, appendicitis, obstruction, diverticulitis, chronic pancreatitis."
+cerebrovascular,Cerebrovascular disease,neuro,Parent of stroke_tia; intracranial_hemorrhage; cerebrovascular_history.
+intracranial_hemorrhage,Intracranial hemorrhage,cerebrovascular,Hemorrhagic stroke (I60-I61). Not in the stroke_tia target prefixes.
+cerebrovascular_history,History of stroke / TIA,cerebrovascular,Z86.73 and sequelae I69. Not an acute stroke.
+dementia,Dementia,neuro,
+neuro_other,Other neurologic disease,neuro,"Seizure, epilepsy, delirium."
+cancer,Cancer,oncology,Active cancer and history of cancer.
+infection_other,Other infections,infection,"Bacteremia without sepsis, abscess, viral respiratory infections, C. difficile, gastroenteritis, HIV."
+respiratory_other,Other respiratory disease,respiratory,"Acute respiratory failure, pleural effusion, sleep apnea."
+psych,Mental health,psych_substance,
+substance_use,Substance use,psych_substance,
+anemia,Anemia,hematologic,
+symptom_other,Other symptoms,symptom,"Chest pain, dyspnea, abdominal pain, fever, weakness and other symptom codes (R codes)."

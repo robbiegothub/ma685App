@@ -274,6 +274,27 @@ def test_liver_codes_follow_contract(tables):
     assert acs.icd_code.str.match(r"^(I21|I22|I24|I200)").all()
 
 
+def test_dx_groups_come_from_the_vocabulary(tables):
+    """The curated vocabulary is the single source of truth for dx_group ids (target and non-target)."""
+    from ma685.normalize.vocab import group_for_code
+    DX = synth_mod._gen.DX
+    pool, _ = _targets()
+    for g, codes in DX.GROUP_CODES.items():  # every code emitted for a target group maps to that group
+        for c in codes:
+            assert group_for_code(c) == g, (g, c, group_for_code(c))
+    for d in (DX.OTHER_CODES_BY_CC, DX.SYMPTOM_CODES_BY_CC):  # "other" finals / symptom initials never hit the pool
+        for c in {c for v in d.values() for c in v}:
+            assert group_for_code(c) not in pool, (c, group_for_code(c))
+    dx = tables["diagnoses"]
+    assert (dx.dx_group == dx.icd_code.map(group_for_code)).all()
+    ids = set(pd.read_csv(REPO_ROOT / "data" / "vocab" / "groups.csv", dtype=str)["group"])
+    assert set(DX.icd_to_group(c) for c in DX.all_codes()) <= ids | {"other"}
+    assert set(dx.dx_group) <= ids | {"other"}
+    old_ids = {"chronic_kidney_disease", "coronary_artery_disease", "symptom_sign", "other_condition",
+               "injury_or_external", "chronic_heart_failure", "chronic_lung_disease", "peripheral_vascular_disease"}
+    assert not (set(dx.dx_group) & old_ids)
+
+
 def test_initial_diagnosis_timing(tables):
     dx, enc = tables["diagnoses"], tables["encounters"]
     e = enc.set_index("encounter_id")

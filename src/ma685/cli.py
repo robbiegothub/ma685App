@@ -13,6 +13,10 @@ def main(argv: list[str] | None = None) -> None:
     s.add_argument("--port", type=int, default=8000)
     s.add_argument("--mock", action="store_true", help="serve fixtures (same as MA685_MOCK=1)")
     sub.add_parser("export-schemas", help="write docs/api_schemas/*.json from the API models")
+    sc = sub.add_parser("suggest-columns", help="propose raw-column -> contract mappings for a raw extract "
+                                                "(writes config/column_map.yaml proposals for human review)")
+    sc.add_argument("raw_dir")
+    sc.add_argument("--out", default="config/column_map.yaml")
     t = sub.add_parser("train", help="features -> nested CV -> final models -> run folder (runs/<id>)")
     t.add_argument("--source", default="synthetic", help="synthetic | real | mimic_demo")
     t.add_argument("--dirty", action="store_true", help="synthetic only: inject rough-data problems")
@@ -39,6 +43,10 @@ def main(argv: list[str] | None = None) -> None:
         from .api.app import write_schemas
         for path in write_schemas():
             print(f"wrote {path}")
+    elif args.cmd == "suggest-columns":
+        from .normalize import write_column_map_proposals
+        path = write_column_map_proposals(args.raw_dir, args.out)
+        print(f"wrote proposals to {path or args.out}: review them and set status: confirmed before loading")
     elif args.cmd == "train":
         from .train import run
         kw = {}

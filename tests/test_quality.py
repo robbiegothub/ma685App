@@ -10,6 +10,7 @@ from ma685.contract.schemas import validate_tables
 from ma685.contract.spec import TABLES
 from ma685.io.synthetic import generate
 from ma685.quality import ISSUES, PHYSIO_RANGES, QualityReport, clean
+from ma685.quality.rules import CONTRACT_LAB_UNITS, CONTRACT_VITAL_UNITS
 
 N = 600
 
@@ -81,7 +82,8 @@ def test_units_harmonized(cleaned):
     assert glu.value.median() > 60  # mmol/L rows were converted, not left at ~5-7
     temp = out["vitals"][out["vitals"].measure == "temp"]
     assert (temp.unit == "degC").all() and temp.value.dropna().between(30, 43).all()
-    assert out["labs"].unit.isin(["10^3/uL", "g/dL", "mmol/L", "mg/dL", "ng/L"]).all()
+    assert out["labs"].unit.isin(set(CONTRACT_LAB_UNITS.values())).all()
+    assert out["vitals"].unit.isin(set(CONTRACT_VITAL_UNITS.values())).all()
 
 
 def test_implausible_values_nulled_not_clipped(dirty, cleaned):
@@ -103,7 +105,11 @@ def test_duplicates_removed(cleaned):
     out, _ = cleaned
     for name in TABLES:
         assert not out[name].duplicated().any(), name
-    assert not out["diagnoses"].duplicated(["encounter_id", "icd_code"]).any()
+    dx = out["diagnoses"]
+    if dx["row_id"].notna().all():
+        assert not dx.duplicated("row_id").any()
+    else:
+        assert not dx.duplicated(["patient_id", "encounter_id", "dx_role", "icd_code"]).any()
 
 
 def test_icd_codes_normalized(cleaned):

@@ -106,6 +106,11 @@ def create_app(service: PredictionService | None = None) -> FastAPI:
                     "readmit30_discharge. See docs/api_contract.md.",
     )
     app.state.service = service
+    try:  # pre-load vocabularies/matchers so the first /check-diagnosis is fast (~0.7 s once)
+        from ..normalize import warm_up
+        warm_up()
+    except Exception as e:  # never block startup on this
+        log.warning("normalize.warm_up failed: %s", e)
     # Round-2 endpoints: a service written before round 2 may lack them; serve them from mocks then.
     if all(hasattr(service, m) for m in ("check_diagnosis", "vocab_search", "normalize_preview")):
         dx_service = service

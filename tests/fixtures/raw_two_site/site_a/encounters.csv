@@ -1,0 +1,12 @@
+VisitID,pt_id,VisitType,ArrivalDT,DischargeDT,TriageDT,ESI,ChiefComplaint,Dispo,AdmitType,DischDispo,ED_Visit_ID
+AE01,A001,ED,03/14/2023 09:05,03/14/2023 15:30,03/14/2023 09:15,2,SOB,admitted,,,
+AI01,A001,Inpatient,03/14/2023 16:00,03/18/2023 11:00,,,,,Emergency,Home,AE01
+AE02,A002,Emergency,04/21/2023 22:10,04/22/2023 03:40,04/21/2023 22:20,ESI 3,chest pain x2h,Discharged,,,
+AE03,A003,ER,05/13/2023 08:00,05/13/2023 14:00,05/13/2023 08:12,II,fell at home,admit,,,
+AI03,A003,IP,05/13/2023 15:00,05/20/2023 10:00,,,,,emergency,SNF,AE03
+AE04,A004,ED,06/16/2023 11:30,06/16/2023 17:45,06/16/2023 11:41,3,burning urination,home,,,
+AE05,A005,ED,07/19/2023 13:00,07/19/2023 19:00,07/19/2023 13:05,4,passed out,Discharged,,,
+AO06,A006,Clinic,02/14/2023 10:00,02/14/2023 10:30,,,,,,,
+AE06,A006,ED,08/23/2023 02:15,08/23/2023 09:00,08/23/2023 02:30,1,vomiting blood,Admitted,,,
+AE07,A007,ED,09/26/2023 17:00,09/26/2023 23:00,09/26/2023 17:10,3,red swollen leg,LWBS,,,
+AE08,A008,ED,10/13/2023 06:00,10/13/2023 08:00,10/13/2023 06:05,5,high blood sugar,discharged,,,

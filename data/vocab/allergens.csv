@@ -1,0 +1,47 @@
+allergen_id,preferred_term,allergen_type,rxnorm,synonyms
+penicillins,penicillin,drug,,penicillins;pcn;pen;penicillin g;penicillin v;penicillins class;beta lactam;beta-lactam antibiotics
+amoxicillin,amoxicillin,drug,723,amoxil;augmentin
+cephalosporins,cephalosporins,drug,,cephalosporin;cephalexin;keflex;ceftriaxone;rocephin;cefazolin;ancef
+sulfonamide_antibiotics,sulfa,drug,,sulfonamide antibiotics;sulfa drugs;sulfonamides;sulfamethoxazole;bactrim;septra;tmp-smx;sulfa antibiotics
+fluoroquinolones,fluoroquinolones,drug,,quinolones;ciprofloxacin;cipro;levofloxacin;levaquin
+macrolides,macrolides,drug,,erythromycin;azithromycin;zithromax;clarithromycin
+tetracyclines,tetracyclines,drug,,tetracycline;doxycycline
+vancomycin,vancomycin,drug,11124,vanc;vanco;red man syndrome
+clindamycin,clindamycin,drug,2582,cleocin
+metronidazole,metronidazole,drug,6922,flagyl
+nsaids,nsaids,drug,,nsaid;non-steroidal anti-inflammatory drugs;nonsteroidal anti-inflammatory drugs;ibuprofen;motrin;advil;naproxen;aleve;ketorolac;toradol
+aspirin,aspirin,drug,1191,asa;acetylsalicylic acid
+codeine,codeine,drug,2670,tylenol with codeine;tylenol #3
+morphine,morphine,drug,7052,ms contin;morphine sulfate
+opioids,opioids,drug,,opiates;narcotics;hydrocodone;oxycodone;percocet;vicodin;norco;dilaudid;hydromorphone
+tramadol,tramadol,drug,10689,ultram
+acetaminophen,acetaminophen,drug,161,tylenol;apap;paracetamol
+ace_inhibitors,ace inhibitors,drug,,ace inhibitor;lisinopril;enalapril;ace-i;acei
+heparin,heparin,drug,5224,heparin induced thrombocytopenia
+iodinated_contrast,iodinated contrast,drug,,iodinated contrast media;iodine contrast;iv contrast;contrast dye;contrast;ct dye;radiocontrast;iodinated contrast;contrast media;dye
+iodine,iodine,drug,5933,iodine;betadine;povidone iodine
+anticonvulsants,anticonvulsants,drug,,phenytoin;dilantin;carbamazepine;tegretol;lamotrigine;lamictal
+allopurinol,allopurinol,drug,519,zyloprim
+statins,statins,drug,,statin;atorvastatin;lipitor;simvastatin;zocor
+haloperidol,haloperidol,drug,5093,haldol
+ondansetron,ondansetron,drug,26225,zofran
+gabapentin,gabapentin,drug,25480,neurontin
+latex,latex,environmental,,latex rubber;natural rubber latex;rubber
+adhesive,adhesive tape,other,,tape;adhesive;medical tape;band-aids
+nickel,nickel,environmental,,nickel metal
+bee_venom,insect stings,environmental,,bee stings;bee venom;wasp;hornet;insect venom;bees;yellow jacket
+pollen,pollen,environmental,,seasonal allergies;hay fever;grass pollen;tree pollen;ragweed
+dust_mites,dust mites,environmental,,dust;house dust mite
+mold,mold,environmental,,mould;mold spores
+pet_dander,animal dander,environmental,,cats;cat dander;dogs;dog dander;pet dander
+peanut,peanut,food,,peanuts;peanut butter;groundnuts
+tree_nuts,tree nuts,food,,tree nut;walnuts;almonds;cashews;pecans;nuts
+shellfish,shellfish,food,,shrimp;crab;lobster;crustaceans;seafood
+fish,fish,food,,finfish;salmon;tuna
+egg,egg,food,,eggs;egg whites
+milk,milk,food,,dairy;cow's milk;cows milk
+soy,soy,food,,soybeans;soya
+wheat,wheat,food,,gluten
+sesame,sesame,food,,sesame seeds
+strawberries,strawberries,food,,strawberry
+other_allergen,other allergen,other,,

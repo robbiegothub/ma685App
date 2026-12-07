@@ -1,0 +1,9 @@
+pt_id,VisitID,Medication,MedSource,EnteredDT
+A001,,Lasix 40 mg PO daily,Home med,03/14/2023 09:30
+A001,,metoprolol tartrate 25 mg PO BID,home,03/14/2023 09:30
+A001,AE01,furosemide IV,given,03/14/2023 10:45
+A003,,lactulose,home,05/13/2023 08:30
+A003,AE03,Zosyn,ordered,05/13/2023 09:00
+A006,,insulin glargine,PTA,08/23/2023 02:40
+A008,,metformn,home,10/13/2023 06:20
+A008,,xyzzy plus,home,10/13/2023 06:20

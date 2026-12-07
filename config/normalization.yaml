@@ -6,8 +6,57 @@ thresholds:
                          # < review: unmapped (kept as raw text, not used as a coded value)
 columns:
   auto_accept: 0.90      # column-name mapping proposals at/above this are pre-filled as "proposed" (a human confirms)
+  min_candidate: 0.55    # below this a raw column gets no proposal at all (field: null)
+  sample_rows: 2000      # rows read per file for value checks
 dates:
   min_unambiguous_evidence: 5     # unambiguous values needed to decide MDY vs DMY for a column
   local_timezone: America/New_York
+  # A column with no deciding evidence (or conflicting evidence) is FLAGGED in the report. Its ambiguous
+  # values are read in this order with status review (never silently): MDY | DMY | none (= leave NaT).
+  ambiguous_default: MDY
+  two_digit_year_pivot: 30        # yy <= pivot -> 20yy, else 19yy (warned)
+  min_year: 1900
+  max_years_ahead: 1
 review_queue_path: "{run_dir}/review_queue.csv"   # one queue per load/run
 review_decisions_path: config/review_decisions.csv
+
+# Confidence per matching method (src/ma685/normalize/terms.py). Status follows the thresholds above.
+confidence:
+  exact: 1.0                 # preferred term / ingredient / lab name / allowed category
+  synonym: 0.98              # curated synonym or brand
+  abbreviation: 0.97         # curated abbreviation of ONE concept
+  abbreviation_expanded: 0.95  # token-wise expansion through abbreviations.csv, then exact/synonym
+  qualifier_stripped: 0.94   # exact/synonym after removing words like 'acute', laterality, punctuation
+  icd_code: 0.99             # curated ICD-10-CM code (alone or consistent with the text)
+  icd_code_external: 0.85    # valid CMS code, not curated: group only by prefix/family -> review
+  icd_text_agree: 0.95       # uncurated code AND text that agree on the group
+  icd_prefix: 0.85           # code not curated; group inferred from target prefixes / code family
+  icd_unknown: 0.78          # code-shaped but unknown and not verifiable
+  code_text_conflict: 0.80   # code and text disagree on the group -> review
+  contained_phrase_base: 0.80  # known phrase inside longer text: base + span * coverage (stays < auto)
+  contained_phrase_span: 0.11
+  ambiguous_abbreviation: 0.80
+  negation_or_uncertainty: 0.80   # "r/o PE", "?PE", "no evidence of ..." -> review (contract decision 7)
+  history_cue: 0.82               # "hx of CHF" outside a history list -> review
+  category_synonym: 0.97
+  category_keyword: 0.93     # free-text complaint/complication matched by a curated keyword
+  derived_rule: 0.93         # documented derivation (e.g. lab_context from encounter type)
+  unit_assumed: 0.80         # missing unit inferred from the plausible range (review, design note 15.5)
+  unit_conversion_high_risk: 0.85  # troponin ng/mL, D-dimer DDU: converted but flagged (review)
+fuzzy:
+  max_confidence: 0.91       # a fuzzy-only match is never auto-accepted
+  min_length: 5              # inputs shorter than this (letters/digits only) are never fuzzy-matched
+  ambiguity_margin: 0.04     # top-2 candidates from different groups this close -> penalty
+  ambiguity_penalty: 0.08
+  min_score: 0.60            # candidates below this are not reported
+# Word roots that flip meaning; a fuzzy match that swaps one for the other is rejected.
+meaning_flip_pairs: [[hypo, hyper], [brady, tachy], [hypo, normo], [hyper, normo]]
+provenance:
+  level: changed             # changed = every value whose normalized text differs from the raw text
+                             # (pure numeric re-typing and ISO dates excluded); all = every value
+ids:
+  prefix_site: auto          # auto = prefix ids with "<site>:" only if the same raw patient id occurs at >1 site
+nkda_terms: [nkda, nka, nkfa, no known allergies, no known drug allergies, none, no allergies, none known]
+not_a_result_terms: [pending, see note, cancelled, canceled, tnp, test not performed, qns, quantity not sufficient,
+                     hemolyzed, specimen hemolyzed, not done, in process, in progress, see comment, comment,
+                     result to follow, rejected, duplicate order, error, refused]

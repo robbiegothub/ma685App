@@ -1,0 +1,6 @@
+pt_id,Allergy,Reaction,Severity,NotedDT
+A001,PCN,hives,moderate,01/15/2020
+A001,sulfa,rash,mild,01/15/2020
+A002,NKDA,,,04/21/2023
+A003,peanuts,anaphylaxis,severe,05/13/2023
+A004,latex,,unk,06/16/2023
