@@ -28,14 +28,15 @@ row_max <- function(P) P[cbind(seq_len(nrow(P)), max.col(P, ties.method = "first
 # Probability given to the true class.
 p_true_class <- function(y, P) P[cbind(seq_along(y), y)]
 
-# One-vs-rest AUROC / AUPRC for every class column. Classes with no positive (or no negative)
-# event get NA. n_pos = events whose true class is that class.
+# One-vs-rest AUROC / AUPRC for every class column. As in src/ma685/evaluate.py, a class only gets
+# values when it has both outcomes (0 < n_pos < n); otherwise both are NA and it is left out of the
+# macro means. n_pos = events whose true class is that class.
 per_class_ovr <- function(y, P) {
   K <- ncol(P)
-  out <- data.frame(class = colnames(P), n_pos = tabulate(y, nbins = K), auroc = NA_real_,
-                    auprc = NA_real_, prevalence = tabulate(y, nbins = K) / length(y),
-                    stringsAsFactors = FALSE)
-  for (k in seq_len(K)) {
+  n_pos <- tabulate(y, nbins = K)
+  out <- data.frame(class = colnames(P), n_pos = n_pos, auroc = NA_real_, auprc = NA_real_,
+                    prevalence = n_pos / length(y), stringsAsFactors = FALSE)
+  for (k in which(n_pos > 0 & n_pos < length(y))) {
     yk <- as.integer(y == k)
     out$auroc[k] <- auroc_fast(yk, P[, k])
     out$auprc[k] <- auprc_ap(yk, P[, k])
@@ -43,15 +44,21 @@ per_class_ovr <- function(y, P) {
   out
 }
 
-# Macro (unweighted) mean of the one-vs-rest AUROC / AUPRC over classes where it is defined.
-# Same definition as sklearn roc_auc_score(multi_class = "ovr", average = "macro").
+# Macro (unweighted) mean of the one-vs-rest AUROC / AUPRC over classes with both outcomes.
+# Same definition as evaluate.py (sklearn roc_auc_score / average_precision_score per class).
+ovr_classes <- function(y, K) {
+  n_pos <- tabulate(y, nbins = K)
+  which(n_pos > 0 & n_pos < length(y))
+}
 macro_auroc <- function(y, P) {
-  v <- vapply(seq_len(ncol(P)), function(k) auroc_fast(as.integer(y == k), P[, k]), numeric(1))
-  if (all(is.na(v))) NA_real_ else mean(v, na.rm = TRUE)
+  ks <- ovr_classes(y, ncol(P))
+  if (!length(ks)) return(NA_real_)
+  mean(vapply(ks, function(k) auroc_fast(as.integer(y == k), P[, k]), numeric(1)))
 }
 macro_auprc <- function(y, P) {
-  v <- vapply(seq_len(ncol(P)), function(k) auprc_ap(as.integer(y == k), P[, k]), numeric(1))
-  if (all(is.na(v))) NA_real_ else mean(v, na.rm = TRUE)
+  ks <- ovr_classes(y, ncol(P))
+  if (!length(ks)) return(NA_real_)
+  mean(vapply(ks, function(k) auprc_ap(as.integer(y == k), P[, k]), numeric(1)))
 }
 
 # Multiclass Brier score: mean over events of sum_k (p_k - 1[y = k])^2 (range 0-2).
@@ -62,9 +69,13 @@ log_loss_multiclass <- function(y, P, eps = 1e-15) {
   -mean(log(pmin(pmax(p_true_class(y, P), eps), 1)))
 }
 
-# Rank of the true class in each row: 1 + number of classes with a STRICTLY larger probability
-# (ties count in the event's favour).
-true_class_rank <- function(y, P) 1L + as.integer(rowSums(P > p_true_class(y, P)))
+# Rank of the true class in each row when classes are sorted by decreasing probability with ties
+# broken by class (column) order, i.e. a stable sort as np.argsort(-P) in evaluate.py:
+# 1 + (classes with a larger probability) + (classes with an equal probability and a lower index).
+true_class_rank <- function(y, P) {
+  pt <- p_true_class(y, P)
+  1L + as.integer(rowSums(P > pt) + rowSums(P == pt & col(P) < y))
+}
 
 topk_accuracy <- function(y, P, k = 1) mean(true_class_rank(y, P) <= k)
 
@@ -75,14 +86,15 @@ topk_curve <- function(y, P, k_max = 5) {
   data.frame(k = ks, accuracy = vapply(ks, function(k) mean(r <= k), numeric(1)))
 }
 
-# Expected calibration error of a binary probability p for outcome y with equal-width bins:
-# sum_b (n_b / n) |mean(y_b) - mean(p_b)|.
+# Expected calibration error of a binary probability p for outcome y with equal-width bins
+# [0, 0.1), [0.1, 0.2), ..., [0.9, 1.0] (bin = floor(p * n_bins), capped at n_bins - 1, as in
+# evaluate.py): sum_b (n_b / n) |mean(y_b) - mean(p_b)|.
 ece_binary <- function(p, y, n_bins = ECE_BINS) {
   ok <- !is.na(p) & !is.na(y)
   p <- p[ok]
   y <- y[ok]
   if (!length(p)) return(NA_real_)
-  bin <- pmin(n_bins, pmax(1L, as.integer(ceiling(p * n_bins))))
+  bin <- pmin(n_bins - 1L, pmax(0L, as.integer(floor(p * n_bins))))
   gap <- abs(rowsum(y, bin, reorder = TRUE)[, 1] - rowsum(p, bin, reorder = TRUE)[, 1])
   sum(gap) / length(p)
 }

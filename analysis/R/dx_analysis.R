@@ -2,31 +2,37 @@
 # patient-cluster bootstrap comparison, support_prob reliability, agreement levels, per-class
 # metrics, confusion matrix, top-k accuracy, subgroups and the clean-vs-messy comparison.
 # Point metrics live in dx_metrics.R. R never refits a model.
+#
+# Patients are identified by `split_key` throughout (the patient key used for the train/test split,
+# the same person across data variants; messy patient_ids are raw site ids). The bootstrap
+# resamples split_keys, and patient counts for small-cell suppression count distinct split_keys.
 
-DX_GRID_LEVELS <- c("clean->clean", "messy->messy", "clean->messy")
+# DX_GRID_LEVELS (train variant -> test variant) is defined in load_run.R.
 DX_GRID_LABELS <- c("clean->clean" = "train clean, test clean", "messy->messy" = "train messy, test messy",
                     "clean->messy" = "train clean, test messy")
-# metrics that also get a paired messy - clean bootstrap delta
+# Paired bootstrap contrasts against clean->clean, and the metrics that get them.
+DX_CONTRASTS <- c("messy->messy - clean->clean", "clean->messy - clean->clean")
 DX_DELTA_METRICS <- c("macro_auroc", "log_loss", "ece", "top1_acc", "top3_acc", "agreement_auroc",
                       "alert_rate_when_correct", "flag_rate_when_incorrect")
 
-# ---- cells: one (model, split, data_variant) block with its probability matrix ---------------------
+# ---- cells: one (model, split, train variant, test variant) block with its probability matrix ----
 
-# Returns a named list ("model|split|variant") of list(model, split, variant, d, P, y) where d holds the
-# prediction rows, P the n x K class-probability matrix (columns = dx$classes) aligned with d, and
-# y the true-class column index. Rows without class probabilities are dropped with a warning.
+# Returns a named list ("model|split|train->test") of list(model, split, train, variant, grid, d, P, y):
+# `variant` is the test data variant, `grid` = "train->test", d holds the prediction rows (sorted by
+# split_key), P the n x K class-probability matrix (columns = dx$classes) aligned with d, and y the
+# true-class column index. Rows without class probabilities are dropped with a warning.
 dx_cells <- function(dx) {
   p <- dx$predictions
   cp <- dx$class_probs
   classes <- dx$classes
   K <- length(classes)
-  key_p <- paste(p$model, p$split, p$data_variant, sep = "|")
-  key_cp <- paste(cp$model, cp$split, cp$data_variant, sep = "|")
+  key_p <- paste(p$model, p$split, paste(p$train_variant, p$data_variant, sep = "->"), sep = "|")
+  key_cp <- paste(cp$model, cp$split, paste(cp$train_variant, cp$data_variant, sep = "->"), sep = "|")
   cp_rows <- split(seq_len(nrow(cp)), key_cp)
   out <- list()
   for (k in unique(key_p)) {
     d <- p[key_p == k, , drop = FALSE]
-    d <- d[order(d$patient_id, d$encounter_id), , drop = FALSE]
+    d <- d[order(d$split_key, d$encounter_id), , drop = FALSE]
     rownames(d) <- NULL
     P <- matrix(NA_real_, nrow(d), K, dimnames = list(NULL, classes))
     rows <- cp_rows[[k]]
@@ -45,19 +51,23 @@ dx_cells <- function(dx) {
     }
     P[is.na(P)] <- 0
     parts <- strsplit(k, "|", fixed = TRUE)[[1]]
-    out[[k]] <- list(model = parts[1], split = parts[2], variant = parts[3], d = d, P = P,
-                     y = match(d$true_class, classes))
+    tv <- strsplit(parts[3], "->", fixed = TRUE)[[1]]
+    out[[k]] <- list(model = parts[1], split = parts[2], train = tv[1], variant = tv[2], grid = parts[3],
+                     d = d, P = P, y = match(d$true_class, classes))
   }
-  # canonical order: variant, split, model
-  ord <- order(match(vapply(out, `[[`, "", "variant"), DATA_VARIANTS),
+  # canonical order: grid, split, model
+  ord <- order(match(vapply(out, `[[`, "", "grid"), DX_GRID_LEVELS),
                match(vapply(out, `[[`, "", "split"), SPLITS),
                match(vapply(out, `[[`, "", "model"), model_levels(names(MODEL_COLORS))))
   out[ord]
 }
 
-cell_select <- function(cells, split = NULL, variant = NULL, model = NULL) {
+# Select cells. `variant` = test variant of the standard cells (trained and tested on the same
+# variant); `grid` selects train->test cells explicitly (e.g. "clean->messy").
+cell_select <- function(cells, split = NULL, variant = NULL, model = NULL, grid = NULL) {
   keep <- vapply(cells, function(c) (is.null(split) || c$split %in% split) &&
-                   (is.null(variant) || c$variant %in% variant) &&
+                   (is.null(variant) || (c$variant %in% variant && c$train == c$variant)) &&
+                   (is.null(grid) || c$grid %in% grid) &&
                    (is.null(model) || c$model %in% model), logical(1))
   cells[keep]
 }
@@ -67,6 +77,17 @@ cell_metrics <- function(c, idx = NULL) {
   d <- c$d
   dx_core_metrics(c$y[idx], c$P[idx, , drop = FALSE], d$support_prob[idx], d$initial_correct[idx],
                   d$agreement_level[idx])
+}
+
+# Scope summary of a set of events: in-scope count, out-of-scope share and the initial-diagnosis
+# correct rate AMONG IN-SCOPE events (an out-of-scope proposal is never scored, so counting it as
+# incorrect would be misleading).
+scope_summary <- function(d) {
+  ins <- !is.na(d$support_prob)
+  data.frame(n = nrow(d), n_patients = length(unique(d$split_key)), n_in_scope = sum(ins),
+             out_of_scope_share = mean(!ins),
+             initial_correct_in_scope = if (any(ins)) mean(d$initial_correct[ins]) else NA_real_,
+             stringsAsFactors = FALSE)
 }
 
 # Consistency of the stored columns with the probabilities / thresholds (sanity check table).
@@ -84,43 +105,39 @@ dx_consistency <- function(cells, thresholds = NULL, warn_below = 0.6) {
       lvl_mismatch <- sum(mm)
       lvl_mismatch_complete <- sum(mm & !is.na(d$completeness) & d$completeness >= warn_below)
     }
-    data.frame(model = c$model, split = c$split, data_variant = c$variant, n = nrow(d),
-               n_patients = length(unique(d$patient_id)),
-               n_out_of_scope = sum(d$proposed_class == OUT_OF_SCOPE),
-               initial_correct_rate = mean(d$initial_correct),
-               pred_class_mismatch = sum(argmax != d$pred_class),
-               support_prob_max_abs_diff = suppressWarnings(max(abs(p_prop - d$support_prob), na.rm = TRUE)),
-               level_mismatch_vs_thresholds = lvl_mismatch,
-               level_mismatch_complete_charts = lvl_mismatch_complete,
-               stringsAsFactors = FALSE)
+    cbind(data.frame(model = c$model, split = c$split, train_variant = c$train, data_variant = c$variant,
+                     stringsAsFactors = FALSE),
+          scope_summary(d),
+          data.frame(n_raw_patient_ids = length(unique(d$patient_id)),
+                     pred_class_mismatch = sum(argmax != d$pred_class),
+                     support_prob_max_abs_diff = suppressWarnings(max(abs(p_prop - d$support_prob), na.rm = TRUE)),
+                     level_mismatch_vs_thresholds = lvl_mismatch,
+                     level_mismatch_complete_charts = lvl_mismatch_complete,
+                     stringsAsFactors = FALSE))
   })
 }
 
 # ---- bootstrap comparison -----------------------------------------------------------------------
 
-# Patient-cluster bootstrap over all cells of one split at once: each resample draws patients with
-# replacement and takes all of their index events in every (model, variant) cell, so differences
-# between models and between data variants are paired.
+# Patient-cluster bootstrap over all cells of one split at once: each resample draws split_keys with
+# replacement and takes all of their index events in every (model, train->test) cell, so differences
+# between models and between data variants are paired on the same people.
 dx_bootstrap_split <- function(cells, B = 500, seed = NULL, conf = 0.95,
                                delta_metrics = DX_DELTA_METRICS) {
-  pids <- sort(unique(unlist(lapply(cells, function(c) c$d$patient_id), use.names = FALSE)))
-  by_pat <- lapply(cells, function(c) split(seq_len(nrow(c$d)), factor(c$d$patient_id, levels = pids)))
+  keys <- sort(unique(unlist(lapply(cells, function(c) c$d$split_key), use.names = FALSE)))
+  by_key <- lapply(cells, function(c) split(seq_len(nrow(c$d)), factor(c$d$split_key, levels = keys)))
   models <- unique(vapply(cells, `[[`, "", "model"))
-  variants <- unique(vapply(cells, `[[`, "", "variant"))
-  key <- function(c) paste(c$model, c$variant, sep = "|")
-  ck <- vapply(cells, key, "")
+  ck <- vapply(cells, function(c) paste(c$model, c$grid, sep = "|"), "")
   stat_all <- function(idx_list) {
-    vals <- lapply(seq_along(cells), function(i) cell_metrics(cells[[i]], idx_list[[i]]))
     out <- unlist(lapply(seq_along(cells), function(i) {
-      stats::setNames(vals[[i]], paste(ck[i], names(vals[[i]]), sep = "|"))
+      v <- cell_metrics(cells[[i]], idx_list[[i]])
+      stats::setNames(v, paste(ck[i], names(v), sep = "|"))
     }))
-    if (all(c("clean", "messy") %in% variants)) {
-      for (m in models) {
-        a <- paste(m, "clean", delta_metrics, sep = "|")
-        b <- paste(m, "messy", delta_metrics, sep = "|")
-        if (all(c(a, b) %in% names(out))) {
-          out[paste(m, "messy_minus_clean", delta_metrics, sep = "|")] <- out[b] - out[a]
-        }
+    for (m in models) for (g in c("messy->messy", "clean->messy")) {
+      a <- paste(m, "clean->clean", delta_metrics, sep = "|")
+      b <- paste(m, g, delta_metrics, sep = "|")
+      if (all(c(a, b) %in% names(out))) {
+        out[paste(m, paste(g, "- clean->clean"), delta_metrics, sep = "|")] <- out[b] - out[a]
       }
     }
     out
@@ -128,10 +145,10 @@ dx_bootstrap_split <- function(cells, B = 500, seed = NULL, conf = 0.95,
   est <- stat_all(lapply(cells, function(c) seq_len(nrow(c$d))))
   if (!is.null(seed)) set.seed(seed)
   boot <- matrix(NA_real_, B, length(est), dimnames = list(NULL, names(est)))
-  np <- length(pids)
+  nk <- length(keys)
   for (b in seq_len(B)) {
-    s <- sample.int(np, np, replace = TRUE)
-    idx <- lapply(by_pat, function(bp) unlist(bp[s], use.names = FALSE))
+    s <- sample.int(nk, nk, replace = TRUE)
+    idx <- lapply(by_key, function(bk) unlist(bk[s], use.names = FALSE))
     v <- stat_all(idx)
     boot[b, names(v)] <- v
   }
@@ -139,49 +156,55 @@ dx_bootstrap_split <- function(cells, B = 500, seed = NULL, conf = 0.95,
   q <- function(x, pr) if (all(is.na(x))) NA_real_ else
     stats::quantile(x, pr, na.rm = TRUE, names = FALSE, type = 7)
   parts <- strsplit(names(est), "|", fixed = TRUE)
-  data.frame(model = vapply(parts, `[`, "", 1), data_variant = vapply(parts, `[`, "", 2),
+  grid <- vapply(parts, `[`, "", 2)
+  is_contrast <- grid %in% DX_CONTRASTS
+  tv <- strsplit(ifelse(is_contrast, "NA->NA", grid), "->", fixed = TRUE)
+  data.frame(model = vapply(parts, `[`, "", 1),
+             train_variant = ifelse(is_contrast, NA_character_, vapply(tv, `[`, "", 1)),
+             data_variant = ifelse(is_contrast, NA_character_, vapply(tv, `[`, "", 2)),
+             contrast = ifelse(is_contrast, grid, NA_character_),
              metric = vapply(parts, `[`, "", 3), estimate = unname(est),
              lo = apply(boot, 2, q, pr = alpha), hi = apply(boot, 2, q, pr = 1 - alpha),
              se = apply(boot, 2, stats::sd, na.rm = TRUE), n_boot = colSums(!is.na(boot)),
              row.names = NULL, stringsAsFactors = FALSE)
 }
 
-# CIs for every model x split x variant (+ paired messy - clean deltas).
+# CIs for every model x split x (train -> test) cell, plus paired contrasts vs clean->clean.
 dx_compare <- function(dx, cells, B = 500, seed = 685) {
   out <- list()
   for (i in seq_along(dx$splits)) {
     s <- dx$splits[i]
     cs <- cell_select(cells, split = s)
     if (!length(cs)) next
-    message(sprintf("  dx bootstrap %s: %d cells, %d patients, B = %d", s, length(cs),
-                    length(unique(unlist(lapply(cs, function(c) c$d$patient_id)))), B))
+    message(sprintf("  dx bootstrap %s: %d cells, %d patients (split_key), B = %d", s, length(cs),
+                    length(unique(unlist(lapply(cs, function(c) c$d$split_key)))), B))
     bs <- dx_bootstrap_split(cs, B = B, seed = seed + 100 + i)
     bs$split <- s
-    sizes <- purrr::map_dfr(cs, function(c) data.frame(
-      model = c$model, data_variant = c$variant, n = nrow(c$d),
-      n_patients = length(unique(c$d$patient_id)), n_in_scope = sum(!is.na(c$d$support_prob)),
-      initial_correct_rate = mean(c$d$initial_correct[!is.na(c$d$support_prob)]),
-      stringsAsFactors = FALSE))
-    bs <- dplyr::left_join(bs, sizes, by = c("model", "data_variant"))
+    sizes <- purrr::map_dfr(cs, function(c) cbind(
+      data.frame(model = c$model, train_variant = c$train, data_variant = c$variant,
+                 stringsAsFactors = FALSE), scope_summary(c$d)))
+    bs <- dplyr::left_join(bs, sizes, by = c("model", "train_variant", "data_variant"))
     out[[length(out) + 1]] <- bs
   }
   long <- dplyr::bind_rows(out)
   long$task <- dx$task
-  long <- long[c("task", "model", "split", "data_variant", "metric", "estimate", "lo", "hi", "se",
-                 "n_boot", "n", "n_patients", "n_in_scope", "initial_correct_rate")]
+  long <- long[c("task", "model", "split", "train_variant", "data_variant", "contrast", "metric",
+                 "estimate", "lo", "hi", "se", "n_boot", "n", "n_patients", "n_in_scope",
+                 "out_of_scope_share", "initial_correct_in_scope")]
   list(long = long, table = dx_comparison_table(long, dx$models), B = B)
 }
 
-# One row per model x split x variant; numeric <metric>, <metric>_lo, <metric>_hi columns.
+# One row per model x split x (train -> test) cell; numeric <metric>, <metric>_lo, <metric>_hi columns.
 dx_comparison_table <- function(long, models) {
-  l <- long[long$data_variant %in% DATA_VARIANTS, ]
+  l <- long[is.na(long$contrast), ]
   w <- tidyr::pivot_wider(
-    l[c("task", "model", "split", "data_variant", "n", "n_patients", "n_in_scope",
-        "initial_correct_rate", "metric", "estimate", "lo", "hi")],
+    l[c("task", "model", "split", "train_variant", "data_variant", "n", "n_patients", "n_in_scope",
+        "out_of_scope_share", "initial_correct_in_scope", "metric", "estimate", "lo", "hi")],
     names_from = "metric", values_from = c("estimate", "lo", "hi"), names_glue = "{metric}_{.value}")
   names(w) <- sub("_estimate$", "", names(w))
   w <- as.data.frame(w)
-  w <- w[order(match(w$data_variant, DATA_VARIANTS), match(w$split, SPLITS),
+  w$grid <- paste(w$train_variant, w$data_variant, sep = "->")
+  w <- w[order(match(w$grid, DX_GRID_LEVELS), match(w$split, SPLITS),
                match(w$model, model_levels(c(models, w$model)))), , drop = FALSE]
   rownames(w) <- NULL
   w
@@ -191,7 +214,9 @@ format_dx_comparison <- function(tab, which = c("all", "class", "agreement")) {
   which <- match.arg(which)
   ci <- function(m, digits = 3) if (m %in% names(tab))
     fmt_ci(tab[[m]], tab[[paste0(m, "_lo")]], tab[[paste0(m, "_hi")]], digits) else rep("", nrow(tab))
-  base <- data.frame(Model = tab$model, Split = tab$split, Data = tab$data_variant,
+  base <- data.frame(Model = tab$model, Split = tab$split,
+                     Data = ifelse(tab$train_variant == tab$data_variant, tab$data_variant,
+                                   paste0("train ", tab$train_variant, ", test ", tab$data_variant)),
                      `Events (patients)` = sprintf("%d (%d)", tab$n, tab$n_patients),
                      check.names = FALSE, stringsAsFactors = FALSE)
   cls <- data.frame(`Macro AUROC` = ci("macro_auroc"), `Macro AUPRC` = ci("macro_auprc"),
@@ -199,7 +224,8 @@ format_dx_comparison <- function(tab, which = c("all", "class", "agreement")) {
                     `ECE` = ci("ece"), `Top-1` = ci("top1_acc"), `Top-3` = ci("top3_acc"),
                     check.names = FALSE, stringsAsFactors = FALSE)
   agr <- data.frame(`In scope` = as.character(tab$n_in_scope),
-                    `Initial correct` = sprintf("%.3f", tab$initial_correct_rate),
+                    `Out of scope` = sprintf("%.3f", tab$out_of_scope_share),
+                    `Initial correct (in scope)` = sprintf("%.3f", tab$initial_correct_in_scope),
                     `Agreement AUROC` = ci("agreement_auroc"),
                     `Alert rate when correct` = ci("alert_rate_when_correct"),
                     `Flag rate when incorrect` = ci("flag_rate_when_incorrect"),
@@ -212,50 +238,66 @@ write_dx_comparison_markdown <- function(tab, path, B, thresholds = NULL) {
   lines <- c(
     "# dx_check: model comparison",
     "",
-    sprintf("Point estimates with 95%% patient-level cluster-bootstrap percentile CIs (B = %d).", B),
-    "Macro AUROC/AUPRC: unweighted mean of one-vs-rest values over classes. Brier: multiclass (sum over classes, range 0-2).",
-    sprintf("ECE: top-label, %d equal-width bins. Top-k: true class among the k most probable classes.", ECE_BINS),
+    sprintf("Point estimates with 95%% patient-level (split_key) cluster-bootstrap percentile CIs (B = %d).", B),
+    "Macro AUROC/AUPRC: unweighted mean of one-vs-rest values over classes with both outcomes. Brier: multiclass (sum over classes, range 0-2).",
+    sprintf("ECE: top-label, %d equal-width bins [a, b). Top-k: true class among the k most probable classes (ties broken by class order).", ECE_BINS),
     "Agreement metrics use in-scope events only (proposed diagnosis is a modeled group) and the stored agreement_level.",
+    "'Initial correct (in scope)' is the share of in-scope initial diagnoses that match the confirmed final group; 'Out of scope' is the share of visits whose initial diagnosis is not a modeled group.",
     ""
   )
   if (!is.null(thresholds)) {
     lines <- c(lines, "Agreement thresholds (decision_support.json):", "",
                knitr::kable(thresholds, format = "pipe", row.names = FALSE, digits = 3), "")
   }
-  for (v in unique(tab$data_variant)) for (s in unique(tab$split[tab$data_variant == v])) {
-    sub <- tab[tab$data_variant == v & tab$split == s, ]
+  for (g in unique(tab$grid)) for (s in unique(tab$split[tab$grid == g])) {
+    sub <- tab[tab$grid == g & tab$split == s, ]
     f <- format_dx_comparison(sub)
     f$Split <- NULL
     f$Data <- NULL
-    lines <- c(lines, sprintf("## %s data, %s", v, s), "",
+    lines <- c(lines, sprintf("## %s, %s", DX_GRID_LABELS[[g]], s), "",
                knitr::kable(f, format = "pipe", row.names = FALSE), "")
   }
   writeLines(lines, path, useBytes = TRUE)
   invisible(path)
 }
 
-# Compare R point estimates with metrics.parquet (dx rows).
-dx_crosscheck <- function(long, metrics, task = "dx_check") {
-  if (is.null(metrics)) return(NULL)
-  m <- metrics[metrics$task == task & metrics$metric %in% DX_METRICS, , drop = FALSE]
-  if (!nrow(m)) return(NULL)
-  if (!"data_variant" %in% names(m)) m$data_variant <- "clean"
-  m$data_variant[is.na(m$data_variant)] <- "clean"
-  if ("train_variant" %in% names(m)) {
-    m <- m[is.na(m$train_variant) | m$train_variant == m$data_variant, , drop = FALSE]
+# Compare R point estimates with metrics.parquet (dx rows) and clean_vs_messy.parquet.
+dx_crosscheck <- function(long, metrics, cvm = NULL, task = "dx_check") {
+  r <- long[is.na(long$contrast), c("task", "model", "split", "train_variant", "data_variant", "metric",
+                                    "estimate")]
+  out <- list()
+  if (!is.null(metrics)) {
+    m <- metrics[metrics$task == task & metrics$metric %in% DX_METRICS, , drop = FALSE]
+    if (nrow(m)) {
+      if (!"data_variant" %in% names(m)) m$data_variant <- "clean"
+      m$data_variant[is.na(m$data_variant)] <- "clean"
+      if (!"train_variant" %in% names(m)) m$train_variant <- m$data_variant
+      m$train_variant[is.na(m$train_variant)] <- m$data_variant[is.na(m$train_variant)]
+      m$source <- "metrics.parquet"
+      out[[1]] <- m[c("source", "task", "model", "split", "train_variant", "data_variant", "metric", "value")]
+    }
   }
-  j <- dplyr::inner_join(long[c("task", "model", "split", "data_variant", "metric", "estimate")],
-                         m[c("task", "model", "split", "data_variant", "metric", "value")],
-                         by = c("task", "model", "split", "data_variant", "metric"))
+  if (!is.null(cvm) && nrow(cvm)) {
+    c2 <- cvm[cvm$task == task & cvm$metric %in% DX_METRICS, , drop = FALSE]
+    if (!"split" %in% names(c2)) c2$split <- "test_random"
+    c2$data_variant <- c2$test_variant
+    c2$source <- "clean_vs_messy.parquet"
+    out[[2]] <- c2[c("source", "task", "model", "split", "train_variant", "data_variant", "metric", "value")]
+  }
+  if (!length(out)) return(NULL)
+  py <- dplyr::bind_rows(out)
+  j <- dplyr::inner_join(r, py, by = c("task", "model", "split", "train_variant", "data_variant", "metric"))
   names(j)[names(j) == "estimate"] <- "r_value"
   names(j)[names(j) == "value"] <- "python_value"
   j$abs_diff <- abs(j$r_value - j$python_value)
-  j
+  j$abs_diff[is.na(j$r_value) & is.na(j$python_value)] <- 0
+  j[c("source", setdiff(names(j), "source"))]
 }
 
 plot_dx_forest <- function(long, models, variant = "clean",
                            splits = c("test_random", "test_temporal")) {
-  d <- long[long$data_variant == variant & long$split %in% splits & long$metric %in% DX_METRICS, ]
+  d <- long[is.na(long$contrast) & long$train_variant == variant & long$data_variant == variant &
+              long$split %in% splits & long$metric %in% DX_METRICS, ]
   d$metric <- factor(DX_METRIC_LABELS[d$metric], levels = DX_METRIC_LABELS)
   d$model <- factor(d$model, levels = rev(model_levels(models)))
   d$split <- factor(d$split, levels = splits)
@@ -281,7 +323,7 @@ dx_support_calibration <- function(cells) {
     y <- c$d$initial_correct[ok]
     p <- c$d$support_prob[ok]
     s <- calibration_stats(y, p)
-    data.frame(model = c$model, split = c$split, data_variant = c$variant, n_in_scope = sum(ok),
+    data.frame(model = c$model, split = c$split, train_variant = c$train, data_variant = c$variant, n_in_scope = sum(ok),
                t(s), support_ece = ece_binary(p, y), check.names = FALSE, stringsAsFactors = FALSE)
   })
 }
@@ -331,8 +373,8 @@ plot_dx_reliability <- function(cells, split = "test_random", variant = "clean",
 
 dx_agreement_levels <- function(cells, min_cell = MIN_CELL) {
   out <- purrr::map_dfr(cells, function(c) {
-    a <- agreement_table(c$d$support_prob, c$d$initial_correct, c$d$agreement_level, c$d$patient_id)
-    cbind(model = c$model, split = c$split, data_variant = c$variant, a, stringsAsFactors = FALSE)
+    a <- agreement_table(c$d$support_prob, c$d$initial_correct, c$d$agreement_level, c$d$split_key)
+    cbind(model = c$model, split = c$split, train_variant = c$train, data_variant = c$variant, a, stringsAsFactors = FALSE)
   })
   out$n_incorrect <- out$n - out$n_correct
   # n < 11 patients: the whole row is suppressed; fewer than 11 correct or incorrect events: the
@@ -377,8 +419,8 @@ dx_per_class <- function(cells, min_cell = MIN_CELL) {
   out <- purrr::map_dfr(cells, function(c) {
     pc <- per_class_ovr(c$y, c$P)
     pc$n_pos_patients <- vapply(seq_len(ncol(c$P)), function(k)
-      length(unique(c$d$patient_id[c$y == k])), numeric(1))
-    cbind(model = c$model, split = c$split, data_variant = c$variant, pc, stringsAsFactors = FALSE)
+      length(unique(c$d$split_key[c$y == k])), numeric(1))
+    cbind(model = c$model, split = c$split, train_variant = c$train, data_variant = c$variant, pc, stringsAsFactors = FALSE)
   })
   small <- out$n_pos_patients < min_cell
   for (col in c("n_pos", "n_pos_patients", "auroc", "auprc", "prevalence")) out[[col]][small] <- NA
@@ -414,13 +456,14 @@ dx_confusion <- function(c, classes, min_cell = MIN_CELL) {
   d <- confusion_long(c$d$true_class, c$d$pred_class, classes)
   d$model <- c$model
   d$split <- c$split
+  d$train_variant <- c$train
   d$data_variant <- c$variant
   small <- d$count > 0 & d$count < min_cell
   d$suppressed <- small
   d$count[small] <- NA
   d$row_prop[small] <- NA
   d$row_n[d$row_n < min_cell] <- NA
-  d[c("model", "split", "data_variant", "true_class", "pred_class", "count", "row_n", "row_prop",
+  d[c("model", "split", "train_variant", "data_variant", "true_class", "pred_class", "count", "row_n", "row_prop",
       "suppressed")]
 }
 
@@ -446,7 +489,7 @@ plot_dx_confusion <- function(cm, classes) {
 }
 
 dx_topk <- function(cells, k_max = 5) {
-  purrr::map_dfr(cells, function(c) cbind(model = c$model, split = c$split, data_variant = c$variant,
+  purrr::map_dfr(cells, function(c) cbind(model = c$model, split = c$split, train_variant = c$train, data_variant = c$variant,
                                          topk_curve(c$y, c$P, k_max), stringsAsFactors = FALSE))
 }
 
@@ -487,12 +530,13 @@ dx_subgroup_metrics <- function(cells, split = "test_random", variant = "clean",
         i <- which(d[[a]] == l)
         ins <- i[!is.na(d$support_prob[i])]
         am <- agreement_metrics(d$support_prob[ins], d$initial_correct[ins], d$agreement_level[ins])
-        data.frame(model = c$model, split = c$split, data_variant = c$variant, attribute = a, level = l,
-                   n = length(i), n_patients = length(unique(d$patient_id[i])),
+        data.frame(model = c$model, split = c$split, train_variant = c$train, data_variant = c$variant, attribute = a, level = l,
+                   n = length(i), n_patients = length(unique(d$split_key[i])),
                    n_in_scope = length(ins),
-                   n_correct_patients = length(unique(d$patient_id[ins][d$initial_correct[ins] == 1])),
-                   n_incorrect_patients = length(unique(d$patient_id[ins][d$initial_correct[ins] == 0])),
-                   initial_correct_rate = if (length(ins)) mean(d$initial_correct[ins]) else NA_real_,
+                   n_correct_patients = length(unique(d$split_key[ins][d$initial_correct[ins] == 1])),
+                   n_incorrect_patients = length(unique(d$split_key[ins][d$initial_correct[ins] == 0])),
+                   out_of_scope_share = 1 - length(ins) / length(i),
+                   initial_correct_in_scope = if (length(ins)) mean(d$initial_correct[ins]) else NA_real_,
                    top1_acc = mean(r[i] <= 1), top3_acc = mean(r[i] <= 3),
                    t(am[c("agreement_auroc", "alert_rate_when_correct", "flag_rate_when_incorrect")]),
                    stringsAsFactors = FALSE)
@@ -503,9 +547,9 @@ dx_subgroup_metrics <- function(cells, split = "test_random", variant = "clean",
   suppress_small_cells(
     out, min_cell = min_cell, n_col = "n_patients",
     count_cols = c("n", "n_patients", "n_in_scope", "n_correct_patients", "n_incorrect_patients"),
-    outcome_cols = c("n_correct_patients", "n_incorrect_patients", "initial_correct_rate",
+    outcome_cols = c("n_correct_patients", "n_incorrect_patients", "initial_correct_in_scope",
                      "agreement_auroc", "alert_rate_when_correct", "flag_rate_when_incorrect"),
-    metric_cols = c("initial_correct_rate", DX_FAIRNESS_METRICS),
+    metric_cols = c("out_of_scope_share", "initial_correct_in_scope", DX_FAIRNESS_METRICS),
     pos_col = "n_correct_patients", neg_col = "n_incorrect_patients")
 }
 
@@ -516,7 +560,8 @@ format_dx_fairness_table <- function(fm, min_cell = MIN_CELL) {
     `n patients` = ifelse(fm$suppression == paste0("n<", min_cell), paste0("<", min_cell),
                           as.character(fm$n_patients)),
     `Top-1` = f3(fm$top1_acc), `Top-3` = f3(fm$top3_acc),
-    `Initial correct` = ifelse(fm$suppressed, "suppressed", f3(fm$initial_correct_rate)),
+    `Out of scope` = f3(fm$out_of_scope_share),
+    `Initial correct (in scope)` = ifelse(fm$suppressed, "suppressed", f3(fm$initial_correct_in_scope)),
     `Agreement AUROC` = f3(fm$agreement_auroc), `Alert rate when correct` = f3(fm$alert_rate_when_correct),
     `Flag rate when incorrect` = f3(fm$flag_rate_when_incorrect),
     check.names = FALSE, stringsAsFactors = FALSE
@@ -545,50 +590,83 @@ plot_dx_fairness <- function(fm, models) {
 
 # ---- clean vs messy -----------------------------------------------------------------------------
 
-# clean_vs_messy.parquet -> one row per model x metric with the three grid cells and the deltas
-# (relative to train clean / test clean).
-dx_clean_vs_messy_table <- function(cvm, task = "dx_check", metrics = DX_METRICS) {
+# clean_vs_messy.parquet -> one row per split x model x metric with the three grid cells (Python point
+# values) and the deltas relative to train clean / test clean. When `long` (the R bootstrap) is given,
+# R's 95% CIs for every grid cell (from the row-level predictions, including clean->messy) and for the
+# paired contrasts (split_key pairing) are added as <grid>_lo/_hi and delta_*_lo/_hi.
+dx_clean_vs_messy_table <- function(cvm, task = "dx_check", metrics = DX_METRICS, long = NULL) {
   if (is.null(cvm) || !nrow(cvm)) return(NULL)
   d <- cvm[cvm$task == task & cvm$metric %in% metrics, , drop = FALSE]
   if (!nrow(d)) return(NULL)
+  if (!"split" %in% names(d)) d$split <- "test_random"
   d$grid <- paste(d$train_variant, d$test_variant, sep = "->")
-  w <- tidyr::pivot_wider(d[c("model", "metric", "grid", "value")], names_from = "grid",
+  w <- tidyr::pivot_wider(d[c("split", "model", "metric", "grid", "value")], names_from = "grid",
                           values_from = "value", values_fn = mean)
   for (g in DX_GRID_LEVELS) if (!g %in% names(w)) w[[g]] <- NA_real_
   w <- as.data.frame(w)
   w$delta_messy_messy <- w[["messy->messy"]] - w[["clean->clean"]]
   w$delta_clean_messy <- w[["clean->messy"]] - w[["clean->clean"]]
   w$lower_is_better <- w$metric %in% DX_LOWER_BETTER
-  w <- w[order(match(w$metric, metrics), match(w$model, model_levels(w$model))),
-         c("model", "metric", DX_GRID_LEVELS, "delta_messy_messy", "delta_clean_messy",
-           "lower_is_better")]
+  cols <- c("split", "model", "metric", DX_GRID_LEVELS, "delta_messy_messy", "delta_clean_messy")
+  if (!is.null(long)) {
+    key <- c("split", "model", "metric")
+    for (g in DX_GRID_LEVELS) {
+      tv <- strsplit(g, "->", fixed = TRUE)[[1]]
+      l <- long[is.na(long$contrast) & long$train_variant == tv[1] & long$data_variant == tv[2], c(key, "lo", "hi")]
+      names(l)[4:5] <- paste0(g, c("_lo", "_hi"))
+      w <- dplyr::left_join(w, l, by = key)
+      cols <- c(cols, names(l)[4:5])
+    }
+    for (cn in list(c("messy->messy - clean->clean", "delta_messy_messy"),
+                    c("clean->messy - clean->clean", "delta_clean_messy"))) {
+      l <- long[!is.na(long$contrast) & long$contrast == cn[1], c(key, "estimate", "lo", "hi")]
+      names(l)[4:6] <- paste0(cn[2], c("_r", "_lo", "_hi"))
+      w <- dplyr::left_join(w, l, by = key)
+      cols <- c(cols, names(l)[4:6])
+    }
+  }
+  w <- w[order(match(w$split, SPLITS), match(w$metric, metrics), match(w$model, model_levels(w$model))),
+         c(cols, "lower_is_better")]
   rownames(w) <- NULL
   w
 }
 
-plot_dx_clean_vs_messy <- function(cvm_tab, models,
+plot_dx_clean_vs_messy <- function(cvm_tab, models, split = "test_random",
                                    metrics = c("macro_auroc", "top1_acc", "top3_acc", "log_loss", "ece",
                                                "agreement_auroc", "alert_rate_when_correct",
                                                "flag_rate_when_incorrect")) {
   if (is.null(cvm_tab) || !nrow(cvm_tab)) return(NULL)
-  d <- cvm_tab[cvm_tab$metric %in% metrics, ]
-  long <- tidyr::pivot_longer(d, dplyr::all_of(DX_GRID_LEVELS), names_to = "grid", values_to = "value")
+  d <- cvm_tab[cvm_tab$metric %in% metrics & cvm_tab$split == split, ]
+  if (!nrow(d)) return(NULL)
+  long <- tidyr::pivot_longer(d[c("model", "metric", DX_GRID_LEVELS)], dplyr::all_of(DX_GRID_LEVELS),
+                              names_to = "grid", values_to = "value")
+  has_ci <- all(paste0(DX_GRID_LEVELS, "_lo") %in% names(d))
+  if (has_ci) {
+    lo <- tidyr::pivot_longer(d[c("model", "metric", paste0(DX_GRID_LEVELS, "_lo"))],
+                              dplyr::all_of(paste0(DX_GRID_LEVELS, "_lo")), names_to = "grid", values_to = "lo")
+    hi <- tidyr::pivot_longer(d[c("model", "metric", paste0(DX_GRID_LEVELS, "_hi"))],
+                              dplyr::all_of(paste0(DX_GRID_LEVELS, "_hi")), names_to = "grid", values_to = "hi")
+    lo$grid <- sub("_lo$", "", lo$grid)
+    hi$grid <- sub("_hi$", "", hi$grid)
+    long <- dplyr::left_join(dplyr::left_join(long, lo, by = c("model", "metric", "grid")), hi,
+                             by = c("model", "metric", "grid"))
+  }
   long <- long[!is.na(long$value), ]
   long$grid <- factor(DX_GRID_LABELS[long$grid], levels = DX_GRID_LABELS)
   long$metric <- factor(DX_METRIC_LABELS[long$metric], levels = DX_METRIC_LABELS[metrics])
   long$model <- factor(long$model, levels = rev(model_levels(models)))
-  rng <- dplyr::summarise(dplyr::group_by(long, .data$metric, .data$model),
-                          lo = min(.data$value), hi = max(.data$value), .groups = "drop")
-  ggplot2::ggplot(long, ggplot2::aes(x = .data$value, y = .data$model)) +
-    ggplot2::geom_segment(data = rng, ggplot2::aes(x = .data$lo, xend = .data$hi, y = .data$model,
-                                                   yend = .data$model), colour = NEUTRAL_LIGHT,
-                          linewidth = 1.2) +
-    ggplot2::geom_point(ggplot2::aes(colour = .data$grid, shape = .data$grid), size = 2.2) +
+  dodge <- ggplot2::position_dodge(width = 0.6)
+  ggplot2::ggplot(long, ggplot2::aes(x = .data$value, y = .data$model, colour = .data$grid,
+                                     shape = .data$grid)) +
+    { if (has_ci) ggplot2::geom_errorbar(ggplot2::aes(xmin = .data$lo, xmax = .data$hi), width = 0.3,
+                                         orientation = "y", position = dodge, na.rm = TRUE) } +
+    ggplot2::geom_point(size = 2, position = dodge) +
     ggplot2::facet_wrap(~metric, scales = "free_x", ncol = 4) +
     ggplot2::scale_colour_manual(values = grid_palette(), name = NULL) +
     ggplot2::scale_shape_manual(values = c(16, 17, 15), name = NULL) +
-    ggplot2::labs(x = NULL, y = NULL, title = "Clean vs messy data (dx_check, from clean_vs_messy.parquet)",
-                  caption = "Train variant -> test variant. Lower is better for log loss, ECE and the alert rate when the initial diagnosis was correct.") +
+    ggplot2::labs(x = NULL, y = NULL, title = sprintf("Clean vs messy data (dx_check, %s)", split),
+                  caption = paste("Points: clean_vs_messy.parquet. Bars: 95% patient-level (split_key) bootstrap CIs from the row-level predictions.",
+                                  "Lower is better for log loss, ECE and the alert rate when the initial diagnosis was correct.", sep = "\n")) +
     theme_ma685()
 }
 
@@ -707,7 +785,8 @@ dx_default_model <- function(dx, manifest, long = NULL) {
   if (length(cand)) return(list(model = cand[1], how = "named in the run files"))
   if (!is.null(long)) {
     for (s in c("oof", "test_random")) {
-      l <- long[long$metric == "log_loss" & long$split == s & long$data_variant == "clean", ]
+      l <- long[long$metric %in% "log_loss" & long$split %in% s & long$data_variant %in% "clean" &
+                   long$train_variant %in% "clean", ]
       if (nrow(l)) return(list(model = l$model[which.min(l$estimate)],
                                how = sprintf("lowest log loss on clean %s", s)))
     }

@@ -75,8 +75,23 @@ cat(sprintf(paste(
   "(well supported / uncertain / not well supported) using the thresholds in `decision_support.json`,",
   "and lowers confidence one step when the chart is incomplete. Agreement metrics use **in-scope**",
   "events only, meaning the initial diagnosis is one of the modeled groups. Other initial diagnoses get no score.",
-  "Single-model figures use **%s** (%s).\n"),
+  "Single-model figures use **%s** (%s). Patients are identified by `split_key`, the patient key of the",
+  "train/test split, which is the same person in the clean and messy data. Bootstrap resampling and small-cell",
+  "patient counts use it.\n"),
   length(dxi$classes), paste(dxi$classes, collapse = ", "), dxi$default_model, dxi$default_model_how))
+```
+
+```{r dx-scope, results = "asis", eval = has_dx}
+sc0 <- dx_tab[dx_tab$train_variant == dx_tab$data_variant & dx_tab$split != "oof" &
+                dx_tab$model == dxi$default_model, ]
+if (nrow(sc0)) {
+  print(knitr::kable(data.frame(Split = sc0$split, Data = sc0$data_variant, `Visits` = sc0$n,
+                                `Out of scope (share)` = f3(sc0$out_of_scope_share),
+                                `In scope` = sc0$n_in_scope,
+                                `Initial diagnosis correct, among in-scope` = f3(sc0$initial_correct_in_scope),
+                                check.names = FALSE), row.names = FALSE,
+                     caption = "Scope of the check. An out-of-scope initial diagnosis (not a modeled group) gets no score. The correct rate is computed among in-scope visits only, because counting out-of-scope visits as incorrect would be misleading."))
+}
 ```
 
 ```{r dx-thresholds, eval = has_dx}
@@ -99,10 +114,11 @@ if (!is.null(cd)) {
 
 ```{r dx-cmp-text, results = "asis", eval = has_dx}
 cat(sprintf(paste(
-  "Point estimates with 95%% **patient-level cluster bootstrap** percentile CIs (B = %d). All models and both",
-  "data variants of a split share the same patient resamples, so differences are paired.",
-  "Macro AUROC/AUPRC are unweighted means of one-vs-rest values. Brier is the multiclass Brier",
-  "(sum over classes, range 0 to 2). ECE is top-label with %d equal-width bins. Resampling inflates ECE, so its",
+  "Point estimates with 95%% **patient-level cluster bootstrap** percentile CIs (B = %d), resampling `split_key`.",
+  "All models and all train → test data cells of a split share the same patient resamples, so differences are paired.",
+  "Definitions match `src/ma685/evaluate.py`. Macro AUROC/AUPRC are unweighted means of one-vs-rest values over",
+  "classes that have both outcomes. Brier is the multiclass Brier (sum over classes, range 0 to 2). Top-k ranks",
+  "classes by probability, with ties broken by class order. ECE is top-label with %d equal-width bins [a, b). Resampling inflates ECE, so its",
   "percentile interval can lie above the point estimate. Alert rate when correct is the share of correct",
   "initial diagnoses shown *not well supported*. Flag rate when incorrect is the same share among incorrect",
   "initial diagnoses. Precision (well supported) is the observed correctness among *well supported* cases.",
@@ -110,16 +126,17 @@ cat(sprintf(paste(
 ```
 
 ```{r dx-cmp-main, results = "asis", eval = has_dx}
-main <- dx_tab[dx_tab$data_variant == "clean" & dx_tab$split == "test_random", ]
+is_main <- dx_tab$grid == "clean->clean" & dx_tab$split == "test_random"
+main <- dx_tab[is_main, ]
 if (nrow(main)) {
   f <- format_dx_comparison(main, "class"); f$Split <- NULL; f$Data <- NULL
   print(knitr::kable(f, row.names = FALSE, caption = "Class prediction, clean data, test_random."))
   f <- format_dx_comparison(main, "agreement"); f$Split <- NULL; f$Data <- NULL
   print(knitr::kable(f, row.names = FALSE, caption = "Agreement with the initial diagnosis, clean data, test_random."))
 }
-other <- dx_tab[!(dx_tab$data_variant == "clean" & dx_tab$split == "test_random"), ]
+other <- dx_tab[!is_main, ]
 if (nrow(other)) {
-  cat("\n\n<details><summary>Other splits and the messy data variant (click to expand)</summary>\n\n")
+  cat("\n\n<details><summary>Other splits, the messy data variant and train clean / test messy (click to expand)</summary>\n\n")
   print(knitr::kable(format_dx_comparison(other), row.names = FALSE))
   cat("\n\n</details>\n")
 }
@@ -226,38 +243,34 @@ if (!is.null(dfm)) {
 cat(paste(
   "`clean_vs_messy.parquet` holds the grid train variant × test variant: clean→clean, messy→messy (the pipeline",
   "trained and evaluated on the messy, normalized data) and clean→messy (the clean model applied to messy",
-  "inputs). The deltas are relative to clean→clean. The grid has point estimates only. Paired bootstrap CIs",
-  "of messy − clean (both trained and tested on their own variant, same patients) come from the row-level",
-  "predictions.\n"))
+  "inputs). The deltas are relative to clean→clean. The grid values come from Python. The 95% CIs come from the",
+  "row-level predictions of each cell, clean→messy included, using a patient-level bootstrap paired on",
+  "`split_key`. Messy patient_ids are raw site ids, so the same people are matched through split_key.\n"))
 ```
 
 ```{r dx-cvm-table, results = "asis", eval = has_dx}
 cvm <- tab("dx_clean_vs_messy")
-if (!is.null(cvm)) {
-  out <- data.frame(Model = cvm$model, Metric = unname(DX_METRIC_LABELS[cvm$metric]),
-                    `clean→clean` = f3(cvm$`clean->clean`), `messy→messy` = f3(cvm$`messy->messy`),
-                    `clean→messy` = f3(cvm$`clean->messy`),
-                    `Δ messy→messy` = sprintf("%+.3f", cvm$delta_messy_messy),
-                    `Δ clean→messy` = sprintf("%+.3f", cvm$delta_clean_messy),
+ci3 <- function(e, lo, hi) if (is.null(lo)) f3(e) else fmt_ci(e, lo, hi)
+dci <- function(e, lo, hi) ifelse(is.na(e), "", ifelse(is.na(lo), sprintf("%+.3f", e),
+                                                        sprintf("%+.3f (%+.3f, %+.3f)", e, lo, hi)))
+for (s in intersect(c("test_random", "test_temporal"), unique(cvm$split))) {
+  d <- cvm[cvm$split == s, ]
+  out <- data.frame(Model = d$model, Metric = unname(DX_METRIC_LABELS[d$metric]),
+                    `clean→clean` = ci3(d$`clean->clean`, d$`clean->clean_lo`, d$`clean->clean_hi`),
+                    `messy→messy` = ci3(d$`messy->messy`, d$`messy->messy_lo`, d$`messy->messy_hi`),
+                    `clean→messy` = ci3(d$`clean->messy`, d$`clean->messy_lo`, d$`clean->messy_hi`),
+                    `Δ messy→messy` = dci(d$delta_messy_messy, d$delta_messy_messy_lo, d$delta_messy_messy_hi),
+                    `Δ clean→messy` = dci(d$delta_clean_messy, d$delta_clean_messy_lo, d$delta_clean_messy_hi),
                     check.names = FALSE)
   key <- c("Macro AUROC", "Top-1 accuracy", "Log loss", "Agreement AUROC", "Alert rate when correct",
            "Flag rate when incorrect")
   print(knitr::kable(out[out$Metric %in% key, ], row.names = FALSE,
-                     caption = "Clean vs messy, test_random (key metrics; all metrics in tables/dx_clean_vs_messy.csv)."))
-}
-mb <- tab("dx_messy_minus_clean_bootstrap")
-if (!is.null(mb)) {
-  d <- mb[mb$split == "test_random", ]
-  w <- tidyr::pivot_wider(data.frame(model = d$model, metric = unname(DX_METRIC_LABELS[d$metric]),
-                                     v = sprintf("%+.3f (%+.3f, %+.3f)", d$estimate, d$lo, d$hi)),
-                          names_from = "metric", values_from = "v")
-  print(knitr::kable(w, row.names = FALSE,
-                     caption = "Messy − clean (each trained and tested on its own variant), test_random, paired patient-level bootstrap 95% CI."))
+                     caption = sprintf("Clean vs messy, %s: value (95%% CI) per cell, and the paired difference vs clean→clean (95%% CI). Key metrics only; all metrics are in tables/dx_clean_vs_messy.csv.", s)))
 }
 ```
 
 ```{r dx-cvm-fig, eval = has_dx}
-show_figs("^dx_clean_vs_messy\\.png$")
+show_figs("^dx_clean_vs_messy_test_random[.]png$")
 ```
 
 `r if (has_dx && !is.null(tab("dx_normalization_fields"))) "#### Normalization quality of the messy data" else ""`
@@ -284,7 +297,7 @@ show_figs("^dx_normalization\\.png$")
 xc <- tab("dx_python_metrics_crosscheck")
 cs <- tab("dx_consistency")
 if (!is.null(xc)) {
-  cat(sprintf("\nConsistency check: R point estimates vs Python `metrics.parquet` (dx_check), max |difference| = %.2g over %d values.",
+  cat(sprintf("\nConsistency check: R point estimates vs Python `metrics.parquet` and `clean_vs_messy.parquet` (dx_check, same metric definitions as `src/ma685/evaluate.py`), max |difference| = %.2g over %d values.",
               max(xc$abs_diff, na.rm = TRUE), nrow(xc)))
 }
 if (!is.null(cs)) {

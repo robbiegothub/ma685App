@@ -78,16 +78,21 @@ dx_info <- NULL
 dx_cmp <- NULL
 
 # ---- 0. dx_check (primary, multi-class) ----------------------------------------------------------
+# `cells` holds every (model, split, train -> test) block, including clean->messy; `cells_main` only
+# the blocks trained and tested on the same data variant, used for everything except the
+# bootstrap comparison and the clean-vs-messy grid. Patients = split_key throughout.
 if (!is.null(dx)) {
   dx_models <- dx$models
   section("dx_check: setup and consistency checks", {
     cells <- dx_cells(dx)
+    cells_main <- cell_select(cells, grid = c("clean->clean", "messy->messy"))
     write_tab(dx$agreement_thresholds, "dx_agreement_thresholds")
     warn_below <- dx$decision_support$completeness_warn_below %||% 0.6
     write_tab(dx_consistency(cells, dx$agreement_thresholds, warn_below), "dx_consistency")
-    cls <- dx$predictions[dx$predictions$model == dx_models[1], ]
+    cls <- dx$predictions[dx$predictions$model == dx_models[1] &
+                            dx$predictions$train_variant == dx$predictions$data_variant, ]
     cls <- dplyr::summarise(dplyr::group_by(cls, .data$split, .data$data_variant, .data$true_class),
-                            n = dplyr::n(), n_patients = dplyr::n_distinct(.data$patient_id),
+                            n = dplyr::n(), n_patients = dplyr::n_distinct(.data$split_key),
                             .groups = "drop")
     cls$n[cls$n_patients < MIN_CELL] <- NA
     cls$n_patients[cls$n_patients < MIN_CELL] <- NA
@@ -98,42 +103,43 @@ if (!is.null(dx)) {
     dx_cmp <- dx_compare(dx, cells, B = B, seed = SEED)
     write_tab(dx_cmp$long, "dx_comparison_long")
     write_tab(dx_cmp$table, "dx_comparison_table")
+    write_tab(dx_cmp$long[!is.na(dx_cmp$long$contrast), ], "dx_contrasts_bootstrap")
     write_dx_comparison_markdown(dx_cmp$table, file.path(tab_dir, "dx_comparison_table.md"), B,
                                  dx$agreement_thresholds)
-    dxc <- dx_crosscheck(dx_cmp$long, run$metrics, dx$task)
+    dxc <- dx_crosscheck(dx_cmp$long, run$metrics, dx$clean_vs_messy, dx$task)
     write_tab(dxc, "dx_python_metrics_crosscheck")
-    if (!is.null(dxc) && nrow(dxc) && max(dxc$abs_diff, na.rm = TRUE) > 1e-3) {
-      warning(sprintf("dx_check: R point estimates differ from metrics.parquet by up to %.4f (see dx_python_metrics_crosscheck.csv).",
+    if (!is.null(dxc) && nrow(dxc) && max(dxc$abs_diff, na.rm = TRUE) > 1e-6) {
+      warning(sprintf("dx_check: R point estimates differ from the Python values by up to %.4g (see dx_python_metrics_crosscheck.csv).",
                       max(dxc$abs_diff, na.rm = TRUE)), call. = FALSE)
     }
     for (v in dx$variants) fig(plot_dx_forest(dx_cmp$long, dx_models, v), paste0("dx_forest_", v), 11, 7)
     dm <- dx_default_model(dx, run$manifest, dx_cmp$long)
     dx_info <- list(task = dx$task, default_model = dm$model, default_model_how = dm$how,
-                    classes = dx$classes, variants = dx$variants)
+                    classes = dx$classes, variants = dx$variants, grids = dx$grids)
   })
 
   section("dx_check: reliability of support_prob", {
-    write_tab(dx_support_calibration(cells), "dx_support_calibration")
+    write_tab(dx_support_calibration(cells_main), "dx_support_calibration")
     for (s in intersect(c("test_random", "test_temporal"), dx$splits)) for (v in dx$variants) {
-      fig(plot_dx_reliability(cells, s, v, dx_models, dx$agreement_thresholds),
+      fig(plot_dx_reliability(cells_main, s, v, dx_models, dx$agreement_thresholds),
           sprintf("dx_reliability_%s_%s", v, s), 11, 3.8)
     }
   })
 
   section("dx_check: agreement levels", {
-    al <- dx_agreement_levels(cells)
+    al <- dx_agreement_levels(cells_main)
     write_tab(al, "dx_agreement_levels")
     for (v in dx$variants) fig(plot_dx_agreement_levels(al, "test_random", v, dx_models),
                                paste0("dx_agreement_levels_", v, "_test_random"), 10, 4.2)
   })
 
   section("dx_check: per-class metrics and confusion matrix", {
-    pc <- dx_per_class(cells)
+    pc <- dx_per_class(cells_main)
     write_tab(pc, "dx_per_class")
     fig(plot_dx_per_class(pc, "test_random", "clean", dx_models, dx$classes),
         "dx_per_class_clean_test_random", 10, 5.5)
     dm <- if (!is.null(dx_info)) dx_info$default_model else dx_default_model(dx, run$manifest)$model
-    cms <- dplyr::bind_rows(lapply(cell_select(cells, model = dm), dx_confusion, classes = dx$classes))
+    cms <- dplyr::bind_rows(lapply(cell_select(cells_main, model = dm), dx_confusion, classes = dx$classes))
     write_tab(cms, "dx_confusion_default_model")
     for (v in dx$variants) {
       cm <- cms[cms$split == "test_random" & cms$data_variant == v, ]
@@ -143,7 +149,7 @@ if (!is.null(dx)) {
   })
 
   section("dx_check: top-k accuracy", {
-    tk <- dx_topk(cells)
+    tk <- dx_topk(cells_main)
     write_tab(tk, "dx_topk")
     for (s in intersect(c("test_random", "test_temporal"), dx$splits)) {
       fig(plot_dx_topk(tk, s, dx_models), paste0("dx_topk_", s), 9, 4.2)
@@ -153,7 +159,7 @@ if (!is.null(dx)) {
   section("dx_check: subgroups", {
     combos <- list(c("test_random", "clean"), c("test_temporal", "clean"), c("test_random", "messy"))
     dfm <- dplyr::bind_rows(lapply(combos, function(cv) {
-      if (cv[1] %in% dx$splits && cv[2] %in% dx$variants) dx_subgroup_metrics(cells, cv[1], cv[2])
+      if (cv[1] %in% dx$splits && cv[2] %in% dx$variants) dx_subgroup_metrics(cells_main, cv[1], cv[2])
     }))
     write_tab(dfm, "dx_fairness_subgroups")
     fig(plot_dx_fairness(dfm[dfm$split == "test_random" & dfm$data_variant == "clean", ], dx_models),
@@ -161,11 +167,11 @@ if (!is.null(dx)) {
   })
 
   section("dx_check: clean vs messy and normalization", {
-    cvm_tab <- dx_clean_vs_messy_table(dx$clean_vs_messy, dx$task)
+    cvm_tab <- dx_clean_vs_messy_table(dx$clean_vs_messy, dx$task,
+                                       long = if (!is.null(dx_cmp)) dx_cmp$long else NULL)
     write_tab(cvm_tab, "dx_clean_vs_messy")
-    fig(plot_dx_clean_vs_messy(cvm_tab, dx_models), "dx_clean_vs_messy", 11, 6)
-    if (exists("dx_cmp") && !is.null(dx_cmp)) {
-      write_tab(dx_cmp$long[dx_cmp$long$data_variant == "messy_minus_clean", ], "dx_messy_minus_clean_bootstrap")
+    if (!is.null(cvm_tab)) for (s in intersect(c("test_random", "test_temporal"), unique(cvm_tab$split))) {
+      fig(plot_dx_clean_vs_messy(cvm_tab, dx_models, s), paste0("dx_clean_vs_messy_", s), 11, 6)
     }
     nt <- dx_normalization_tables(dx$normalization)
     if (!is.null(nt)) {

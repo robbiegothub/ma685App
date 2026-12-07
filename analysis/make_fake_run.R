@@ -486,53 +486,60 @@ for (m in MODELS) {
   cm_probs[[m]] <- apply_vector_scaling(base + messy_noise, th_clean)
 }
 
+# Messy extracts carry raw site identifiers: different patient_id / encounter_id strings for the same
+# people and visits. split_key is the clean patient_id (mapped through the synthetic truth key) and
+# is what pairs the variants.
+messy_pid_map <- setNames(sprintf("SITE-%08d", sample.int(9e7, length(unique(dev$patient_id)))),
+                          unique(dev$patient_id))
+ids <- list(clean = list(patient_id = dev$patient_id, encounter_id = dev$encounter_id),
+            messy = list(patient_id = unname(messy_pid_map[dev$patient_id]),
+                         encounter_id = sprintf("V%09d", sample.int(9e8, n_dx))))
+
 dx_pred_rows <- list()
 dx_cp_rows <- list()
 dx_metric_rows <- list()
+cvm_rows <- list()
 dx_cell_metrics <- function(P, rows, support, level) {
   dx_core_metrics(y_dx[rows], P[rows, , drop = FALSE], support[rows], init_correct[rows], level[rows])
 }
-for (m in MODELS) for (v in c("clean", "messy")) {
-  P <- dx_probs[[paste(m, v, sep = "|")]]
+# cells: train -> test variant. clean->messy (clean model and calibration on messy inputs) is only
+# scored on the test splits.
+dx_grid <- list(c("clean", "clean"), c("messy", "messy"), c("clean", "messy"))
+for (m in MODELS) for (g in dx_grid) {
+  tv <- g[1]
+  v <- g[2]
+  P <- if (tv == v) dx_probs[[paste(m, v, sep = "|")]] else cm_probs[[m]]
+  rows_out <- if (tv == v) seq_len(n_dx) else which(dev$split != "oof")
   support <- support_of(P)
   level <- levels_of(support, dx_thresholds[[m]], completeness[[v]])
+  r <- rows_out
   dx_pred_rows[[length(dx_pred_rows) + 1]] <- data.frame(
-    task = DX_TASK, model = m, split = dev$split, fold = as.integer(dev$fold),
-    patient_id = dev$patient_id, encounter_id = dev$encounter_id, index_time = dev$index_time,
-    y_true = NA_integer_, y_prob = NA_real_,
-    sex = dev$sex, race = dev$race, ethnicity = dev$ethnicity, insurance = dev$insurance,
-    age_band = dev$age_band,
-    true_class = true_class, proposed_class = proposed_class,
-    pred_class = DX_CLASSES[max.col(P, ties.method = "first")], support_prob = support,
-    initial_correct = as.integer(init_correct), agreement_level = level, top3 = top3_of(P),
-    completeness = completeness[[v]], data_variant = v, stringsAsFactors = FALSE)
+    task = DX_TASK, model = m, split = dev$split[r], fold = as.integer(dev$fold[r]),
+    patient_id = ids[[v]]$patient_id[r], encounter_id = ids[[v]]$encounter_id[r],
+    index_time = dev$index_time[r], y_true = NA_integer_, y_prob = NA_real_,
+    sex = dev$sex[r], race = dev$race[r], ethnicity = dev$ethnicity[r], insurance = dev$insurance[r],
+    age_band = dev$age_band[r],
+    true_class = true_class[r], proposed_class = proposed_class[r],
+    pred_class = DX_CLASSES[max.col(P[r, , drop = FALSE], ties.method = "first")], support_prob = support[r],
+    initial_correct = as.integer(init_correct[r]), agreement_level = level[r],
+    top3 = top3_of(P[r, , drop = FALSE]), completeness = completeness[[v]][r],
+    data_variant = v, train_variant = tv, split_key = dev$patient_id[r], stringsAsFactors = FALSE)
   dx_cp_rows[[length(dx_cp_rows) + 1]] <- data.frame(
-    task = DX_TASK, model = m, split = rep(dev$split, K), data_variant = v,
-    encounter_id = rep(dev$encounter_id, K), class = rep(DX_CLASSES, each = n_dx), prob = as.vector(P),
+    task = DX_TASK, model = m, split = rep(dev$split[r], K), data_variant = v, train_variant = tv,
+    encounter_id = rep(ids[[v]]$encounter_id[r], K), split_key = rep(dev$patient_id[r], K),
+    class = rep(DX_CLASSES, each = length(r)), prob = as.vector(P[r, , drop = FALSE]),
     stringsAsFactors = FALSE)
-  for (s in unique(dev$split)) {
+  for (s in unique(dev$split[r])) {
     rows <- which(dev$split == s)
     val <- c(dx_cell_metrics(P, rows, support, level), n = length(rows), n_classes = K)
     dx_metric_rows[[length(dx_metric_rows) + 1]] <- data.frame(
       task = DX_TASK, model = m, split = s, metric = names(val), value = unname(val),
-      data_variant = v, train_variant = v, stringsAsFactors = FALSE)
-  }
-}
-
-# clean-vs-messy grid on test_random
-cvm_rows <- list()
-tr <- which(dev$split == "test_random")
-for (m in MODELS) {
-  grid <- list(c("clean", "clean", paste(m, "clean", sep = "|")), c("messy", "messy", paste(m, "messy", sep = "|")),
-               c("clean", "messy", NA))
-  for (g in grid) {
-    P <- if (is.na(g[3])) cm_probs[[m]] else dx_probs[[g[3]]]
-    support <- support_of(P)
-    level <- levels_of(support, dx_thresholds[[m]], completeness[[g[2]]])
-    val <- c(dx_cell_metrics(P, tr, support, level), n = length(tr), n_classes = K)
-    cvm_rows[[length(cvm_rows) + 1]] <- data.frame(task = DX_TASK, model = m, train_variant = g[1],
-                                                   test_variant = g[2], metric = names(val),
-                                                   value = unname(val), stringsAsFactors = FALSE)
+      data_variant = v, train_variant = tv, stringsAsFactors = FALSE)
+    if (s != "oof") {
+      cvm_rows[[length(cvm_rows) + 1]] <- data.frame(task = DX_TASK, model = m, train_variant = tv,
+                                                     test_variant = v, split = s, metric = names(val),
+                                                     value = unname(val), stringsAsFactors = FALSE)
+    }
   }
 }
 
@@ -600,7 +607,8 @@ manifest <- list(
   prevalence = lapply(prev_out, function(x) round(x, 4)),   # binary tasks only
   temporal_cutoff = "2023-01-01",
   dx_classes = DX_CLASSES,
-  data_variants = c("clean", "messy")
+  data_variants = c("clean", "messy"),
+  split_key_source = "truth_key (FAKE: clean patient_id)"
 )
 quality <- list(
   patients = list(invalid_vocab = 3L, duplicate_patient_id = 0L, birth_after_death = 1L),
@@ -629,12 +637,14 @@ if (set_latest) writeLines(RUN_ID, file.path(repo_root, "runs", "latest.txt"))
 
 message(sprintf("Wrote fake run to %s: %d prediction rows (%d dx_check), %d class_probs rows, %d shap rows, %d pdp rows.",
                 run_dir, nrow(preds), sum(preds$task == DX_TASK), nrow(class_probs), nrow(shap), nrow(pdp)))
-dxs <- preds[preds$task == DX_TASK & preds$split == "test_random", ]
-for (v in c("clean", "messy")) {
-  mm <- metrics[metrics$task == DX_TASK & metrics$split == "test_random" & metrics$data_variant == v &
-                  metrics$metric %in% c("top1_acc", "macro_auroc", "agreement_auroc"), ]
-  message(sprintf("  dx_check test_random %s: %s", v,
+dxs <- preds[preds$task == DX_TASK & preds$split == "test_random" & preds$model == MODELS[1] &
+               preds$train_variant == "clean" & preds$data_variant == "clean", ]
+for (g in dx_grid) {
+  mm <- metrics[metrics$task == DX_TASK & metrics$split == "test_random" & metrics$train_variant == g[1] &
+                  metrics$data_variant == g[2] & metrics$metric %in% c("top1_acc", "macro_auroc", "agreement_auroc"), ]
+  message(sprintf("  dx_check test_random %s->%s: %s", g[1], g[2],
                   paste(sprintf("%s/%s=%.3f", mm$model, mm$metric, mm$value), collapse = " ")))
 }
-message(sprintf("  dx_check: initial correct %.3f, out of scope %.3f",
-                mean(dxs$initial_correct), mean(dxs$proposed_class == OUT_OF_SCOPE)))
+ins <- !is.na(dxs$support_prob)
+message(sprintf("  dx_check: initial correct among in-scope %.3f, out-of-scope share %.3f",
+                mean(dxs$initial_correct[ins]), mean(!ins)))

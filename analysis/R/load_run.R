@@ -23,6 +23,7 @@ DX_COLUMNS <- c("true_class", "proposed_class", "pred_class", "support_prob", "i
 AGREEMENT_LEVELS <- c("well_supported", "uncertain", "not_well_supported")
 DATA_VARIANTS <- c("clean", "messy")
 OUT_OF_SCOPE <- "out_of_scope"
+DX_GRID_LEVELS <- c("clean->clean", "messy->messy", "clean->messy")   # train variant -> test variant
 OTHER_CLASS <- "other"
 REQUIRED_COLUMNS$class_probs <- c("task", "model", "split", "data_variant", "encounter_id", "class",
                                   "prob")
@@ -136,15 +137,16 @@ validate_dx_predictions <- function(p) {
   if (length(bad)) fail("unknown agreement_level value(s): ", paste(bad, collapse = ", "),
                         ". Allowed: ", paste(AGREEMENT_LEVELS, collapse = ", "), ".")
   if (any(in_scope & is.na(p$agreement_level))) fail("in-scope rows without agreement_level.")
-  bad <- setdiff(unique(p$data_variant), DATA_VARIANTS)
-  if (length(bad)) fail("unknown data_variant value(s): ", paste(bad, collapse = ", "), ".")
+  bad <- setdiff(unique(c(p$data_variant, p$train_variant)), DATA_VARIANTS)
+  if (length(bad)) fail("unknown data_variant / train_variant value(s): ", paste(bad, collapse = ", "), ".")
+  if (anyNA(p$split_key) || any(p$split_key == "")) fail("split_key has missing values.")
   unknown_split <- setdiff(unique(p$split), SPLITS)
   if (length(unknown_split)) {
     warning("predictions.parquet (dx_check): unexpected split value(s): ",
             paste(unknown_split, collapse = ", "), call. = FALSE)
   }
-  dup <- duplicated(p[c("task", "model", "split", "data_variant", "encounter_id")])
-  if (any(dup)) fail(sum(dup), " duplicated (task, model, split, data_variant, encounter_id) rows.")
+  dup <- duplicated(p[c("task", "model", "split", "train_variant", "data_variant", "encounter_id")])
+  if (any(dup)) fail(sum(dup), " duplicated (task, model, split, train_variant, data_variant, encounter_id) rows.")
   invisible(TRUE)
 }
 
@@ -154,9 +156,10 @@ validate_class_probs <- function(cp, tol = 1e-3) {
   if (anyNA(cp$prob) || any(cp$prob < 0 | cp$prob > 1)) {
     stop("class_probs.parquet: prob must be in [0, 1] with no missing values.", call. = FALSE)
   }
-  key <- paste(cp$task, cp$model, cp$split, cp$data_variant, cp$encounter_id, sep = "\r")
+  if (!"train_variant" %in% names(cp)) cp$train_variant <- cp$data_variant
+  key <- paste(cp$task, cp$model, cp$split, cp$train_variant, cp$data_variant, cp$encounter_id, sep = "\r")
   if (anyDuplicated(paste(key, cp$class, sep = "\r"))) {
-    stop("class_probs.parquet: duplicated (task, model, split, data_variant, encounter_id, class) rows.",
+    stop("class_probs.parquet: duplicated (task, model, split, train_variant, data_variant, encounter_id, class) rows.",
          call. = FALSE)
   }
   s <- rowsum(cp$prob, key, reorder = FALSE)[, 1]
@@ -326,6 +329,20 @@ load_dx <- function(dx, run_dir, manifest) {
   dx_chr <- c("true_class", "proposed_class", "pred_class", "agreement_level", "top3", "data_variant")
   validate_columns(dx, c(setdiff(REQUIRED_COLUMNS$predictions, c("y_true", "y_prob")), DX_COLUMNS),
                    "predictions.parquet (dx_check rows)")
+  # split_key pairs the same people across data variants (messy patient_ids are raw site ids);
+  # train_variant marks the clean->messy cell. Older v2 runs without them fall back to
+  # patient_id / data_variant.
+  if (!"split_key" %in% names(dx)) {
+    warning("predictions.parquet (dx_check) has no split_key; using patient_id (variants are not paired).",
+            call. = FALSE)
+    dx$split_key <- dx$patient_id
+  }
+  if (!"train_variant" %in% names(dx)) {
+    warning("predictions.parquet (dx_check) has no train_variant; assuming train_variant = data_variant.",
+            call. = FALSE)
+    dx$train_variant <- dx$data_variant
+  }
+  dx_chr <- c(dx_chr, "split_key", "train_variant")
   dx[dx_chr] <- lapply(dx[dx_chr], as.character)
   dx$support_prob <- as.numeric(dx$support_prob)
   dx$initial_correct <- as.integer(dx$initial_correct)
@@ -339,9 +356,10 @@ load_dx <- function(dx, run_dir, manifest) {
   dx$agreement_level[oos] <- NA_character_
 
   cp <- read_parquet_file(f("class_probs.parquet"), "class_probs", required = TRUE)
-  cp <- cp[cp$task %in% unique(dx$task), REQUIRED_COLUMNS$class_probs]
-  cp[c("task", "model", "split", "data_variant", "encounter_id", "class")] <-
-    lapply(cp[c("task", "model", "split", "data_variant", "encounter_id", "class")], as.character)
+  if (!"train_variant" %in% names(cp)) cp$train_variant <- cp$data_variant
+  cp <- cp[cp$task %in% unique(dx$task), c(REQUIRED_COLUMNS$class_probs, "train_variant")]
+  chr_cp <- c("task", "model", "split", "train_variant", "data_variant", "encounter_id", "class")
+  cp[chr_cp] <- lapply(cp[chr_cp], as.character)
   cp$prob <- as.numeric(cp$prob)
   validate_class_probs(cp)
   missing_cls <- setdiff(unique(dx$true_class), unique(cp$class))
@@ -360,7 +378,8 @@ load_dx <- function(dx, run_dir, manifest) {
     class_probs = cp,
     classes = dx_class_levels(cp$class, dx$true_class, manifest),
     models = models,
-    variants = intersect(DATA_VARIANTS, unique(dx$data_variant)),
+    variants = intersect(DATA_VARIANTS, unique(dx$data_variant[dx$train_variant == dx$data_variant])),
+    grids = intersect(DX_GRID_LEVELS, unique(paste(dx$train_variant, dx$data_variant, sep = "->"))),
     splits = intersect(SPLITS, unique(dx$split)),
     decision_support = ds,
     agreement_thresholds = decision_support_table(ds, models),

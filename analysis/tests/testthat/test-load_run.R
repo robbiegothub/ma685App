@@ -46,7 +46,8 @@ test_that("load_run rejects invalid values and missing thresholds", {
 
 # ---- v2: dx_check ------------------------------------------------------------------------------
 
-fake_dx_run <- function(dir, mutate_preds = identity, mutate_cp = identity, write_cp = TRUE) {
+fake_dx_run <- function(dir, mutate_preds = identity, mutate_cp = identity, write_cp = TRUE,
+                        with_messy = FALSE) {
   set.seed(7)
   classes <- c("pneumonia", "sepsis", "other")
   n <- 60
@@ -70,12 +71,28 @@ fake_dx_run <- function(dir, mutate_preds = identity, mutate_cp = identity, writ
   dx$top3 <- "pneumonia;sepsis;other"
   dx$completeness <- 0.9
   dx$data_variant <- "clean"
+  dx$train_variant <- "clean"
+  dx$split_key <- dx$patient_id
   bin$data_variant <- "clean"
+  cp <- data.frame(task = "dx_check", model = "logreg", split = "test_random", data_variant = "clean",
+                   train_variant = "clean", encounter_id = rep(dx$encounter_id, 3),
+                   class = rep(classes, each = n), prob = as.vector(P), stringsAsFactors = FALSE)
+  if (with_messy) {
+    # same people and visits under raw site ids; same split_key
+    mx <- dx
+    mx$data_variant <- "messy"
+    mx$train_variant <- "messy"
+    mx$patient_id <- paste0("SITE-", match(dx$patient_id, unique(dx$patient_id)) + 5000)
+    mx$encounter_id <- paste0("V", seq_len(n))
+    mcp <- cp
+    mcp$data_variant <- "messy"
+    mcp$train_variant <- "messy"
+    mcp$encounter_id <- rep(mx$encounter_id, 3)
+    dx <- dplyr::bind_rows(dx, mx)
+    cp <- rbind(cp, mcp)
+  }
   preds <- mutate_preds(dplyr::bind_rows(bin, dx))
   write_run(dir, preds)
-  cp <- data.frame(task = "dx_check", model = "logreg", split = "test_random", data_variant = "clean",
-                   encounter_id = rep(dx$encounter_id, 3), class = rep(classes, each = n),
-                   prob = as.vector(P), stringsAsFactors = FALSE)
   if (write_cp) arrow::write_parquet(mutate_cp(cp), file.path(dir, "class_probs.parquet"))
   jsonlite::write_json(list(well_supported = 0.6, uncertain = 0.2, derived_on = "oof"),
                        file.path(dir, "decision_support.json"), auto_unbox = TRUE)
@@ -130,4 +147,36 @@ test_that("load_run validates the v2 columns and files", {
   dir <- fake_dx_run(file.path(tempdir(), "run-dx-nocp"), write_cp = FALSE)
   unlink(file.path(dir, "class_probs.parquet"))
   expect_error(suppressWarnings(load_run(run_dir = dir)), "Missing required file: .*class_probs.parquet")
+})
+
+test_that("load_run handles split_key / train_variant (v2 review round)", {
+  # messy rows with raw site ids pair with clean rows through split_key
+  dir <- fake_dx_run(file.path(tempdir(), "run-dx-messy"), with_messy = TRUE)
+  run <- suppressWarnings(load_run(run_dir = dir))
+  expect_equal(run$dx$variants, c("clean", "messy"))
+  expect_equal(run$dx$grids, c("clean->clean", "messy->messy"))
+  cells <- dx_cells(run$dx)
+  expect_equal(length(cells), 2)
+  expect_false(any(cells[[1]]$d$patient_id %in% cells[[2]]$d$patient_id))
+  expect_setequal(cells[[1]]$d$split_key, cells[[2]]$d$split_key)
+  bs <- dx_bootstrap_split(cells, B = 20, seed = 1)
+  dl <- bs[!is.na(bs$contrast) & !is.na(bs$estimate), ]
+  expect_true(all(abs(dl$lo) < 1e-12 & abs(dl$hi) < 1e-12))   # identical predictions -> delta 0
+
+  # older v2 runs without the columns: fall back with a warning
+  dir <- fake_dx_run(file.path(tempdir(), "run-dx-nokey"), mutate_preds = function(p) {
+    p$split_key <- NULL
+    p$train_variant <- NULL
+    p
+  })
+  expect_warning(run <- load_run(run_dir = dir), "no split_key")
+  expect_equal(run$dx$predictions$split_key, run$dx$predictions$patient_id)
+  expect_true(all(run$dx$predictions$train_variant == run$dx$predictions$data_variant))
+
+  # missing split_key values fail clearly
+  dir <- fake_dx_run(file.path(tempdir(), "run-dx-nakey"), mutate_preds = function(p) {
+    p$split_key[p$task == "dx_check"][3] <- NA
+    p
+  })
+  expect_error(suppressWarnings(load_run(run_dir = dir)), "split_key has missing values")
 })
