@@ -3,7 +3,8 @@ data/raw/*
 data/processed/*
 !data/raw/.gitkeep
 !data/processed/.gitkeep
-data/synthetic/output/
+data/synthetic/output*/
+data/vocab/external/
 data/external/
 *.parquet
 *.feather
@@ -15,8 +16,11 @@ data/external/
 *.RData
 *.sqlite
 *.db
-# allow small hand-written test fixtures only
+# allow curated vocabulary/mapping tables and small hand-written test fixtures only
+!data/vocab/*.csv
+!config/*.csv
 !tests/fixtures/*.csv
+!tests/fixtures/**/*.csv
 
 # ---- Run outputs (may contain row-level predictions) ----
 runs/
