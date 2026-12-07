@@ -56,7 +56,9 @@ keep them out of git.
 
 | file | purpose |
 |---|---|
-| `R/load_run.R` | find and read a run folder, and validate required columns and values (fails clearly) |
+| `R/load_run.R` | find and read a run folder, and validate required columns and values (fails clearly); v2: splits off dx_check rows and reads class_probs / decision_support / clean_vs_messy / normalization_report |
+| `R/dx_metrics.R` | dx_check point metrics: macro AUROC/AUPRC, multiclass Brier, log loss, top-label ECE, top-k, agreement metrics, agreement table, confusion matrix |
+| `R/dx_analysis.R` | dx_check analysis: paired patient-cluster bootstrap (models x data variants), support_prob reliability, agreement levels, per-class, confusion, top-k, subgroups, clean vs messy, normalization tables, and their figures |
 | `R/metrics.R` | fast AUROC/AUPRC/Brier/threshold metrics, ROC and PR points |
 | `R/compare_models.R` | patient-level cluster bootstrap CIs, DeLong vs logreg, comparison table, ROC/PR and forest plots |
 | `R/calibration.R` | calibration intercept/slope, O/E, ICI, decile + loess calibration plots |
@@ -67,7 +69,7 @@ keep them out of git.
 | `run_analysis.R` | entry point |
 | `report.Rmd` | HTML report (rmarkdown) built from the saved figures and tables |
 | `make_fake_run.R` | fake run generator for development |
-| `tests/testthat/` | tests: bootstrap CI, suppression, loader validation |
+| `tests/testthat/` | tests: bootstrap CI, suppression, loader validation (v1 and v2), dx metrics |
 
 ## Methods notes
 
@@ -86,3 +88,43 @@ keep them out of git.
   method drawn side by side for all models. Local contributions are on the log-odds scale for
   logreg, lgbm and ebm, and on the probability scale for rf, so each model gets its own beeswarm
   axis.
+
+## dx_check (round 2, primary task)
+
+`run_analysis.R` analyses dx_check first, and `report.Rmd` shows it as the first section. Every output
+file starts with `dx_`.
+
+- **Data.** dx_check rows of `predictions.parquet` (`y_true`/`y_prob` null) plus `class_probs.parquet`.
+  These are required whenever dx rows exist. `decision_support.json`, `clean_vs_messy.parquet` and
+  `normalization_report.json` are optional. When one is missing, the related outputs are skipped with
+  a warning. The binary tasks keep their v1 behaviour, and only their `data_variant == "clean"` rows are used.
+- **Comparison** (`dx_comparison_table.{csv,md}`, `dx_forest_*.png`):
+  - Metrics: macro AUROC/AUPRC (unweighted one-vs-rest means over classes that have both outcomes),
+    multiclass Brier (sum over classes, 0–2), log loss (clipped at 1e-15), top-label ECE (10
+    equal-width bins), top-1 and top-3 accuracy (ties count in the event's favour), agreement AUROC,
+    alert rate when correct, flag rate when incorrect, and precision of well supported.
+  - All agreement metrics use in-scope events only (`support_prob` not null) and the **stored**
+    `agreement_level`.
+  - CIs come from a patient-cluster bootstrap. All four models and both data variants of a split
+    share each resample, so `messy_minus_clean` deltas are paired (`dx_messy_minus_clean_bootstrap.csv`).
+  - ECE is biased upward under resampling, so its percentile CI can lie above the estimate.
+- **Reliability** (`dx_support_calibration.csv`, `dx_reliability_*.png`): `support_prob` vs `initial_correct`,
+  with calibration intercept/slope, O/E, ICI and ECE. The agreement thresholds are drawn as dotted lines.
+- **Agreement levels** (`dx_agreement_levels.csv`): n, share and observed correctness (Wilson CI) per level.
+- **Per-class / confusion / top-k**:
+  - `dx_per_class.csv` + figure (classes with < 11 patients are suppressed).
+  - `dx_confusion_default_model.csv` + heatmap. It is row-normalized, and cells with 1–10 events show "<11".
+    The default model is `decision_support.json` `model`, else manifest `default_model`, else the lowest
+    clean oof log loss.
+  - `dx_topk.csv` + figure (k = 1..5).
+- **Subgroups** (`dx_fairness_subgroups.csv`): top-1/top-3, agreement AUROC, alert rate when correct and
+  flag rate when incorrect. Small-cell rule: < 11 patients suppresses the whole row. When < 11 patients
+  had a correct (or an incorrect) in-scope initial diagnosis, the agreement metrics are also suppressed.
+- **Clean vs messy** (`dx_clean_vs_messy.csv` + figure): the train × test grid with deltas vs clean→clean.
+  Normalization tables come from `normalization_report.json`: per-field auto/review/unmapped,
+  accuracy vs truth, unmapped terms seen ≥ 11 times, date ambiguity, and a lossless flattened copy.
+- **Checks**:
+  - `dx_python_metrics_crosscheck.csv` compares R with `metrics.parquet`.
+  - `dx_consistency.csv` checks the stored `pred_class` against the class_probs arg-max, and the stored
+    levels against the thresholds. Mismatches on charts with completeness below the warning level are
+    expected, because of the completeness adjustment.

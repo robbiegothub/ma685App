@@ -6,6 +6,9 @@
 # on the oof split), so the four models have different but plausible discrimination/calibration,
 # there is drift on test_temporal, repeat visits per patient, and a few tiny subgroups that must
 # be suppressed.
+# v2: also the primary multi-class task dx_check (10 target groups + other), clean and messy data
+# variants, class_probs.parquet, decision_support.json, clean_vs_messy.parquet and
+# normalization_report.json (see the dx_check block below and docs/run_outputs.md "v2 additions").
 #
 # Usage (from the repo root):  Rscript analysis/make_fake_run.R [run_id] [--set-latest]
 #   --set-latest  also write runs/latest.txt (off by default so a real run's pointer is not clobbered)
@@ -321,6 +324,269 @@ metrics <- preds %>%
   }) %>%
   ungroup() %>%
   as.data.frame()
+metrics$data_variant <- "clean"
+metrics$train_variant <- "clean"
+preds$data_variant <- "clean"
+
+# ==== dx_check (round 2, primary, multi-class) =====================================================
+# Simulated "chart picture": each event has a dominant group and a clarity; the Bayes posterior Q
+# over the 11 classes is a softmax of that picture and the confirmed final group is DRAWN from Q,
+# so Q is perfectly calibrated. Models see a shrunken, noisy version of log Q (more noise on the
+# messy variant and on test_temporal) and are calibrated on oof by vector scaling (temperature +
+# per-class bias). The RN's initial diagnosis is correct more often when the chart is clear, and
+# when wrong it is a plausible alternative (posterior-weighted or a confusable group), so
+# support_prob = P(proposed) is informative but not perfect.
+
+DX_TASK <- "dx_check"
+DX_CLASSES <- c("pneumonia", "heart_failure", "copd_asthma", "pulmonary_embolism", "acs", "sepsis",
+                "uti", "aki", "gi_bleed", "dka", "other")        # first 10 pool groups + other
+DX_PRIOR <- c(.13, .11, .09, .05, .08, .09, .08, .05, .05, .04, .23)
+DX_PRIOR <- DX_PRIOR / sum(DX_PRIOR)
+DX_CONFUSABLE <- list(
+  pneumonia = c("heart_failure", "copd_asthma", "pulmonary_embolism", "sepsis"),
+  heart_failure = c("copd_asthma", "pneumonia", "acs"), copd_asthma = c("heart_failure", "pneumonia"),
+  pulmonary_embolism = c("pneumonia", "acs"), acs = c("pulmonary_embolism", "heart_failure"),
+  sepsis = c("uti", "pneumonia"), uti = "sepsis", aki = c("dka", "sepsis"), gi_bleed = "other",
+  dka = c("aki", "sepsis"), other = c("sepsis", "gi_bleed"))
+DX_MODEL_SPECS <- list(   # shrink of log Q, model noise sd
+  logreg = list(shrink = 0.80, noise = 0.45), rf = list(shrink = 0.85, noise = 0.40),
+  lgbm = list(shrink = 0.92, noise = 0.33), ebm = list(shrink = 0.90, noise = 0.36))
+DX_MESSY_NOISE <- 0.50        # extra input noise on messy data
+DX_MESSY_ADAPT <- 0.75        # a model trained on messy data absorbs part of it
+DX_TEMPORAL_NOISE <- 0.30
+DEFAULT_DX_MODEL <- "lgbm"
+K <- length(DX_CLASSES)
+
+softmax_rows <- function(S) {
+  S <- S - apply(S, 1, max)
+  E <- exp(S)
+  E / rowSums(E)
+}
+draw_rows <- function(W) {  # one categorical draw per row of a (non-negative) weight matrix
+  CQ <- (W / rowSums(W)) %*% upper.tri(diag(ncol(W)), diag = TRUE)
+  pmin(ncol(W), 1L + as.integer(rowSums(CQ < runif(nrow(W)))))
+}
+# Vector scaling: P = softmax(T * Z + b), T and b (b[K] = 0) fitted by minimum log loss on oof.
+fit_vector_scaling <- function(Z, y) {
+  n <- nrow(Z)
+  Y <- diag(ncol(Z))[y, ]
+  f <- function(th) {
+    P <- softmax_rows(th[1] * Z + matrix(c(th[-1], 0), n, ncol(Z), byrow = TRUE))
+    -mean(log(pmax(P[cbind(seq_len(n), y)], 1e-15)))
+  }
+  g <- function(th) {
+    P <- softmax_rows(th[1] * Z + matrix(c(th[-1], 0), n, ncol(Z), byrow = TRUE))
+    G <- (P - Y) / n
+    c(sum(G * Z), colSums(G)[-ncol(Z)])
+  }
+  optim(c(1, rep(0, ncol(Z) - 1)), f, g, method = "BFGS")$par
+}
+apply_vector_scaling <- function(Z, th) {
+  softmax_rows(th[1] * Z + matrix(c(th[-1], 0), nrow(Z), ncol(Z), byrow = TRUE))
+}
+
+message("simulating ", DX_TASK)
+dx_pools <- list(oof = make_patients(1450, "dxtr"), test_random = make_patients(1450, "dxte"),
+                 test_temporal = make_patients(1450, "dxtt"))
+dx_windows <- list(oof = as.POSIXct(c("2019-01-01", "2022-12-31"), tz = "UTC"),
+                   test_random = as.POSIXct(c("2019-01-01", "2022-12-31"), tz = "UTC"),
+                   test_temporal = as.POSIXct(c("2023-01-01", "2023-12-31"), tz = "UTC"))
+dev <- bind_rows(lapply(names(dx_pools), function(s) {
+  e <- make_events(dx_pools[[s]], EVENTS_PER_SPLIT, dx_windows[[s]][1], dx_windows[[s]][2])
+  e$split <- s
+  e
+}))
+n_dx <- nrow(dev)
+dev$encounter_id <- sprintf("dx_e%07d", sample.int(9e6, n_dx))
+dev$fold <- ifelse(dev$split == "oof", as.integer(factor(dev$patient_id)) %% 5L, -1L)
+is_oof_dx <- dev$split == "oof"
+
+Cmat <- matrix(0, K, K, dimnames = list(DX_CLASSES, DX_CLASSES))
+for (k in DX_CLASSES) Cmat[k, DX_CONFUSABLE[[k]]] <- 1
+dom <- sample.int(K, n_dx, TRUE, DX_PRIOR)
+clarity <- pmax(0, rnorm(n_dx, 3.6, 1) - 0.6 * (dev$age_band == "80+") + 0.4 * dev$u)
+S <- matrix(log(DX_PRIOR), n_dx, K, byrow = TRUE)
+S[cbind(seq_len(n_dx), dom)] <- S[cbind(seq_len(n_dx), dom)] + clarity
+S <- S + clarity * Cmat[dom, ] * matrix(runif(n_dx * K, 0.3, 0.7), n_dx)
+S <- S + matrix(rnorm(n_dx * K, 0, 0.6), n_dx)
+Q <- softmax_rows(S)
+y_dx <- draw_rows(Q)
+
+# RN's initial (proposed) diagnosis
+q_true <- Q[cbind(seq_len(n_dx), y_dx)]
+p_correct <- plogis(4 + 1.6 * qlogis(pmin(pmax(q_true, 1e-4), 1 - 1e-4)))
+init_correct <- rbinom(n_dx, 1, p_correct)
+Q0 <- Q
+Q0[cbind(seq_len(n_dx), y_dx)] <- 0
+Q0[, K] <- 0.5 * Q0[, K]
+alt_post <- draw_rows(Q0)
+Cr <- Cmat[y_dx, ]
+Cr[Cr == 0] <- 0.05
+Cr[cbind(seq_len(n_dx), y_dx)] <- 0
+alt_conf <- draw_rows(Cr)
+proposed_idx <- ifelse(init_correct == 1, y_dx, ifelse(runif(n_dx) < 0.5, alt_post, alt_conf))
+# a non-target initial diagnosis (group "other") is out of scope for the tool
+proposed_class <- ifelse(proposed_idx == K, OUT_OF_SCOPE, DX_CLASSES[proposed_idx])
+true_class <- DX_CLASSES[y_dx]
+
+completeness <- list(clean = round(rbeta(n_dx, 9, 2), 3))
+completeness$messy <- round(pmax(0, completeness$clean - rbeta(n_dx, 2, 7)), 3)
+
+messy_noise <- matrix(rnorm(n_dx * K, 0, DX_MESSY_NOISE), n_dx)
+temporal_noise <- matrix(rnorm(n_dx * K, 0, DX_TEMPORAL_NOISE), n_dx) * (dev$split == "test_temporal")
+logQ <- log(Q)
+
+support_of <- function(P) {
+  s <- rep(NA_real_, n_dx)
+  ins <- proposed_class != OUT_OF_SCOPE
+  s[ins] <- P[cbind(which(ins), match(proposed_class[ins], DX_CLASSES))]
+  s
+}
+derive_thresholds <- function(support, correct, max_alert = 0.10, min_prec = 0.90) {
+  ok <- !is.na(support)
+  s <- support[ok]
+  y <- correct[ok]
+  unc <- unname(quantile(s[y == 1], max_alert, type = 1))
+  grid <- seq(round(unc + 0.01, 3), 0.99, by = 0.005)
+  prec <- vapply(grid, function(t) if (sum(s >= t) >= 50) mean(y[s >= t]) else NA_real_, numeric(1))
+  well <- grid[which(!is.na(prec) & prec >= min_prec)[1]]
+  if (is.na(well)) well <- 0.95
+  c(well_supported = round(well, 3), uncertain = round(unc, 3))
+}
+levels_of <- function(support, th, compl, warn_below = 0.6) {
+  lvl <- level_from_thresholds(support, th[["well_supported"]], th[["uncertain"]])
+  # incomplete chart -> one step toward "uncertain"
+  low <- !is.na(lvl) & compl < warn_below
+  lvl[low] <- "uncertain"
+  lvl
+}
+top3_of <- function(P) {
+  o <- t(apply(P, 1, function(r) order(r, decreasing = TRUE)[1:3]))
+  paste(DX_CLASSES[o[, 1]], DX_CLASSES[o[, 2]], DX_CLASSES[o[, 3]], sep = ";")
+}
+
+dx_probs <- list()      # model|variant -> P (all splits)
+dx_thresholds <- list()
+cm_probs <- list()      # clean-trained model on messy inputs (only for the clean_vs_messy grid)
+for (m in MODELS) {
+  ms <- DX_MODEL_SPECS[[m]]
+  base <- ms$shrink * logQ + matrix(rnorm(n_dx * K, 0, ms$noise), n_dx) + temporal_noise
+  Z <- list(clean = base, messy = base + DX_MESSY_ADAPT * messy_noise)
+  th_clean <- NULL
+  for (v in names(Z)) {
+    cal <- fit_vector_scaling(Z[[v]][is_oof_dx, ], y_dx[is_oof_dx])
+    dx_probs[[paste(m, v, sep = "|")]] <- apply_vector_scaling(Z[[v]], cal)
+    if (v == "clean") {
+      th_clean <- cal
+      dx_thresholds[[m]] <- derive_thresholds(support_of(dx_probs[[paste(m, v, sep = "|")]])[is_oof_dx],
+                                              init_correct[is_oof_dx])
+    }
+  }
+  # train clean, test messy: clean model and calibration, messy inputs (not adapted)
+  cm_probs[[m]] <- apply_vector_scaling(base + messy_noise, th_clean)
+}
+
+dx_pred_rows <- list()
+dx_cp_rows <- list()
+dx_metric_rows <- list()
+dx_cell_metrics <- function(P, rows, support, level) {
+  dx_core_metrics(y_dx[rows], P[rows, , drop = FALSE], support[rows], init_correct[rows], level[rows])
+}
+for (m in MODELS) for (v in c("clean", "messy")) {
+  P <- dx_probs[[paste(m, v, sep = "|")]]
+  support <- support_of(P)
+  level <- levels_of(support, dx_thresholds[[m]], completeness[[v]])
+  dx_pred_rows[[length(dx_pred_rows) + 1]] <- data.frame(
+    task = DX_TASK, model = m, split = dev$split, fold = as.integer(dev$fold),
+    patient_id = dev$patient_id, encounter_id = dev$encounter_id, index_time = dev$index_time,
+    y_true = NA_integer_, y_prob = NA_real_,
+    sex = dev$sex, race = dev$race, ethnicity = dev$ethnicity, insurance = dev$insurance,
+    age_band = dev$age_band,
+    true_class = true_class, proposed_class = proposed_class,
+    pred_class = DX_CLASSES[max.col(P, ties.method = "first")], support_prob = support,
+    initial_correct = as.integer(init_correct), agreement_level = level, top3 = top3_of(P),
+    completeness = completeness[[v]], data_variant = v, stringsAsFactors = FALSE)
+  dx_cp_rows[[length(dx_cp_rows) + 1]] <- data.frame(
+    task = DX_TASK, model = m, split = rep(dev$split, K), data_variant = v,
+    encounter_id = rep(dev$encounter_id, K), class = rep(DX_CLASSES, each = n_dx), prob = as.vector(P),
+    stringsAsFactors = FALSE)
+  for (s in unique(dev$split)) {
+    rows <- which(dev$split == s)
+    val <- c(dx_cell_metrics(P, rows, support, level), n = length(rows), n_classes = K)
+    dx_metric_rows[[length(dx_metric_rows) + 1]] <- data.frame(
+      task = DX_TASK, model = m, split = s, metric = names(val), value = unname(val),
+      data_variant = v, train_variant = v, stringsAsFactors = FALSE)
+  }
+}
+
+# clean-vs-messy grid on test_random
+cvm_rows <- list()
+tr <- which(dev$split == "test_random")
+for (m in MODELS) {
+  grid <- list(c("clean", "clean", paste(m, "clean", sep = "|")), c("messy", "messy", paste(m, "messy", sep = "|")),
+               c("clean", "messy", NA))
+  for (g in grid) {
+    P <- if (is.na(g[3])) cm_probs[[m]] else dx_probs[[g[3]]]
+    support <- support_of(P)
+    level <- levels_of(support, dx_thresholds[[m]], completeness[[g[2]]])
+    val <- c(dx_cell_metrics(P, tr, support, level), n = length(tr), n_classes = K)
+    cvm_rows[[length(cvm_rows) + 1]] <- data.frame(task = DX_TASK, model = m, train_variant = g[1],
+                                                   test_variant = g[2], metric = names(val),
+                                                   value = unname(val), stringsAsFactors = FALSE)
+  }
+}
+
+preds <- bind_rows(preds, bind_rows(dx_pred_rows))
+metrics <- bind_rows(metrics, bind_rows(dx_metric_rows))
+class_probs <- bind_rows(dx_cp_rows)
+clean_vs_messy <- bind_rows(cvm_rows)
+n_index[[DX_TASK]] <- n_dx
+
+decision_support <- c(
+  as.list(dx_thresholds[[DEFAULT_DX_MODEL]]),
+  list(derived_on = "oof", model = DEFAULT_DX_MODEL, data_variant = "clean",
+       policy = list(max_alert_rate_when_correct = 0.10, min_precision_well_supported = 0.90),
+       completeness_warn_below = 0.6,
+       per_model = lapply(dx_thresholds, as.list))
+)
+
+# normalization report of the (fake) messy load
+norm_field <- function(n, a, r, prec) {
+  auto <- round(n * a)
+  review <- round(n * r)
+  list(n = n, auto = auto, review = review, unmapped = n - auto - review, auto_precision = prec)
+}
+normalization_report <- list(
+  source = "messy (FAKE)",
+  fields = list(
+    `diagnoses.dx_text` = norm_field(14200, 0.78, 0.14, 0.981),
+    `encounters.chief_complaint` = norm_field(6000, 0.88, 0.08, 0.992),
+    `labs.lab_code` = norm_field(160000, 0.95, 0.04, 0.998),
+    `labs.unit` = norm_field(160000, 0.91, 0.06, 0.995),
+    `medications.drug_name` = norm_field(42000, 0.82, 0.11, 0.986),
+    `vitals.vital_code` = norm_field(98000, 0.97, 0.02, 0.999),
+    `patients.race` = norm_field(4350, 0.96, 0.02, 0.997),
+    `patients.insurance` = norm_field(4350, 0.93, 0.05, 0.994)
+  ),
+  unmapped_terms = list(
+    list(field = "diagnoses.dx_text", term = "sob ?pna", count = 212L),
+    list(field = "diagnoses.dx_text", term = "r/o acs", count = 168L),
+    list(field = "diagnoses.dx_text", term = "chf exac vs copd", count = 97L),
+    list(field = "medications.drug_name", term = "home meds per list", count = 84L),
+    list(field = "diagnoses.dx_text", term = "uro sepsis?", count = 61L),
+    list(field = "labs.unit", term = "mmol", count = 44L),
+    list(field = "encounters.chief_complaint", term = "not feeling right", count = 39L),
+    list(field = "diagnoses.dx_text", term = "gib vs coffee ground emesis", count = 23L),
+    list(field = "diagnoses.dx_text", term = "rare free text", count = 4L)
+  ),
+  date_ambiguity = list(
+    `encounters.start_time` = list(n_values = 21000L, ambiguous = 640L, resolved = 602L, unresolved = 38L),
+    `labs.result_time` = list(n_values = 160000L, ambiguous = 2100L, resolved = 2040L, unresolved = 60L),
+    `diagnoses.recorded_time` = list(n_values = 14200L, ambiguous = 410L, resolved = 371L, unresolved = 39L)
+  ),
+  accuracy = list(auto_precision = 0.991, review_rate = 0.052, unmapped_rate = 0.024,
+                  column_map_accuracy = 0.958, n_truth_checked = 25000L)
+)
 
 manifest <- list(
   run_id = RUN_ID,
@@ -328,11 +594,13 @@ manifest <- list(
   data_source = "FAKE: simulated by analysis/make_fake_run.R (not patient data, not the synthetic generator)",
   git_commit = "fake",
   python_version = "n/a (fake run written by R)",
-  tasks = names(TASK_SPECS),
+  tasks = c(DX_TASK, names(TASK_SPECS)),
   models = MODELS,
   n_index_events = n_index,
-  prevalence = lapply(prev_out, function(x) round(x, 4)),
-  temporal_cutoff = "2023-01-01"
+  prevalence = lapply(prev_out, function(x) round(x, 4)),   # binary tasks only
+  temporal_cutoff = "2023-01-01",
+  dx_classes = DX_CLASSES,
+  data_variants = c("clean", "messy")
 )
 quality <- list(
   patients = list(invalid_vocab = 3L, duplicate_patient_id = 0L, birth_after_death = 1L),
@@ -353,7 +621,20 @@ arrow::write_parquet(metrics, file.path(run_dir, "metrics.parquet"))
 arrow::write_parquet(gi, file.path(run_dir, "global_importance.parquet"))
 arrow::write_parquet(shap, file.path(run_dir, "shap.parquet"))
 arrow::write_parquet(pdp, file.path(run_dir, "pdp.parquet"))
+arrow::write_parquet(class_probs, file.path(run_dir, "class_probs.parquet"))
+arrow::write_parquet(clean_vs_messy, file.path(run_dir, "clean_vs_messy.parquet"))
+write_json(decision_support, "decision_support.json")
+write_json(normalization_report, "normalization_report.json")
 if (set_latest) writeLines(RUN_ID, file.path(repo_root, "runs", "latest.txt"))
 
-message(sprintf("Wrote fake run to %s: %d prediction rows, %d shap rows, %d pdp rows.",
-                run_dir, nrow(preds), nrow(shap), nrow(pdp)))
+message(sprintf("Wrote fake run to %s: %d prediction rows (%d dx_check), %d class_probs rows, %d shap rows, %d pdp rows.",
+                run_dir, nrow(preds), sum(preds$task == DX_TASK), nrow(class_probs), nrow(shap), nrow(pdp)))
+dxs <- preds[preds$task == DX_TASK & preds$split == "test_random", ]
+for (v in c("clean", "messy")) {
+  mm <- metrics[metrics$task == DX_TASK & metrics$split == "test_random" & metrics$data_variant == v &
+                  metrics$metric %in% c("top1_acc", "macro_auroc", "agreement_auroc"), ]
+  message(sprintf("  dx_check test_random %s: %s", v,
+                  paste(sprintf("%s/%s=%.3f", mm$model, mm$metric, mm$value), collapse = " ")))
+}
+message(sprintf("  dx_check: initial correct %.3f, out of scope %.3f",
+                mean(dxs$initial_correct), mean(dxs$proposed_class == OUT_OF_SCOPE)))

@@ -1,5 +1,5 @@
 ---
-title: "MA685 risk models: evaluation report"
+title: "MA685 models: evaluation report"
 subtitle: "Research prototype, not for clinical use"
 date: "`r format(Sys.time(), '%Y-%m-%d %H:%M')`"
 output:
@@ -52,12 +52,249 @@ if (length(info$failures)) {
 ```{r run-summary}
 ne <- unlist(man$n_index_events)
 pv <- unlist(man$prevalence)
-knitr::kable(data.frame(Task = names(ne), `Index events` = ne, Prevalence = round(pv[names(ne)], 3),
+knitr::kable(data.frame(Task = names(ne), `Index events` = ne,
+                        Prevalence = ifelse(is.na(pv[names(ne)]), "multi-class", sprintf("%.3f", pv[names(ne)])),
                         check.names = FALSE), row.names = FALSE,
-             caption = "Cohort size per task (from manifest.json; all splits).")
+             caption = "Cohort size per task (from manifest.json; all splits). dx_check counts may cover both data variants.")
 ```
 
-## Model comparison
+```{r dx-setup}
+dxi <- info$dx
+has_dx <- !is.null(dxi) && !is.null(tab("dx_comparison_table"))
+dx_tab <- tab("dx_comparison_table")
+f3 <- function(x) ifelse(is.na(x), "", sprintf("%.3f", x))
+```
+
+`r if (has_dx) "## Diagnosis check (dx_check, primary task)" else ""`
+
+```{r dx-intro, results = "asis", eval = has_dx}
+cat(sprintf(paste(
+  "The model predicts the **confirmed final diagnosis group** (%d classes: %s) from the chart available when",
+  "the initial diagnosis is recorded. The **support probability** is the model's calibrated",
+  "P(final group = proposed initial group | chart). The app turns it into an **agreement level**",
+  "(well supported / uncertain / not well supported) using the thresholds in `decision_support.json`,",
+  "and lowers confidence one step when the chart is incomplete. Agreement metrics use **in-scope**",
+  "events only, meaning the initial diagnosis is one of the modeled groups. Other initial diagnoses get no score.",
+  "Single-model figures use **%s** (%s).\n"),
+  length(dxi$classes), paste(dxi$classes, collapse = ", "), dxi$default_model, dxi$default_model_how))
+```
+
+```{r dx-thresholds, eval = has_dx}
+th <- tab("dx_agreement_thresholds")
+cd <- tab("dx_class_distribution")
+if (!is.null(th)) knitr::kable(th, digits = 3, row.names = FALSE,
+                               caption = "Agreement thresholds (support_prob cut-offs) from decision_support.json.")
+```
+
+```{r dx-classes, eval = has_dx}
+if (!is.null(cd)) {
+  d <- cd[cd$data_variant == "clean", ]
+  w <- tidyr::pivot_wider(d[c("true_class", "split", "n")], names_from = "split", values_from = "n")
+  w <- w[order(match(w$true_class, dxi$classes)), ]
+  knitr::kable(w, row.names = FALSE, caption = "Index events per confirmed final group (clean data; blank = fewer than 11 patients).")
+}
+```
+
+`r if (has_dx) "### Model comparison" else ""`
+
+```{r dx-cmp-text, results = "asis", eval = has_dx}
+cat(sprintf(paste(
+  "Point estimates with 95%% **patient-level cluster bootstrap** percentile CIs (B = %d). All models and both",
+  "data variants of a split share the same patient resamples, so differences are paired.",
+  "Macro AUROC/AUPRC are unweighted means of one-vs-rest values. Brier is the multiclass Brier",
+  "(sum over classes, range 0 to 2). ECE is top-label with %d equal-width bins. Resampling inflates ECE, so its",
+  "percentile interval can lie above the point estimate. Alert rate when correct is the share of correct",
+  "initial diagnoses shown *not well supported*. Flag rate when incorrect is the same share among incorrect",
+  "initial diagnoses. Precision (well supported) is the observed correctness among *well supported* cases.",
+  "All three use the stored agreement levels.\n"), info$bootstrap_B, 10L))
+```
+
+```{r dx-cmp-main, results = "asis", eval = has_dx}
+main <- dx_tab[dx_tab$data_variant == "clean" & dx_tab$split == "test_random", ]
+if (nrow(main)) {
+  f <- format_dx_comparison(main, "class"); f$Split <- NULL; f$Data <- NULL
+  print(knitr::kable(f, row.names = FALSE, caption = "Class prediction, clean data, test_random."))
+  f <- format_dx_comparison(main, "agreement"); f$Split <- NULL; f$Data <- NULL
+  print(knitr::kable(f, row.names = FALSE, caption = "Agreement with the initial diagnosis, clean data, test_random."))
+}
+other <- dx_tab[!(dx_tab$data_variant == "clean" & dx_tab$split == "test_random"), ]
+if (nrow(other)) {
+  cat("\n\n<details><summary>Other splits and the messy data variant (click to expand)</summary>\n\n")
+  print(knitr::kable(format_dx_comparison(other), row.names = FALSE))
+  cat("\n\n</details>\n")
+}
+```
+
+```{r dx-forest, eval = has_dx}
+show_figs("^dx_forest_clean\\.png$")
+```
+
+`r if (has_dx) "### Reliability of the support probability" else ""`
+
+```{r dx-rel-text, results = "asis", eval = has_dx}
+cat(paste(
+  "The support probability is a calibrated probability of the **final class**. The check below asks a different",
+  "question: is it also calibrated for **\"the initial diagnosis is correct\"**? That need not hold. The initial",
+  "diagnosis carries clinical information that the model never sees, so among proposals with the same",
+  "support_prob, more turn out correct than the probability says (points above the diagonal). This is why",
+  "the agreement thresholds are derived empirically on out-of-fold data and not read off the probability.",
+  "The intercept and slope come from a logistic recalibration of initial_correct on logit(support_prob).",
+  "The intercept is calibration-in-the-large (0 ideal) and the slope should be 1. ECE uses 10 equal-width bins.\n"))
+```
+
+```{r dx-rel-table, eval = has_dx}
+sc <- tab("dx_support_calibration")
+if (!is.null(sc)) {
+  d <- sc[sc$split != "oof", c("model", "split", "data_variant", "n_in_scope", "cal_intercept", "cal_slope",
+                               "oe_ratio", "ici", "support_ece", "mean_pred", "obs_rate")]
+  knitr::kable(d, digits = 3, row.names = FALSE,
+               caption = "Calibration of support_prob for initial_correct (in-scope events).")
+}
+```
+
+```{r dx-rel-figs, eval = has_dx}
+show_figs("^dx_reliability_clean_test_random\\.png$")
+```
+
+<details><summary>Reliability on test_temporal and on the messy variant (click to expand)</summary>
+
+```{r dx-rel-figs-more, eval = has_dx}
+show_figs("^dx_reliability_(clean_test_temporal|messy_.*)\\.png$")
+```
+
+</details>
+
+`r if (has_dx) "### Agreement levels" else ""`
+
+```{r dx-levels, results = "asis", eval = has_dx}
+al <- tab("dx_agreement_levels")
+if (!is.null(al)) {
+  d <- al[al$split == "test_random" & al$data_variant == "clean", ]
+  out <- data.frame(Model = d$model, Level = d$level, n = ifelse(is.na(d$n), "<11", as.character(d$n)),
+                    `Share of in-scope` = f3(d$share),
+                    `Observed correct` = fmt_ci(d$correct_rate, d$correct_lo, d$correct_hi),
+                    check.names = FALSE)
+  print(knitr::kable(out, row.names = FALSE,
+                     caption = "Observed correctness of the initial diagnosis per agreement level (clean data, test_random; Wilson 95% CIs). All splits and variants: tables/dx_agreement_levels.csv."))
+}
+```
+
+```{r dx-levels-fig, eval = has_dx}
+show_figs("^dx_agreement_levels_clean_test_random\\.png$")
+```
+
+`r if (has_dx) "### Per-class performance and confusion matrix" else ""`
+
+```{r dx-perclass, eval = has_dx}
+show_figs("^dx_per_class_clean_test_random\\.png$")
+show_figs(paste0("^dx_confusion_.*_clean_test_random\\.png$"))
+```
+
+`r if (has_dx) "### Top-k accuracy" else ""`
+
+```{r dx-topk, eval = has_dx}
+show_figs("^dx_topk_test_random\\.png$")
+```
+
+`r if (has_dx) "### Subgroups" else ""`
+
+```{r dx-fair-text, results = "asis", eval = has_dx}
+cat(paste(
+  "Performance by sex, race, ethnicity, insurance and age band (clean data, test_random), using the stored agreement",
+  "levels. Subgroups with **fewer than 11 patients** are fully suppressed. Agreement metrics and the",
+  "initial-correct rate are also suppressed when fewer than 11 patients in the subgroup had a correct (or an",
+  "incorrect) in-scope initial diagnosis. Subgroups have no CIs, and small ones are noisy.\n"))
+```
+
+```{r dx-fair-fig, eval = has_dx}
+show_figs("^dx_fairness_clean_test_random\\.png$")
+```
+
+```{r dx-fair-table, results = "asis", eval = has_dx}
+dfm <- tab("dx_fairness_subgroups")
+if (!is.null(dfm)) {
+  d <- dfm[dfm$split == "test_random" & dfm$data_variant == "clean", ]
+  cat("\n\n<details><summary>Subgroup table (click to expand)</summary>\n\n")
+  print(knitr::kable(format_dx_fairness_table(d), row.names = FALSE))
+  cat("\n\n</details>\n")
+}
+```
+
+`r if (has_dx) "### Clean vs messy data" else ""`
+
+```{r dx-cvm-text, results = "asis", eval = has_dx}
+cat(paste(
+  "`clean_vs_messy.parquet` holds the grid train variant × test variant: clean→clean, messy→messy (the pipeline",
+  "trained and evaluated on the messy, normalized data) and clean→messy (the clean model applied to messy",
+  "inputs). The deltas are relative to clean→clean. The grid has point estimates only. Paired bootstrap CIs",
+  "of messy − clean (both trained and tested on their own variant, same patients) come from the row-level",
+  "predictions.\n"))
+```
+
+```{r dx-cvm-table, results = "asis", eval = has_dx}
+cvm <- tab("dx_clean_vs_messy")
+if (!is.null(cvm)) {
+  out <- data.frame(Model = cvm$model, Metric = unname(DX_METRIC_LABELS[cvm$metric]),
+                    `clean→clean` = f3(cvm$`clean->clean`), `messy→messy` = f3(cvm$`messy->messy`),
+                    `clean→messy` = f3(cvm$`clean->messy`),
+                    `Δ messy→messy` = sprintf("%+.3f", cvm$delta_messy_messy),
+                    `Δ clean→messy` = sprintf("%+.3f", cvm$delta_clean_messy),
+                    check.names = FALSE)
+  key <- c("Macro AUROC", "Top-1 accuracy", "Log loss", "Agreement AUROC", "Alert rate when correct",
+           "Flag rate when incorrect")
+  print(knitr::kable(out[out$Metric %in% key, ], row.names = FALSE,
+                     caption = "Clean vs messy, test_random (key metrics; all metrics in tables/dx_clean_vs_messy.csv)."))
+}
+mb <- tab("dx_messy_minus_clean_bootstrap")
+if (!is.null(mb)) {
+  d <- mb[mb$split == "test_random", ]
+  w <- tidyr::pivot_wider(data.frame(model = d$model, metric = unname(DX_METRIC_LABELS[d$metric]),
+                                     v = sprintf("%+.3f (%+.3f, %+.3f)", d$estimate, d$lo, d$hi)),
+                          names_from = "metric", values_from = "v")
+  print(knitr::kable(w, row.names = FALSE,
+                     caption = "Messy − clean (each trained and tested on its own variant), test_random, paired patient-level bootstrap 95% CI."))
+}
+```
+
+```{r dx-cvm-fig, eval = has_dx}
+show_figs("^dx_clean_vs_messy\\.png$")
+```
+
+`r if (has_dx && !is.null(tab("dx_normalization_fields"))) "#### Normalization quality of the messy data" else ""`
+
+```{r dx-norm, results = "asis", eval = has_dx}
+nf <- tab("dx_normalization_fields")
+na_ <- tab("dx_normalization_accuracy")
+nu <- tab("dx_normalization_unmapped_terms")
+nd <- tab("dx_normalization_dates")
+if (!is.null(na_)) print(knitr::kable(na_, digits = 3, row.names = FALSE,
+                                      caption = "Normalization accuracy against the synthetic truth key (normalization_report.json)."))
+if (!is.null(nf)) print(knitr::kable(nf, digits = 3, row.names = FALSE,
+                                     caption = "Share of values auto-mapped, sent to review and left unmapped, per field."))
+if (!is.null(nu)) print(knitr::kable(nu, row.names = FALSE,
+                                     caption = "Most frequent unmapped terms (terms seen fewer than 11 times are not shown)."))
+if (!is.null(nd)) print(knitr::kable(nd, row.names = FALSE, caption = "Date ambiguity (day/month order)."))
+```
+
+```{r dx-norm-fig, eval = has_dx}
+show_figs("^dx_normalization\\.png$")
+```
+
+```{r dx-checks, results = "asis", eval = has_dx}
+xc <- tab("dx_python_metrics_crosscheck")
+cs <- tab("dx_consistency")
+if (!is.null(xc)) {
+  cat(sprintf("\nConsistency check: R point estimates vs Python `metrics.parquet` (dx_check), max |difference| = %.2g over %d values.",
+              max(xc$abs_diff, na.rm = TRUE), nrow(xc)))
+}
+if (!is.null(cs)) {
+  cat(sprintf(" Stored `pred_class` differs from the arg-max of `class_probs` in %d rows. Stored agreement levels differ from the thresholds in %d rows, %d of them on charts with completeness at or above the warning level, where the completeness adjustment does not explain them (tables/dx_consistency.csv).\n",
+              sum(cs$pred_class_mismatch), sum(cs$level_mismatch_vs_thresholds, na.rm = TRUE),
+              sum(cs$level_mismatch_complete_charts, na.rm = TRUE)))
+}
+```
+
+## Binary tasks: model comparison
 
 Each cell is the point estimate with a 95% **patient-level cluster bootstrap** percentile CI
 (patients are resampled with all their index events, B = `r info$bootstrap_B`; all models are
@@ -88,13 +325,13 @@ if (!is.null(xc)) {
 }
 ```
 
-## ROC and precision-recall curves
+## Binary tasks: ROC and precision-recall curves
 
 ```{r roc}
 show_figs("^roc_pr_.*\\.png$")
 ```
 
-## Calibration
+## Binary tasks: calibration
 
 Calibration intercept (calibration-in-the-large; 0 is ideal), slope (1 is ideal), observed/expected
 ratio and integrated calibration index (ICI, mean |loess-smoothed observed − predicted|).
@@ -110,7 +347,7 @@ if (!is.null(cal)) {
 show_figs("^calibration_test_.*\\.png$")
 ```
 
-## Decision curves
+## Binary tasks: decision curves
 
 Net benefit of using each model to decide who is "high risk" across threshold probabilities,
 compared with treating everyone and no one (dcurves). Only thresholds in a clinically plausible
@@ -120,7 +357,7 @@ range for each task's prevalence are shown.
 show_figs("^decision_curves_.*\\.png$")
 ```
 
-## Fairness and subgroups
+## Binary tasks: fairness and subgroups
 
 Metrics by sex, race, ethnicity, insurance and age band on `test_random`, at each model's stored
 threshold: AUROC, calibration-in-the-large as observed/expected events (O/E), FNR (1 − sensitivity)
@@ -152,7 +389,7 @@ points above the diagonal mean the model under-predicts risk for that group.
 show_figs("^subgroup_calibration_.*\\.png$")
 ```
 
-## Explanations
+## Binary tasks: explanations
 
 Importance values come from Python (`global_importance.parquet`) and are only compared **within**
 a method: permutation importance (AUROC drop on `test_random`) is shown side by side for all models;
@@ -196,3 +433,11 @@ if (!is.null(q)) knitr::kable(q, row.names = FALSE)
   are on different scales and are not comparable with each other.
 - Decision curves assume the harms/benefits implied by the threshold probability and ignore
   resource constraints.
+- dx_check: the "ground truth" is the confirmed final diagnosis group as coded, so label noise from coding
+  practice and later information is part of it. Agreement metrics leave out initial diagnoses outside the
+  modeled groups. The support probability is not calibrated for "the initial diagnosis is correct",
+  because the initial diagnosis itself carries information the model does not see. The agreement
+  thresholds were chosen on out-of-fold data, and their uncertainty is not propagated.
+- dx_check: the clean-vs-messy grid comes from Python as point estimates. Only the messy − clean contrast
+  between models trained on their own variant gets a bootstrap CI. ECE percentile intervals are biased
+  upward under resampling.

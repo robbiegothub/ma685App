@@ -17,6 +17,28 @@ NEUTRAL_DARK  <- as.character(wesanderson::wes_palette("IsleofDogs1")[4])  # nea
 NEUTRAL_GREY  <- as.character(wesanderson::wes_palette("IsleofDogs1")[6])  # grey       #8D8680
 NEUTRAL_LIGHT <- as.character(wesanderson::wes_palette("IsleofDogs1")[5])  # light grey #D9D0D3
 
+# dx_check agreement levels (badge colours in figures; the text label is always shown too).
+AGREEMENT_COLORS <- c(
+  well_supported     = as.character(wesanderson::wes_palette("Darjeeling1")[2]),  # teal green #00A08A
+  uncertain          = as.character(wesanderson::wes_palette("Darjeeling1")[3]),  # amber      #F2AD00
+  not_well_supported = as.character(wesanderson::wes_palette("FantasticFox1")[5]) # dark red   #B40F20
+)
+AGREEMENT_LABELS <- c(well_supported = "Well supported", uncertain = "Uncertain",
+                      not_well_supported = "Not well supported")
+agreement_palette <- function() stats::setNames(AGREEMENT_COLORS, AGREEMENT_LABELS[names(AGREEMENT_COLORS)])
+
+# Clean-vs-messy grid cells (train variant -> test variant).
+GRID_COLORS <- c(
+  "train clean, test clean" = as.character(wesanderson::wes_palette("FantasticFox1")[3]),  # #46ACC8
+  "train messy, test messy" = as.character(wesanderson::wes_palette("FantasticFox1")[5]),  # #B40F20
+  "train clean, test messy" = as.character(wesanderson::wes_palette("FantasticFox1")[1])   # #DD8D29
+)
+grid_palette <- function() GRID_COLORS
+
+# Sequential fill for heatmaps (light grey-blue -> dark blue).
+HEAT_LOW  <- as.character(wesanderson::wes_palette("Chevalier1")[3])   # #D3DDDC
+HEAT_HIGH <- as.character(wesanderson::wes_palette("Darjeeling2")[2])  # #046C9A
+
 # Continuous palette for SHAP beeswarm feature values (low -> high).
 zissou_continuous <- function(n = 100) {
   as.character(wesanderson::wes_palette("Zissou1", n, type = "continuous"))
@@ -74,6 +96,7 @@ theme_ma685 <- function(base_size = 10) {
 }
 
 TASK_LABELS <- c(
+  dx_check = "Diagnosis check (does the chart support the initial diagnosis?)",
   ed_admit_triage = "ED admission (at triage)",
   readmit30_discharge = "30-day readmission (at discharge)"
 )

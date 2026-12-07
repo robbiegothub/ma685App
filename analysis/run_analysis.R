@@ -41,9 +41,9 @@ fig_dir <- file.path(out_dir, "figures")
 tab_dir <- file.path(out_dir, "tables")
 dir.create(fig_dir, recursive = TRUE, showWarnings = FALSE)
 dir.create(tab_dir, recursive = TRUE, showWarnings = FALSE)
-message(sprintf("Run %s (%s): %d prediction rows, tasks: %s, models: %s",
+message(sprintf("Run %s (%s): %d binary prediction rows (tasks: %s), %d dx_check rows, models: %s",
                 run$run_id, run$run_dir, nrow(run$predictions), paste(run$tasks, collapse = ", "),
-                paste(run$models, collapse = ", ")))
+                if (is.null(run$dx)) 0L else nrow(run$dx$predictions), paste(run$models, collapse = ", ")))
 
 figures <- character(0)
 fig <- function(plot, name, width = 8, height = 5) {
@@ -72,9 +72,115 @@ splits_present <- intersect(SPLITS, unique(run$predictions$split))
 test_splits <- intersect(c("test_random", "test_temporal"), splits_present)
 preds <- run$predictions
 models <- run$models
+has_binary <- length(run$tasks) > 0
+dx <- run$dx
+dx_info <- NULL
+dx_cmp <- NULL
+
+# ---- 0. dx_check (primary, multi-class) ----------------------------------------------------------
+if (!is.null(dx)) {
+  dx_models <- dx$models
+  section("dx_check: setup and consistency checks", {
+    cells <- dx_cells(dx)
+    write_tab(dx$agreement_thresholds, "dx_agreement_thresholds")
+    warn_below <- dx$decision_support$completeness_warn_below %||% 0.6
+    write_tab(dx_consistency(cells, dx$agreement_thresholds, warn_below), "dx_consistency")
+    cls <- dx$predictions[dx$predictions$model == dx_models[1], ]
+    cls <- dplyr::summarise(dplyr::group_by(cls, .data$split, .data$data_variant, .data$true_class),
+                            n = dplyr::n(), n_patients = dplyr::n_distinct(.data$patient_id),
+                            .groups = "drop")
+    cls$n[cls$n_patients < MIN_CELL] <- NA
+    cls$n_patients[cls$n_patients < MIN_CELL] <- NA
+    write_tab(as.data.frame(cls), "dx_class_distribution")
+  })
+
+  section("dx_check: model comparison (cluster bootstrap)", {
+    dx_cmp <- dx_compare(dx, cells, B = B, seed = SEED)
+    write_tab(dx_cmp$long, "dx_comparison_long")
+    write_tab(dx_cmp$table, "dx_comparison_table")
+    write_dx_comparison_markdown(dx_cmp$table, file.path(tab_dir, "dx_comparison_table.md"), B,
+                                 dx$agreement_thresholds)
+    dxc <- dx_crosscheck(dx_cmp$long, run$metrics, dx$task)
+    write_tab(dxc, "dx_python_metrics_crosscheck")
+    if (!is.null(dxc) && nrow(dxc) && max(dxc$abs_diff, na.rm = TRUE) > 1e-3) {
+      warning(sprintf("dx_check: R point estimates differ from metrics.parquet by up to %.4f (see dx_python_metrics_crosscheck.csv).",
+                      max(dxc$abs_diff, na.rm = TRUE)), call. = FALSE)
+    }
+    for (v in dx$variants) fig(plot_dx_forest(dx_cmp$long, dx_models, v), paste0("dx_forest_", v), 11, 7)
+    dm <- dx_default_model(dx, run$manifest, dx_cmp$long)
+    dx_info <- list(task = dx$task, default_model = dm$model, default_model_how = dm$how,
+                    classes = dx$classes, variants = dx$variants)
+  })
+
+  section("dx_check: reliability of support_prob", {
+    write_tab(dx_support_calibration(cells), "dx_support_calibration")
+    for (s in intersect(c("test_random", "test_temporal"), dx$splits)) for (v in dx$variants) {
+      fig(plot_dx_reliability(cells, s, v, dx_models, dx$agreement_thresholds),
+          sprintf("dx_reliability_%s_%s", v, s), 11, 3.8)
+    }
+  })
+
+  section("dx_check: agreement levels", {
+    al <- dx_agreement_levels(cells)
+    write_tab(al, "dx_agreement_levels")
+    for (v in dx$variants) fig(plot_dx_agreement_levels(al, "test_random", v, dx_models),
+                               paste0("dx_agreement_levels_", v, "_test_random"), 10, 4.2)
+  })
+
+  section("dx_check: per-class metrics and confusion matrix", {
+    pc <- dx_per_class(cells)
+    write_tab(pc, "dx_per_class")
+    fig(plot_dx_per_class(pc, "test_random", "clean", dx_models, dx$classes),
+        "dx_per_class_clean_test_random", 10, 5.5)
+    dm <- if (!is.null(dx_info)) dx_info$default_model else dx_default_model(dx, run$manifest)$model
+    cms <- dplyr::bind_rows(lapply(cell_select(cells, model = dm), dx_confusion, classes = dx$classes))
+    write_tab(cms, "dx_confusion_default_model")
+    for (v in dx$variants) {
+      cm <- cms[cms$split == "test_random" & cms$data_variant == v, ]
+      if (nrow(cm)) fig(plot_dx_confusion(cm, dx$classes), paste0("dx_confusion_", dm, "_", v, "_test_random"),
+                        8.5, 7)
+    }
+  })
+
+  section("dx_check: top-k accuracy", {
+    tk <- dx_topk(cells)
+    write_tab(tk, "dx_topk")
+    for (s in intersect(c("test_random", "test_temporal"), dx$splits)) {
+      fig(plot_dx_topk(tk, s, dx_models), paste0("dx_topk_", s), 9, 4.2)
+    }
+  })
+
+  section("dx_check: subgroups", {
+    combos <- list(c("test_random", "clean"), c("test_temporal", "clean"), c("test_random", "messy"))
+    dfm <- dplyr::bind_rows(lapply(combos, function(cv) {
+      if (cv[1] %in% dx$splits && cv[2] %in% dx$variants) dx_subgroup_metrics(cells, cv[1], cv[2])
+    }))
+    write_tab(dfm, "dx_fairness_subgroups")
+    fig(plot_dx_fairness(dfm[dfm$split == "test_random" & dfm$data_variant == "clean", ], dx_models),
+        "dx_fairness_clean_test_random", 12, 9)
+  })
+
+  section("dx_check: clean vs messy and normalization", {
+    cvm_tab <- dx_clean_vs_messy_table(dx$clean_vs_messy, dx$task)
+    write_tab(cvm_tab, "dx_clean_vs_messy")
+    fig(plot_dx_clean_vs_messy(cvm_tab, dx_models), "dx_clean_vs_messy", 11, 6)
+    if (exists("dx_cmp") && !is.null(dx_cmp)) {
+      write_tab(dx_cmp$long[dx_cmp$long$data_variant == "messy_minus_clean", ], "dx_messy_minus_clean_bootstrap")
+    }
+    nt <- dx_normalization_tables(dx$normalization)
+    if (!is.null(nt)) {
+      write_tab(nt$fields, "dx_normalization_fields")
+      write_tab(nt$accuracy, "dx_normalization_accuracy")
+      if (is.data.frame(nt$unmapped_terms)) write_tab(nt$unmapped_terms, "dx_normalization_unmapped_terms")
+      if (is.data.frame(nt$dates)) write_tab(nt$dates, "dx_normalization_dates")
+      write_tab(nt$flat, "dx_normalization_flat")
+      fig(plot_dx_normalization(nt$fields), "dx_normalization", 8, 4)
+    }
+  })
+}
 
 # ---- 1. model comparison -----------------------------------------------------------------------
-section("Model comparison (cluster bootstrap + DeLong)", {
+if (has_binary) section("Model comparison (cluster bootstrap + DeLong)", {
   cmp <- compare_models(run, B = B, seed = SEED)
   write_tab(cmp$long, "comparison_long")
   write_tab(cmp$table, "comparison_table")
@@ -90,18 +196,18 @@ section("Model comparison (cluster bootstrap + DeLong)", {
   fig(plot_metric_forest(cmp$long, "brier", models), "brier_forest", 9, 6)
 })
 
-section("ROC / PR curves", {
+if (has_binary) section("ROC / PR curves", {
   for (s in test_splits) fig(plot_roc_pr(preds, s, models), paste0("roc_pr_", s), 9, 9)
 })
 
 # ---- 2. calibration ----------------------------------------------------------------------------
-section("Calibration", {
+if (has_binary) section("Calibration", {
   write_tab(calibration_table(preds), "calibration")
   for (s in splits_present) fig(plot_calibration(preds, s, models), paste0("calibration_", s), 11, 6)
 })
 
 # ---- 3. decision curves ------------------------------------------------------------------------
-section("Decision curves", {
+if (has_binary) section("Decision curves", {
   dc <- dplyr::bind_rows(lapply(test_splits, function(s) decision_curve_data(preds, s, models)))
   write_tab(dc, "decision_curves")
   for (s in test_splits) fig(plot_decision_curves(dc[dc$split == s, ], models),
@@ -109,7 +215,7 @@ section("Decision curves", {
 })
 
 # ---- 4. fairness -------------------------------------------------------------------------------
-section("Fairness / subgroups", {
+if (has_binary) section("Fairness / subgroups", {
   fm <- dplyr::bind_rows(lapply(test_splits, function(s) subgroup_metrics(preds, run$thresholds, s)))
   write_tab(fm, "fairness_subgroups")
   fr <- fm[fm$split == "test_random", ]
@@ -123,7 +229,7 @@ section("Fairness / subgroups", {
 })
 
 # ---- 5. explanations ---------------------------------------------------------------------------
-section("Explanations", {
+if (has_binary) section("Explanations", {
   for (task in run$tasks) {
     if (!is.null(run$global_importance)) {
       fig(plot_importance_permutation(run$global_importance, task, models),
@@ -151,7 +257,7 @@ section("Run metadata", {
   info <- list(run_id = run$run_id, run_dir = run$run_dir, bootstrap_B = B, seed = SEED,
                analysed_utc = format(Sys.time(), "%Y-%m-%dT%H:%M:%SZ", tz = "UTC"),
                r_version = R.version.string, manifest = run$manifest,
-               figures = basename(figures), failures = failures)
+               dx = dx_info, figures = basename(figures), failures = failures)
   jsonlite::write_json(info, file.path(out_dir, "analysis_info.json"), auto_unbox = TRUE,
                        pretty = TRUE, digits = NA)
 })
