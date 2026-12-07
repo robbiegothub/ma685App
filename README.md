@@ -53,7 +53,7 @@ HTML reports need pandoc. The R script finds the copy bundled with RStudio autom
 
 ## Run end to end on synthetic data
 
-One command does everything. Add `-Quick` for a smoke run of about 8 minutes; the full nested CV takes about an hour.
+One command does everything. Add `-Quick` for a smoke run of about 8 minutes; the full nested CV takes about 20 minutes on a laptop.
 
 ```powershell
 .\scripts\run_end_to_end.ps1 -Quick
