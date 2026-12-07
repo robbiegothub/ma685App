@@ -1,0 +1,44 @@
+# Prediction task definitions. The cohort builder and the leakage guard read this file.
+# Every ASSUMPTION here should be revisited when the real data arrives.
+
+defaults:
+  min_age: 18                 # adults only; patients with unknown age are KEPT (ASSUMPTION)
+  coding_lag_days: 0          # diagnoses become known at encounter end + lag (ASSUMPTION)
+  leak_screen_auroc: 0.85     # any single feature above this univariate AUROC fails the run
+  leak_screen_allowlist: []   # [{feature: name, reason: "why this is legitimately strong"}]
+  use_race_ethnicity_as_features: false   # kept for fairness analysis only (design choice)
+  data_end: null              # null = latest encounter start_time in the data
+
+tasks:
+  ed_admit_triage:
+    description: "Hospital admission from this ED visit, predicted at triage + 60 min."
+    index_encounter_type: ed
+    cutoff: {anchor: triage_time, fallback_anchor: start_time, offset_minutes: 60}
+    label: {kind: ed_disposition, positive: [admitted]}
+    exclude:
+      ed_disposition: [died, left_without_being_seen]   # no admission decision made (ASSUMPTION)
+    # Fields of the index encounter itself that may be used (ALLOWLIST). Everything else on the
+    # index encounter row (ed_disposition, end_time, admission/discharge fields) is never exposed.
+    current_encounter_fields: [start_time, triage_time, acuity, chief_complaint]
+    # Child rows from the index encounter that are never used, even if their timestamp looks
+    # early (rough data can carry wrong timestamps). Belt and braces on top of the time filter.
+    current_encounter_denied_tables: [diagnoses, complications]
+    # Denylist: these must never appear in the allowlist above (checked at load time).
+    denied_fields: [ed_disposition, end_time, admission_type, discharge_disposition, linked_ed_encounter_id]
+    split_buffer_days: 0
+
+  readmit30_discharge:
+    description: "Unplanned (non-elective) inpatient readmission within 30 days, predicted at discharge."
+    index_encounter_type: inpatient
+    cutoff: {anchor: end_time, offset_minutes: 0}
+    label: {kind: readmission, window_days: 30, planned_admission_types: [elective]}
+    exclude:
+      discharge_disposition: [died, hospice, transfer, ama]
+      died_within_window_without_readmission: true      # competing risk; excluded (ASSUMPTION)
+      incomplete_followup: true                         # discharge + 30d after data_end
+    current_encounter_fields: [start_time, end_time, admission_type, discharge_disposition, linked_ed_encounter_id]
+    # Index-stay diagnoses become known at discharge + coding lag, and the cutoff is strict, so
+    # final billing codes of the index stay are excluded by default (ASSUMPTION: coded after discharge).
+    current_encounter_denied_tables: []
+    denied_fields: [ed_disposition]
+    split_buffer_days: 30     # training index events must end 30 days before the temporal cutoff
