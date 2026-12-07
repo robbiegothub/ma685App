@@ -1,0 +1,55 @@
+{
+  "demographics": {
+    "birth_date": "1950-09-14",
+    "age_years": null,
+    "sex": "female",
+    "race": "white",
+    "ethnicity": "not_hispanic",
+    "language": "english",
+    "insurance": "medicare"
+  },
+  "current_visit": {
+    "arrival_time": "2025-03-04T13:20:00",
+    "triage_time": "2025-03-04T13:31:00",
+    "chief_complaint": "dyspnea",
+    "acuity": "2"
+  },
+  "proposed_diagnosis": "Heart failure exacerbation",
+  "labs": [
+    {"name": "wbc", "value": "8.4", "unit": "10^3/uL", "result_time": "2025-03-04T14:10:00", "order_time": "2025-03-04T13:35:00"},
+    {"name": "hgb", "value": "11.9", "unit": "g/dL", "result_time": "2025-03-04T14:10:00", "order_time": "2025-03-04T13:35:00"},
+    {"name": "sodium", "value": "134", "unit": "mmol/L", "result_time": "2025-03-04T14:25:00", "order_time": "2025-03-04T13:35:00"},
+    {"name": "potassium", "value": "4.6", "unit": "mmol/L", "result_time": "2025-03-04T14:25:00", "order_time": "2025-03-04T13:35:00"},
+    {"name": "creatinine", "value": "1.4", "unit": "mg/dL", "result_time": "2025-03-04T14:25:00", "order_time": "2025-03-04T13:35:00"},
+    {"name": "glucose", "value": "128", "unit": "mg/dL", "result_time": "2025-03-04T14:25:00", "order_time": "2025-03-04T13:35:00"},
+    {"name": "bnp", "value": "1450", "unit": "pg/mL", "result_time": "2025-03-04T14:40:00", "order_time": "2025-03-04T13:35:00"},
+    {"name": "troponin", "value": "18", "unit": "ng/L", "result_time": "2025-03-04T14:40:00", "order_time": "2025-03-04T13:35:00"}
+  ],
+  "vitals": [
+    {"measure": "hr", "value": "98", "unit": "/min", "time": "2025-03-04T13:31:00"},
+    {"measure": "bp", "value": "162/88", "unit": "mmHg", "time": "2025-03-04T13:31:00"},
+    {"measure": "rr", "value": "24", "unit": "/min", "time": "2025-03-04T13:31:00"},
+    {"measure": "spo2", "value": "90", "unit": "%", "time": "2025-03-04T13:31:00"},
+    {"measure": "temp", "value": "36.8", "unit": "C", "time": "2025-03-04T13:31:00"},
+    {"measure": "weight", "value": "92.4", "unit": "kg", "time": "2025-03-04T13:31:00"},
+    {"measure": "hr", "value": "92", "unit": "/min", "time": "2025-03-04T15:05:00"},
+    {"measure": "spo2", "value": "95", "unit": "%", "time": "2025-03-04T15:05:00"}
+  ],
+  "medications": [
+    {"name": "furosemide", "source": "home", "recorded_time": "2025-03-04T13:50:00"},
+    {"name": "lisinopril", "source": "home", "recorded_time": "2025-03-04T13:50:00"},
+    {"name": "carvedilol", "source": "home", "recorded_time": "2025-03-04T13:50:00"},
+    {"name": "furosemide", "source": "administered", "recorded_time": "2025-03-04T15:00:00"}
+  ],
+  "allergies": [
+    {"allergen": "penicillin", "reaction": "rash", "severity": "mild", "recorded_time": "2021-06-01T00:00:00"}
+  ],
+  "history": [
+    {"diagnosis": "I50.22", "recorded_time": "2022-02-10T00:00:00"},
+    {"diagnosis": "Hypertension", "recorded_time": "2015-05-01T00:00:00"}
+  ],
+  "complications": [],
+  "prior_visits": [
+    {"visit_type": "inpatient", "start": "2024-10-02T09:00:00", "end": "2024-10-07T12:00:00", "diagnosis": "Heart failure exacerbation"}
+  ]
+}

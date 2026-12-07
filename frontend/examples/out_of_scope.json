@@ -1,0 +1,39 @@
+{
+  "demographics": {
+    "birth_date": "1991-11-03",
+    "age_years": null,
+    "sex": "male",
+    "race": "asian",
+    "ethnicity": "not_hispanic",
+    "language": "english",
+    "insurance": "private"
+  },
+  "current_visit": {
+    "arrival_time": "2025-06-02T08:50:00",
+    "triage_time": "2025-06-02T09:02:00",
+    "chief_complaint": "headache",
+    "acuity": "3"
+  },
+  "proposed_diagnosis": "Migraine",
+  "labs": [
+    {"name": "wbc", "value": "7.1", "unit": "10^3/uL", "result_time": "2025-06-02T09:30:00", "order_time": "2025-06-02T09:05:00"},
+    {"name": "sodium", "value": "139", "unit": "mmol/L", "result_time": "2025-06-02T09:30:00", "order_time": "2025-06-02T09:05:00"}
+  ],
+  "vitals": [
+    {"measure": "hr", "value": "84", "unit": "/min", "time": "2025-06-02T09:02:00"},
+    {"measure": "bp", "value": "132/84", "unit": "mmHg", "time": "2025-06-02T09:02:00"},
+    {"measure": "rr", "value": "16", "unit": "/min", "time": "2025-06-02T09:02:00"},
+    {"measure": "spo2", "value": "99", "unit": "%", "time": "2025-06-02T09:02:00"},
+    {"measure": "temp", "value": "36.9", "unit": "C", "time": "2025-06-02T09:02:00"},
+    {"measure": "pain", "value": "7", "unit": null, "time": "2025-06-02T09:02:00"}
+  ],
+  "medications": [
+    {"name": "sumatriptan", "source": "home", "recorded_time": "2025-06-02T09:10:00"}
+  ],
+  "allergies": [],
+  "history": [
+    {"diagnosis": "migraine without aura", "recorded_time": "2018-03-12T00:00:00"}
+  ],
+  "complications": [],
+  "prior_visits": []
+}

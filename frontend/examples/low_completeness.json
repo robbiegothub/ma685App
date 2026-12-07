@@ -1,0 +1,27 @@
+{
+  "demographics": {
+    "birth_date": null,
+    "age_years": 67,
+    "sex": null,
+    "race": null,
+    "ethnicity": null,
+    "language": null,
+    "insurance": null
+  },
+  "current_visit": {
+    "arrival_time": "05/10/2025 09:58",
+    "triage_time": null,
+    "chief_complaint": "cough, fever",
+    "acuity": null
+  },
+  "proposed_diagnosis": "PNA",
+  "labs": [],
+  "vitals": [
+    {"measure": "temp", "value": "38.6", "unit": "C", "time": "05/10/2025 10:05"}
+  ],
+  "medications": [],
+  "allergies": [],
+  "history": [],
+  "complications": [],
+  "prior_visits": []
+}

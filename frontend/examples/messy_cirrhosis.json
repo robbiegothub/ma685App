@@ -1,0 +1,70 @@
+{
+  "demographics": {
+    "birth_date": "07/22/1961",
+    "age_years": null,
+    "sex": "F",
+    "race": "White",
+    "ethnicity": "non-hispanic",
+    "language": "Eng",
+    "insurance": "Medicaid"
+  },
+  "current_visit": {
+    "arrival_time": "03/04/2025 13:42",
+    "triage_time": "4 Mar 2025 1:55 PM",
+    "chief_complaint": "abd pain + distension",
+    "acuity": "ESI 2"
+  },
+  "proposed_diagnosis": "decompensated cirhosis",
+  "labs": [
+    {"name": "WBC", "value": "11.8 H", "unit": "K/uL", "result_time": "2025-03-04 14:40", "order_time": "03/04/2025 14:02"},
+    {"name": "Hgb", "value": "9.1", "unit": "g/dL", "result_time": "03/04/2025 14:40", "order_time": null},
+    {"name": "plt", "value": "88", "unit": "x10^3/uL", "result_time": "4 Mar 2025 14:40", "order_time": null},
+    {"name": "Na", "value": "129", "unit": "mEq/L", "result_time": "2025-03-04T14:55", "order_time": null},
+    {"name": "K", "value": "3.4", "unit": "mmol/L", "result_time": "2025-03-04T14:55", "order_time": null},
+    {"name": "creat", "value": "1.6", "unit": "mg/dL", "result_time": "2025-03-04T14:55", "order_time": null},
+    {"name": "glucose", "value": "7.9", "unit": "mmol/L", "result_time": "2025-03-04T14:55", "order_time": null},
+    {"name": "T bili", "value": "4.2", "unit": "mg/dL", "result_time": "03/04/25 15:05", "order_time": null},
+    {"name": "alb", "value": "2.6", "unit": "g/dL", "result_time": "03/04/25 15:05", "order_time": null},
+    {"name": "INR", "value": "1.9", "unit": null, "result_time": "03/04/25 15:05", "order_time": null},
+    {"name": "D-dimer", "value": "<0.5", "unit": "ug/mL FEU", "result_time": "2025-03-04 15:20", "order_time": null},
+    {"name": "trop", "value": "pending", "unit": null, "result_time": null, "order_time": "3/4/25 14:10"},
+    {"name": "BNP", "value": "210", "unit": "pg/mL", "result_time": "4 Mar 2025 18:30", "order_time": "03/04/2025 14:10"}
+  ],
+  "vitals": [
+    {"measure": "heart rate", "value": "112", "unit": null, "time": "03/04/2025 13:55"},
+    {"measure": "BP", "value": "150/95", "unit": null, "time": "03/04/2025 13:55"},
+    {"measure": "Resp", "value": "22", "unit": null, "time": "03/04/2025 13:55"},
+    {"measure": "O2 sat", "value": "94", "unit": "%", "time": "03/04/2025 13:55"},
+    {"measure": "temp", "value": "101.8", "unit": "F", "time": "03/04/2025 13:55"},
+    {"measure": "wt", "value": "154", "unit": "lbs", "time": "03/04/2025 13:55"},
+    {"measure": "HR", "value": "104", "unit": "bpm", "time": "2025-03-04 15:10"},
+    {"measure": "temp", "value": "100.9 F", "unit": null, "time": "2025-03-04 15:10"}
+  ],
+  "medications": [
+    {"name": "Lasix", "source": "home", "recorded_time": "01/15/2025"},
+    {"name": "spironolactone", "source": "home", "recorded_time": "01/15/2025"},
+    {"name": "lactulose", "source": "home", "recorded_time": "15 Jan 2025"},
+    {"name": "propanolol", "source": "home", "recorded_time": "2025-01-15"},
+    {"name": "metformin", "source": "home", "recorded_time": "2025-01-15"},
+    {"name": "ceftriaxone", "source": "ordered", "recorded_time": "03/04/2025 15:00"}
+  ],
+  "allergies": [
+    {"allergen": "PCN", "reaction": "hives", "severity": "mod", "recorded_time": "2019-06-01"},
+    {"allergen": "sulfa", "reaction": null, "severity": null, "recorded_time": null},
+    {"allergen": "shellfish", "reaction": null, "severity": null, "recorded_time": null}
+  ],
+  "history": [
+    {"diagnosis": "cirhosis", "recorded_time": "11/20/2023"},
+    {"diagnosis": "T2DM", "recorded_time": "06/01/2019"},
+    {"diagnosis": "HTN", "recorded_time": "2019-06-01"},
+    {"diagnosis": "esophageal varices", "recorded_time": "20 Nov 2023"},
+    {"diagnosis": "hep C", "recorded_time": "2016"}
+  ],
+  "complications": [
+    {"description": "spont bact peritonitis", "time": "08/02/2024"}
+  ],
+  "prior_visits": [
+    {"visit_type": "inpt", "start": "2024-08-01", "end": "08/06/2024", "diagnosis": "ascites"},
+    {"visit_type": "ED", "start": "12 Nov 2024 22:10", "end": "13 Nov 2024 03:00", "diagnosis": "hepatic enceph"}
+  ]
+}
