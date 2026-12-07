@@ -69,3 +69,55 @@ npv, threshold, n, prevalence}.
 
 ## quality_report.json
 `{table: {issue: count}}` from the data-quality module, plus `{"rows_in": {...}, "rows_quarantined": {...}}`.
+
+---
+
+# v2 additions (round 2: dx_check, multi-class)
+
+Binary tasks keep every file above unchanged. For `dx_check`:
+
+## predictions.parquet (dx_check rows)
+Same columns as above. `y_true` and `y_prob` become **null** for dx_check, and these columns are added
+(null for binary tasks):
+- `true_class` (str): target group id or `other`
+- `proposed_class` (str): the initial diagnosis group, or `out_of_scope` when it is not a modeled group
+- `pred_class` (str): argmax
+- `support_prob` (float): calibrated P(class = proposed_class), null when out of scope
+- `initial_correct` (int 0/1): proposed_class == true_class
+- `agreement_level` (str): from the decision-support thresholds
+- `top3` (str): `;`-joined top-3 classes
+- `completeness` (float)
+- `data_variant` (str): `clean` or `messy`; also present for binary tasks, where it is always `clean`
+
+## class_probs.parquet (dx_check only, long)
+`task, model, split, data_variant, encounter_id, class, prob`. Rows sum to 1 per encounter.
+
+## metrics.parquet (dx_check metric names)
+- Discrimination: `macro_auroc`, `macro_auprc`
+- Calibration and loss: `brier_multiclass`, `log_loss`, `ece`
+- Accuracy: `top1_acc`, `top3_acc`
+- Agreement:
+  - `agreement_auroc` (support_prob separating correct from incorrect initial diagnoses)
+  - `alert_rate_when_correct` (share of correct initial diagnoses shown `not_well_supported`)
+  - `flag_rate_when_incorrect` (share of incorrect initial diagnoses shown `not_well_supported`)
+  - `precision_well_supported` (share of `well_supported` cases whose initial diagnosis was correct)
+- Size: `n`, `n_classes`
+
+There is also an extra column `data_variant` (clean/messy), plus `train_variant` for the clean-vs-messy grid.
+
+## decision_support.json
+The agreement thresholds derived on OOF data: `{"well_supported": p, "uncertain": p, "derived_on": "oof", ...}`.
+
+## clean_vs_messy.parquet
+`task, model, train_variant, test_variant, metric, value`, built from the grid (clean→clean, messy→messy,
+clean→messy).
+
+## normalization_report.json (copied from the messy load)
+- % auto-mapped / review / unmapped per field
+- unmapped terms by frequency
+- date ambiguity counts
+- accuracy against the synthetic truth key:
+  - `auto_precision`
+  - `review_rate`
+  - `unmapped_rate`
+  - `column_map_accuracy`

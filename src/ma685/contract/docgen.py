@@ -4,7 +4,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from .. import REPO_ROOT
-from .spec import TABLES
+from .spec import LABEL_DEFINITIONS, PROVENANCE, TABLES
 
 HEADER = """# Data contract
 
@@ -28,8 +28,8 @@ All model code reads ONLY these tables. `load_raw()` in `src/ma685/io/adapter.py
 
 
 def render() -> str:
-    parts = [HEADER]
-    for t in TABLES.values():
+    parts = [HEADER, "\n## Label definitions\n", LABEL_DEFINITIONS.strip(), "\n## Tables"]
+    for t in [*TABLES.values(), PROVENANCE]:
         parts.append(f"\n## `{t.name}`  ({t.group})\n\n{t.description}\n")
         parts.append(f"- **known_time rule:** {t.known_time_rule}")
         if t.primary_key:

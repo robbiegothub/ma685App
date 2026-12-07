@@ -312,6 +312,13 @@ class _Cleaner:
             if not pk:
                 continue
             df = self.t[name]
+            if pk == ["row_id"]:
+                if df["row_id"].notna().all():
+                    pass
+                elif name == "diagnoses":  # row_id not assigned yet: fall back to the natural key
+                    pk = ["encounter_id", "dx_role", "icd_code"]
+                else:
+                    continue
             if name == "diagnoses":
                 df = df.sort_values("seq_num", kind="stable", na_position="last")
                 dup = df.duplicated(pk, keep="first")

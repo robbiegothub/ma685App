@@ -36,32 +36,114 @@
       }
     ],
     "diagnoses": [
-      {"encounter_id": "ENC-OLD-IP-1", "icd_code": "I509", "icd_version": 10, "seq_num": 1},
-      {"encounter_id": "ENC-OLD-IP-1", "icd_code": "E119", "icd_version": 10, "seq_num": 2},
-      {"icd_code": "J9601", "icd_version": 10, "seq_num": 1}
+      {
+        "encounter_id": "ENC-OLD-IP-1",
+        "icd_code": "I509",
+        "icd_version": 10,
+        "seq_num": 1,
+        "dx_role": "final_principal"
+      },
+      {
+        "encounter_id": "ENC-OLD-IP-1",
+        "icd_code": "E119",
+        "icd_version": 10,
+        "seq_num": 2,
+        "dx_role": "final_secondary"
+      },
+      {
+        "icd_code": "J9601",
+        "icd_version": 10,
+        "seq_num": 1,
+        "dx_role": "final_principal"
+      }
     ],
     "labs": [
-      {"lab_code": "lactate", "value": 3.4, "unit": "mmol/L", "lab_context": "triage",
-       "order_time": "2026-03-14T08:55:00", "collect_time": "2026-03-14T09:01:00", "result_time": "2026-03-14T09:20:00"},
-      {"lab_code": "creatinine", "value": 1.6, "unit": "mg/dL", "lab_context": "triage",
-       "order_time": "2026-03-14T08:55:00", "collect_time": "2026-03-14T09:01:00", "result_time": "2026-03-14T09:35:00"},
-      {"lab_code": "troponin", "value": 41.0, "unit": "ng/L", "lab_context": "ordered",
-       "order_time": "2026-03-14T09:30:00", "collect_time": "2026-03-14T09:40:00", "result_time": "2026-03-14T10:15:00"}
+      {
+        "lab_code": "lactate",
+        "value": 3.4,
+        "unit": "mmol/L",
+        "lab_context": "triage",
+        "order_time": "2026-03-14T08:55:00",
+        "collect_time": "2026-03-14T09:01:00",
+        "result_time": "2026-03-14T09:20:00"
+      },
+      {
+        "lab_code": "creatinine",
+        "value": 1.6,
+        "unit": "mg/dL",
+        "lab_context": "triage",
+        "order_time": "2026-03-14T08:55:00",
+        "collect_time": "2026-03-14T09:01:00",
+        "result_time": "2026-03-14T09:35:00"
+      },
+      {
+        "lab_code": "troponin",
+        "value": 41.0,
+        "unit": "ng/L",
+        "lab_context": "ordered",
+        "order_time": "2026-03-14T09:30:00",
+        "collect_time": "2026-03-14T09:40:00",
+        "result_time": "2026-03-14T10:15:00"
+      }
     ],
     "vitals": [
-      {"measure": "hr", "value": 112, "unit": "/min", "source": "triage", "charttime": "2026-03-14T08:50:00"},
-      {"measure": "sbp", "value": 96, "unit": "mmHg", "source": "triage", "charttime": "2026-03-14T08:50:00"},
-      {"measure": "spo2", "value": 91, "unit": "%", "source": "triage", "charttime": "2026-03-14T08:50:00"},
-      {"measure": "sbp", "value": 104, "unit": "mmHg", "source": "repeat", "charttime": "2026-03-14T10:30:00"}
+      {
+        "measure": "hr",
+        "value": 112,
+        "unit": "/min",
+        "source": "triage",
+        "charttime": "2026-03-14T08:50:00"
+      },
+      {
+        "measure": "sbp",
+        "value": 96,
+        "unit": "mmHg",
+        "source": "triage",
+        "charttime": "2026-03-14T08:50:00"
+      },
+      {
+        "measure": "spo2",
+        "value": 91,
+        "unit": "%",
+        "source": "triage",
+        "charttime": "2026-03-14T08:50:00"
+      },
+      {
+        "measure": "sbp",
+        "value": 104,
+        "unit": "mmHg",
+        "source": "repeat",
+        "charttime": "2026-03-14T10:30:00"
+      }
     ],
     "medications": [
-      {"drug_name": "furosemide", "drug_class": "diuretic", "source": "home", "recorded_time": "2025-11-07T10:00:00"},
-      {"drug_name": "apixaban", "drug_class": "anticoagulant", "source": "home", "recorded_time": "2025-11-07T10:00:00"},
-      {"drug_name": "metformin", "drug_class": "oral_hypoglycemic", "source": "home", "recorded_time": "2025-11-07T10:00:00"}
+      {
+        "drug_name": "furosemide",
+        "drug_class": "diuretic",
+        "source": "home",
+        "recorded_time": "2025-11-07T10:00:00"
+      },
+      {
+        "drug_name": "apixaban",
+        "drug_class": "anticoagulant",
+        "source": "home",
+        "recorded_time": "2025-11-07T10:00:00"
+      },
+      {
+        "drug_name": "metformin",
+        "drug_class": "oral_hypoglycemic",
+        "source": "home",
+        "recorded_time": "2025-11-07T10:00:00"
+      }
     ],
     "allergies": [
-      {"allergen": "penicillin", "allergen_type": "drug", "reaction": "rash", "severity": "moderate",
-       "recorded_time": "2019-04-02T12:00:00"}
+      {
+        "allergen": "penicillin",
+        "allergen_type": "drug",
+        "reaction": "rash",
+        "severity": "moderate",
+        "recorded_time": "2019-04-02T12:00:00"
+      }
     ],
     "complications": []
   }

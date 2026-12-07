@@ -1,0 +1,16 @@
+# Raw column -> contract field mapping, per source and file. Proposals are written by
+#   python -m ma685 suggest-columns <raw extract dir>
+# and MUST be reviewed by a human: set status to "confirmed" (or fix the field) before loading.
+# Loading fails loudly when a REQUIRED contract field has no confirmed mapping. Nothing is guessed silently.
+#
+# sources:
+#   site_a:
+#     labs:
+#       file: labs.csv
+#       layout: long                      # vitals only: wide | long
+#       columns:
+#         LabName:   {field: lab_code,    confidence: 0.93, method: "name_fuzzy+values", status: confirmed}
+#         ResultDT:  {field: result_time, confidence: 0.88, method: "name_fuzzy+type",   status: proposed}
+#       date_formats:
+#         ResultDT: "%m/%d/%Y %H:%M"      # inferred from unambiguous values; reviewed
+sources: {}

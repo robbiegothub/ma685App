@@ -4,6 +4,19 @@
       "additionalProperties": false,
       "description": "One `allergies`-shaped row. known_time = recorded_time (missing => ignored).",
       "properties": {
+        "row_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Stable row identifier assigned by the adapter/normalizer; links the row to its normalization provenance. Unique within the table when present.",
+          "title": "Row Id"
+        },
         "patient_id": {
           "anyOf": [
             {
@@ -84,6 +97,19 @@
       "additionalProperties": false,
       "description": "One `complications`-shaped row. known_time = recorded_time (missing => ignored).",
       "properties": {
+        "row_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Stable row identifier assigned by the adapter/normalizer; links the row to its normalization provenance. Unique within the table when present.",
+          "title": "Row Id"
+        },
         "patient_id": {
           "anyOf": [
             {
@@ -152,6 +178,19 @@
       "additionalProperties": false,
       "description": "One `patients`-shaped row. death_time is label-only and not accepted. Static: never cut off.",
       "properties": {
+        "row_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Stable row identifier assigned by the adapter/normalizer; links the row to its normalization provenance. Unique within the table when present.",
+          "title": "Row Id"
+        },
         "patient_id": {
           "anyOf": [
             {
@@ -264,6 +303,19 @@
       "additionalProperties": false,
       "description": "One `diagnoses`-shaped row. known_time = recorded_time, else the end_time of its encounter.",
       "properties": {
+        "row_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Stable row identifier assigned by the adapter/normalizer; links the row to its normalization provenance. Unique within the table when present.",
+          "title": "Row Id"
+        },
         "patient_id": {
           "anyOf": [
             {
@@ -287,22 +339,88 @@
             }
           ],
           "default": null,
-          "description": "Encounter identifier (ED visit, admission, or outpatient visit). Optional in the API: null means the row belongs to current_encounter.",
+          "description": "Encounter the row belongs to, if any. Optional in the API: null means the row belongs to current_encounter.",
           "title": "Encounter Id"
         },
-        "icd_code": {
-          "description": "ICD code without dot, upper case (e.g. I509).",
-          "title": "Icd Code",
+        "dx_role": {
+          "description": "initial | final_principal | final_secondary | problem_list.",
+          "enum": [
+            "initial",
+            "final_principal",
+            "final_secondary",
+            "problem_list"
+          ],
+          "title": "Dx Role",
           "type": "string"
         },
-        "icd_version": {
-          "description": "ICD version.",
-          "enum": [
-            9,
-            10
+        "dx_text": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
           ],
-          "title": "Icd Version",
-          "type": "integer"
+          "default": null,
+          "description": "Diagnosis as written in the source (raw text), if any.",
+          "title": "Dx Text"
+        },
+        "concept_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Vocabulary concept (data/vocab/diagnoses.csv), if matched.",
+          "title": "Concept Id"
+        },
+        "dx_group": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Modeling group of the concept (e.g. chronic_liver_disease), if matched.",
+          "title": "Dx Group"
+        },
+        "icd_code": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "ICD code without dot, upper case (e.g. I509). Null if the text could not be coded (it is then in the review queue).",
+          "title": "Icd Code"
+        },
+        "icd_version": {
+          "anyOf": [
+            {
+              "enum": [
+                9,
+                10
+              ],
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "ICD version.",
+          "title": "Icd Version"
         },
         "seq_num": {
           "anyOf": [
@@ -335,8 +453,7 @@
         }
       },
       "required": [
-        "icd_code",
-        "icd_version"
+        "dx_role"
       ],
       "title": "DiagnosisRecord",
       "type": "object"
@@ -345,6 +462,19 @@
       "additionalProperties": false,
       "description": "One `encounters`-shaped row. As a PRIOR encounter it is used only if end_time < cutoff. For the CURRENT encounter, triage fields count as known at triage_time and all other fields at end_time (so for the ED task, end_time/ed_disposition/admission fields of the current visit are ignored).",
       "properties": {
+        "row_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Stable row identifier assigned by the adapter/normalizer; links the row to its normalization provenance. Unique within the table when present.",
+          "title": "Row Id"
+        },
         "encounter_id": {
           "description": "Encounter identifier (ED visit, admission, or outpatient visit). Required for prior_encounters (diagnoses link to it). For current_encounter it may be omitted; the server then uses '__current__'.",
           "title": "Encounter Id",
@@ -536,6 +666,19 @@
       "additionalProperties": false,
       "description": "One `labs`-shaped row. known_time = result_time (missing => ignored).",
       "properties": {
+        "row_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Stable row identifier assigned by the adapter/normalizer; links the row to its normalization provenance. Unique within the table when present.",
+          "title": "Row Id"
+        },
         "patient_id": {
           "anyOf": [
             {
@@ -576,7 +719,12 @@
             "glucose",
             "lactate",
             "troponin",
-            "albumin"
+            "albumin",
+            "bnp",
+            "d_dimer",
+            "lipase",
+            "bilirubin",
+            "inr"
           ],
           "title": "Lab Code",
           "type": "string"
@@ -608,7 +756,7 @@
           "title": "Value"
         },
         "unit": {
-          "description": "Unit after harmonization. Contract units: wbc 10^3/uL, hgb g/dL, plt 10^3/uL, sodium/potassium/bicarbonate mmol/L, bun mg/dL, creatinine mg/dL, glucose mg/dL, lactate mmol/L, troponin ng/L, albumin g/dL.",
+          "description": "Unit after harmonization. Contract units: wbc 10^3/uL, hgb g/dL, plt 10^3/uL, sodium/potassium/bicarbonate mmol/L, bun mg/dL, creatinine mg/dL, glucose mg/dL, lactate mmol/L, troponin ng/L, albumin g/dL, bnp pg/mL, d_dimer ng/mL FEU, lipase U/L, bilirubin mg/dL (total), inr ratio.",
           "title": "Unit",
           "type": "string"
         },
@@ -722,6 +870,19 @@
       "additionalProperties": false,
       "description": "One `medications`-shaped row. known_time = recorded_time (missing => ignored).",
       "properties": {
+        "row_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Stable row identifier assigned by the adapter/normalizer; links the row to its normalization provenance. Unique within the table when present.",
+          "title": "Row Id"
+        },
         "patient_id": {
           "anyOf": [
             {
@@ -920,6 +1081,19 @@
       "additionalProperties": false,
       "description": "One `vitals`-shaped row. known_time = charttime (missing => ignored).",
       "properties": {
+        "row_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Stable row identifier assigned by the adapter/normalizer; links the row to its normalization provenance. Unique within the table when present.",
+          "title": "Row Id"
+        },
         "patient_id": {
           "anyOf": [
             {
@@ -955,7 +1129,8 @@
             "rr",
             "spo2",
             "temp",
-            "pain"
+            "pain",
+            "weight"
           ],
           "title": "Measure",
           "type": "string"
@@ -970,7 +1145,7 @@
             }
           ],
           "default": null,
-          "description": "Value in contract units: hr /min, sbp/dbp mmHg, rr /min, spo2 %, temp degC, pain 0-10.",
+          "description": "Value in contract units: hr /min, sbp/dbp mmHg, rr /min, spo2 %, temp degC, pain 0-10, weight kg.",
           "title": "Value"
         },
         "unit": {

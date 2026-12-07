@@ -78,11 +78,13 @@ def mini_world():
         _vital("p2", "e5", "hr", 80, "2022-02-01 20:15"),
     ]
     diagnoses = [
-        dict(patient_id="p1", encounter_id="e0", icd_code="I509", icd_version=10, seq_num=1, recorded_time=pd.NaT),
+        dict(patient_id="p1", encounter_id="e0", icd_code="I509", icd_version=10, seq_num=1, recorded_time=pd.NaT,
+             dx_role="final_principal"),
         # current-visit diagnosis with a suspiciously EARLY timestamp: must still be hidden (denied table)
         dict(patient_id="p1", encounter_id="e1", icd_code="J189", icd_version=10, seq_num=1,
-             recorded_time=T("2022-03-01 10:20")),
-        dict(patient_id="p1", encounter_id="e2", icd_code="N179", icd_version=10, seq_num=1, recorded_time=pd.NaT),
+             recorded_time=T("2022-03-01 10:20"), dx_role="final_principal"),
+        dict(patient_id="p1", encounter_id="e2", icd_code="N179", icd_version=10, seq_num=1, recorded_time=pd.NaT,
+             dx_role="final_principal"),
     ]
     tables = {name: empty_table(name) for name in TABLES}
     tables.update(patients=_table("patients", patients), encounters=_table("encounters", encounters),

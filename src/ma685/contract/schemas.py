@@ -4,7 +4,7 @@ from __future__ import annotations
 import pandas as pd
 import pandera.pandas as pa
 
-from .spec import TABLES, Field, Table
+from .spec import PROVENANCE, TABLES, Field, Table
 
 _DTYPES = {
     "str": pd.StringDtype(),
@@ -34,18 +34,23 @@ def build_schema(table: Table) -> pa.DataFrameSchema:
 
 
 SCHEMAS: dict[str, pa.DataFrameSchema] = {name: build_schema(t) for name, t in TABLES.items()}
+PROVENANCE_SCHEMA = build_schema(PROVENANCE)
+
+
+def _table(name: str) -> Table:
+    return PROVENANCE if name == "provenance" else TABLES[name]
 
 
 def empty_table(name: str) -> pd.DataFrame:
     """A zero-row DataFrame with the contract dtypes (useful for adapters missing a table)."""
-    t = TABLES[name]
+    t = _table(name)
     return pd.DataFrame({f.name: pd.Series(dtype=_DTYPES[f.dtype]) for f in t.fields})
 
 
 def coerce(name: str, df: pd.DataFrame) -> pd.DataFrame:
     """Coerce dtypes to the contract without validating values (lenient path)."""
     out = df.copy()
-    for f in TABLES[name].fields:
+    for f in _table(name).fields:
         if f.name not in out:
             out[f.name] = pd.Series(pd.NA, index=out.index)
         if f.dtype == "datetime":
@@ -56,7 +61,7 @@ def coerce(name: str, df: pd.DataFrame) -> pd.DataFrame:
             out[f.name] = pd.to_numeric(out[f.name], errors="coerce").astype("float64")
         else:
             out[f.name] = out[f.name].astype(_DTYPES[f.dtype])
-    return out[TABLES[name].field_names()]
+    return out[_table(name).field_names()]
 
 
 def validate_tables(tables: dict[str, pd.DataFrame], lazy: bool = True) -> dict[str, pd.DataFrame]:

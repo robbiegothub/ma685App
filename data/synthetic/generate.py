@@ -928,6 +928,8 @@ class _Generator:
             "encounter_id": self.e_id[np.array(out["enc"], int)],
             "icd_code": out["code"], "icd_version": 10,
             "seq_num": out["seq"], "recorded_time": self.ts(np.array(out["rec"], float)).values,
+            # round-2 contract: coded encounter diagnoses are FINAL (principal = seq 1)
+            "dx_role": np.where(np.array(out["seq"]) == 1, "final_principal", "final_secondary"),
         })
 
     # ---- complications -------------------------------------------------------------------

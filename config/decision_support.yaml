@@ -1,0 +1,48 @@
+# How model output becomes decision support for the RN (dx_check). The app never says "wrong".
+
+# Agreement level from the calibrated support probability P(final = proposed | chart).
+# Defaults below are placeholders; `ma685 train` re-derives them on OUT-OF-FOLD predictions so that
+#   - at most `max_alert_rate_when_correct` of CORRECT initial diagnoses are shown "not well supported"
+#     (alert fatigue), and
+#   - "well supported" has an observed correctness of at least `min_precision_well_supported`.
+# The chosen values are written to the run folder (decision_support.json) and served by the API.
+agreement:
+  levels:
+    - id: well_supported
+      label: "Well supported by the chart"
+      min_probability: 0.55
+    - id: uncertain
+      label: "Uncertain: the chart partly supports it"
+      min_probability: 0.20
+    - id: not_well_supported
+      label: "Not well supported by the chart"
+      min_probability: 0.0
+  derive_from_oof: true
+  max_alert_rate_when_correct: 0.10
+  min_precision_well_supported: 0.90
+
+# Proposed diagnosis outside the modeled target groups -> no score, explicit message.
+out_of_scope_message: >-
+  This diagnosis is outside the conditions the tool was built to assess. No agreement score is given.
+
+alternatives_top_k: 3
+evidence_top_k: 6
+
+# Data completeness: key inputs per variable group. If the score falls below `warn_below`, the response
+# carries a warning and the agreement level is moved one step toward "uncertain" (lower confidence).
+completeness:
+  warn_below: 0.6
+  key_fields:
+    vitals: [hr, sbp, rr, spo2, temp]
+    labs: [wbc, hgb, sodium, potassium, creatinine, glucose]
+    demographics: [age, sex]
+    current_visit: [chief_complaint, acuity]
+
+# Normalization notes shown to the RN ("We read 'cirhosis' as cirrhosis. Please confirm.")
+normalization_notes:
+  show_status: [review, unmapped]          # always shown
+  heavy_normalization_fraction: 0.30       # if >30% of entered values needed non-exact matching, say so
+
+disclaimer: >-
+  Decision support only. This tool estimates how well the entered chart supports the diagnosis; it does
+  not make or rule out diagnoses. Clinical judgment decides. Research prototype, not for clinical use.

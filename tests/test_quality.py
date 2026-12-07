@@ -139,7 +139,7 @@ def test_end_before_start_quarantines_children(dirty, cleaned):
 def test_vocab_mapped_to_contract(dirty, cleaned):
     out, _ = cleaned
     p = out["patients"]
-    assert set(p.sex) <= set(TABLES["patients"].fields[2].allowed)
+    assert set(p.sex) <= set(next(f for f in TABLES["patients"].fields if f.name == "sex").allowed)
     raw = dirty["patients"].set_index("patient_id")
     fem = raw.index[raw.sex.isin(["F", "Female", "FEMALE "])]
     assert (p.set_index("patient_id").loc[fem, "sex"] == "female").all()

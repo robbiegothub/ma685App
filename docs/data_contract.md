@@ -18,6 +18,31 @@ All model code reads ONLY these tables. `load_raw()` in `src/ma685/io/adapter.py
 **Assumptions to confirm with the real data** are marked ASSUMPTION.
 
 
+## Label definitions
+
+### dx_check (primary task, round 2): does the chart support the proposed diagnosis?
+- **Index event:** an adult ED visit with an INITIAL diagnosis (`diagnoses.dx_role = initial`, `seq_num = 1`).
+- **Proposed diagnosis:** that initial diagnosis, mapped to its modeling group (`dx_group`). It is NEVER a
+  model input. It is only compared with the model output.
+- **Cutoff (when the RN checks):** the initial diagnosis `recorded_time`. Features use rows with
+  `known_time < cutoff` (strict).
+- **Ground truth ("confirmed final diagnosis"):** if the visit led to an admission
+  (`encounters.linked_ed_encounter_id`), the admission's `final_principal` diagnosis; otherwise the ED
+  visit's own `final_principal` diagnosis. Mapped to `dx_group`, then to one of the N target classes in
+  `config/diagnosis_targets.yaml` or `other`.
+- **Excluded:** died in the ED, left without being seen, no final principal diagnosis, no initial diagnosis.
+- **Never features:** any diagnosis row of the index ED visit or its linked admission (initial, final,
+  secondary, or problem-list rows attached to those encounters), whatever its timestamp says.
+- **ASSUMPTION / label noise:** final diagnoses reflect coding practice and later information; they are
+  "confirmed final diagnosis", not ground-truth disease. Initial and final groups disagree in roughly
+  15-25% of ED visits (the synthetic generator uses about 20%).
+
+### ed_admit_triage and readmit30_discharge (secondary tasks, round 1)
+See `config/tasks.yaml`: ED disposition = admitted at triage + 60 min; unplanned (non-elective)
+readmission within 30 days of discharge.
+
+## Tables
+
 ## `patients`  (1. Demographics)
 
 One row per patient. Static demographics. Values as recorded most recently.
@@ -28,6 +53,7 @@ One row per patient. Static demographics. Values as recorded most recently.
 
 | field | type | units | allowed values / range | nullable | description |
 |---|---|---|---|---|---|
+| `row_id` | str |  |  | yes | Stable row identifier assigned by the adapter/normalizer; links the row to its normalization provenance. Unique within the table when present. |
 | `patient_id` | str |  |  | no | Stable pseudonymous patient identifier. |
 | `birth_date` | datetime |  |  | yes | Date of birth (may be shifted for de-identification). |
 | `sex` | str |  | female, male, other, unknown | no | Administrative sex. |
@@ -47,6 +73,7 @@ One row per encounter. ED visits, inpatient admissions, outpatient visits. Index
 
 | field | type | units | allowed values / range | nullable | description |
 |---|---|---|---|---|---|
+| `row_id` | str |  |  | yes | Stable row identifier assigned by the adapter/normalizer; links the row to its normalization provenance. Unique within the table when present. |
 | `encounter_id` | str |  |  | no | Encounter identifier (ED visit, admission, or outpatient visit). |
 | `patient_id` | str |  |  | no | Stable pseudonymous patient identifier. |
 | `encounter_type` | str |  | ed, inpatient, outpatient | no | Encounter type. |
@@ -62,17 +89,22 @@ One row per encounter. ED visits, inpatient admissions, outpatient visits. Index
 
 ## `diagnoses`  (2. Diagnoses)
 
-One row per coded diagnosis per encounter.
+One row per diagnosis. dx_role says what it is: the INITIAL (working) diagnosis given during an ED visit, the FINAL principal/secondary diagnosis of an encounter, or a PROBLEM_LIST (history) entry. Free text is kept in dx_text; the normalizer fills icd_code/concept_id/dx_group from the vocabulary (data/vocab/diagnoses.csv).
 
-- **known_time rule:** recorded_time if present, else the encounter end_time, plus a configurable coding_lag (ASSUMPTION: final billing codes are assigned after discharge; default lag 0 days, review with real data).
-- **key:** `encounter_id`, `icd_code`
+- **known_time rule:** recorded_time if present, else the encounter end_time, plus a configurable coding_lag (ASSUMPTION: final billing codes are assigned after discharge; default lag 0 days, review with real data). Diagnoses of the INDEX encounter (any role) are never features for any task; for dx_check they are the target (final) and the thing being checked (initial).
+- **key:** `row_id`
 
 | field | type | units | allowed values / range | nullable | description |
 |---|---|---|---|---|---|
+| `row_id` | str |  |  | yes | Stable row identifier assigned by the adapter/normalizer; links the row to its normalization provenance. Unique within the table when present. |
 | `patient_id` | str |  |  | no | Stable pseudonymous patient identifier. |
-| `encounter_id` | str |  |  | no | Encounter identifier (ED visit, admission, or outpatient visit). |
-| `icd_code` | str |  |  | no | ICD code without dot, upper case (e.g. I509). |
-| `icd_version` | int |  | 9, 10 | no | ICD version. |
+| `encounter_id` | str |  |  | yes | Encounter the row belongs to, if any. |
+| `dx_role` | str |  | initial, final_principal, final_secondary, problem_list | no | initial / final_principal / final_secondary / problem_list. |
+| `dx_text` | str |  |  | yes | Diagnosis as written in the source (raw text), if any. |
+| `concept_id` | str |  |  | yes | Vocabulary concept (data/vocab/diagnoses.csv), if matched. |
+| `dx_group` | str |  |  | yes | Modeling group of the concept (e.g. chronic_liver_disease), if matched. |
+| `icd_code` | str |  |  | yes | ICD code without dot, upper case (e.g. I509). Null if the text could not be coded (it is then in the review queue). |
+| `icd_version` | int |  | 9, 10 | yes | ICD version. |
 | `seq_num` | int |  | 1-99 | yes | Diagnosis sequence; 1 = principal. |
 | `recorded_time` | datetime |  |  | yes | When the code was entered, if known. |
 
@@ -84,12 +116,13 @@ One row per lab result. Includes triage (point-of-care or protocol) labs and lab
 
 | field | type | units | allowed values / range | nullable | description |
 |---|---|---|---|---|---|
+| `row_id` | str |  |  | yes | Stable row identifier assigned by the adapter/normalizer; links the row to its normalization provenance. Unique within the table when present. |
 | `patient_id` | str |  |  | no | Stable pseudonymous patient identifier. |
 | `encounter_id` | str |  |  | yes | Encounter the row belongs to, if any. |
-| `lab_code` | str |  | wbc, hgb, plt, sodium, potassium, bicarbonate, bun, creatinine, glucose, lactate, troponin, albumin | no | Harmonized lab code. |
+| `lab_code` | str |  | wbc, hgb, plt, sodium, potassium, bicarbonate, bun, creatinine, glucose, lactate, troponin, albumin, bnp, d_dimer, lipase, bilirubin, inr | no | Harmonized lab code. |
 | `loinc` | str |  |  | yes | LOINC code if available. |
 | `value` | float |  |  | yes | Numeric result in the contract unit (see units). |
-| `unit` | str |  |  | no | Unit after harmonization. Contract units: wbc 10^3/uL, hgb g/dL, plt 10^3/uL, sodium/potassium/bicarbonate mmol/L, bun mg/dL, creatinine mg/dL, glucose mg/dL, lactate mmol/L, troponin ng/L, albumin g/dL. |
+| `unit` | str |  |  | no | Unit after harmonization. Contract units: wbc 10^3/uL, hgb g/dL, plt 10^3/uL, sodium/potassium/bicarbonate mmol/L, bun mg/dL, creatinine mg/dL, glucose mg/dL, lactate mmol/L, troponin ng/L, albumin g/dL, bnp pg/mL, d_dimer ng/mL FEU, lipase U/L, bilirubin mg/dL (total), inr ratio. |
 | `ref_low` | float |  |  | yes | Lower reference limit. |
 | `ref_high` | float |  |  | yes | Upper reference limit. |
 | `abnormal_flag` | str |  | low, normal, high, critical | yes | Source abnormal flag. |
@@ -106,10 +139,11 @@ One row per vital-sign measurement.
 
 | field | type | units | allowed values / range | nullable | description |
 |---|---|---|---|---|---|
+| `row_id` | str |  |  | yes | Stable row identifier assigned by the adapter/normalizer; links the row to its normalization provenance. Unique within the table when present. |
 | `patient_id` | str |  |  | no | Stable pseudonymous patient identifier. |
 | `encounter_id` | str |  |  | no | Encounter identifier (ED visit, admission, or outpatient visit). |
-| `measure` | str |  | hr, sbp, dbp, rr, spo2, temp, pain | no | Vital sign. |
-| `value` | float |  |  | yes | Value in contract units: hr /min, sbp/dbp mmHg, rr /min, spo2 %, temp degC, pain 0-10. |
+| `measure` | str |  | hr, sbp, dbp, rr, spo2, temp, pain, weight | no | Vital sign. |
+| `value` | float |  |  | yes | Value in contract units: hr /min, sbp/dbp mmHg, rr /min, spo2 %, temp degC, pain 0-10, weight kg. |
 | `unit` | str |  |  | no | Unit after harmonization. |
 | `source` | str |  | triage, repeat | no | triage = taken at triage. repeat = later in the visit. |
 | `charttime` | datetime |  |  | yes | Measurement time. KNOWN TIME. |
@@ -122,6 +156,7 @@ One row per medication record. home = pre-admission med list or reconciliation. 
 
 | field | type | units | allowed values / range | nullable | description |
 |---|---|---|---|---|---|
+| `row_id` | str |  |  | yes | Stable row identifier assigned by the adapter/normalizer; links the row to its normalization provenance. Unique within the table when present. |
 | `patient_id` | str |  |  | no | Stable pseudonymous patient identifier. |
 | `encounter_id` | str |  |  | yes | Encounter the row belongs to, if any. |
 | `drug_name` | str |  |  | no | Generic drug name, lower case. |
@@ -139,6 +174,7 @@ One row per documented allergy.
 
 | field | type | units | allowed values / range | nullable | description |
 |---|---|---|---|---|---|
+| `row_id` | str |  |  | yes | Stable row identifier assigned by the adapter/normalizer; links the row to its normalization provenance. Unique within the table when present. |
 | `patient_id` | str |  |  | no | Stable pseudonymous patient identifier. |
 | `allergen` | str |  |  | no | Allergen name, lower case. |
 | `allergen_type` | str |  | drug, food, environmental, other | no | Allergen category. |
@@ -154,7 +190,27 @@ One row per documented complication or adverse event during an encounter.
 
 | field | type | units | allowed values / range | nullable | description |
 |---|---|---|---|---|---|
+| `row_id` | str |  |  | yes | Stable row identifier assigned by the adapter/normalizer; links the row to its normalization provenance. Unique within the table when present. |
 | `patient_id` | str |  |  | no | Stable pseudonymous patient identifier. |
 | `encounter_id` | str |  |  | no | Encounter identifier (ED visit, admission, or outpatient visit). |
 | `complication` | str |  | aki, sepsis, fall, pressure_injury, vte, delirium, cdiff, surgical_site_infection, adverse_drug_event, other | no | Complication category. |
 | `recorded_time` | datetime |  |  | yes | When documented. KNOWN TIME. |
+
+## `provenance`  (Normalization provenance)
+
+One row per normalized field value. status: auto = accepted automatically (confidence >= auto threshold); review = sent to the review queue (kept, used with a warning); unmapped = no candidate found (kept as raw text, not used as a coded value); rejected = reviewer rejected the match; confirmed = reviewer confirmed it.
+
+- **known_time rule:** Not a feature table.
+- **key:** `table`, `row_id`, `field`
+
+| field | type | units | allowed values / range | nullable | description |
+|---|---|---|---|---|---|
+| `table` | str |  |  | no | Contract table the value belongs to. |
+| `row_id` | str |  |  | no | row_id of the normalized row. |
+| `field` | str |  |  | no | Contract field name. |
+| `raw_value` | str |  |  | yes | Value as it appeared in the source (stringified). |
+| `normalized_value` | str |  |  | yes | Value written to the contract table (stringified). |
+| `method` | str |  |  | no | How it was normalized, e.g. exact, abbreviation, synonym, icd_pattern, fuzzy, unit_conversion, date_format:%m/%d/%Y, bp_split, censored, column_map. |
+| `confidence` | float |  | 0.0-1.0 | no | 0-1 match confidence. |
+| `status` | str |  | auto, review, unmapped, rejected, confirmed | no | Decision status. |
+| `source` | str |  |  | yes | Source/site and raw column the value came from. |

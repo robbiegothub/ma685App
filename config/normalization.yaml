@@ -1,0 +1,13 @@
+# Normalization layer settings (owned by src/ma685/normalize). Thresholds apply to every match
+# (columns, terms, units, categories). Each decision is logged in the provenance table.
+thresholds:
+  auto_accept: 0.92      # >= : accepted automatically (status auto)
+  review: 0.75           # [review, auto_accept): kept, used, and sent to the review queue (status review)
+                         # < review: unmapped (kept as raw text, not used as a coded value)
+columns:
+  auto_accept: 0.90      # column-name mapping proposals at/above this are pre-filled as "proposed" (a human confirms)
+dates:
+  min_unambiguous_evidence: 5     # unambiguous values needed to decide MDY vs DMY for a column
+  local_timezone: America/New_York
+review_queue_path: runs/review_queue.csv
+review_decisions_path: config/review_decisions.csv

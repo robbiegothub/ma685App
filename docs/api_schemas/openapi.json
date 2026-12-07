@@ -303,6 +303,18 @@
     "schemas": {
       "AllergyRecord": {
         "properties": {
+          "row_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Row Id",
+            "description": "Stable row identifier assigned by the adapter/normalizer; links the row to its normalization provenance. Unique within the table when present."
+          },
           "patient_id": {
             "anyOf": [
               {
@@ -380,6 +392,18 @@
       },
       "ComplicationRecord": {
         "properties": {
+          "row_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Row Id",
+            "description": "Stable row identifier assigned by the adapter/normalizer; links the row to its normalization provenance. Unique within the table when present."
+          },
           "patient_id": {
             "anyOf": [
               {
@@ -445,6 +469,18 @@
       },
       "Demographics": {
         "properties": {
+          "row_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Row Id",
+            "description": "Stable row identifier assigned by the adapter/normalizer; links the row to its normalization provenance. Unique within the table when present."
+          },
           "patient_id": {
             "anyOf": [
               {
@@ -555,6 +591,18 @@
       },
       "DiagnosisRecord": {
         "properties": {
+          "row_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Row Id",
+            "description": "Stable row identifier assigned by the adapter/normalizer; links the row to its normalization provenance. Unique within the table when present."
+          },
           "patient_id": {
             "anyOf": [
               {
@@ -577,18 +625,79 @@
               }
             ],
             "title": "Encounter Id",
-            "description": "Encounter identifier (ED visit, admission, or outpatient visit). Optional in the API: null means the row belongs to current_encounter."
+            "description": "Encounter the row belongs to, if any. Optional in the API: null means the row belongs to current_encounter."
+          },
+          "dx_role": {
+            "type": "string",
+            "enum": [
+              "initial",
+              "final_principal",
+              "final_secondary",
+              "problem_list"
+            ],
+            "title": "Dx Role",
+            "description": "initial | final_principal | final_secondary | problem_list."
+          },
+          "dx_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dx Text",
+            "description": "Diagnosis as written in the source (raw text), if any."
+          },
+          "concept_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Concept Id",
+            "description": "Vocabulary concept (data/vocab/diagnoses.csv), if matched."
+          },
+          "dx_group": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dx Group",
+            "description": "Modeling group of the concept (e.g. chronic_liver_disease), if matched."
           },
           "icd_code": {
-            "type": "string",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Icd Code",
-            "description": "ICD code without dot, upper case (e.g. I509)."
+            "description": "ICD code without dot, upper case (e.g. I509). Null if the text could not be coded (it is then in the review queue)."
           },
           "icd_version": {
-            "type": "integer",
-            "enum": [
-              9,
-              10
+            "anyOf": [
+              {
+                "type": "integer",
+                "enum": [
+                  9,
+                  10
+                ]
+              },
+              {
+                "type": "null"
+              }
             ],
             "title": "Icd Version",
             "description": "ICD version."
@@ -624,14 +733,25 @@
         "additionalProperties": false,
         "type": "object",
         "required": [
-          "icd_code",
-          "icd_version"
+          "dx_role"
         ],
         "title": "DiagnosisRecord",
         "description": "One `diagnoses`-shaped row. known_time = recorded_time, else the end_time of its encounter."
       },
       "EncounterRecord": {
         "properties": {
+          "row_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Row Id",
+            "description": "Stable row identifier assigned by the adapter/normalizer; links the row to its normalization provenance. Unique within the table when present."
+          },
           "encounter_id": {
             "type": "string",
             "title": "Encounter Id",
@@ -1072,6 +1192,18 @@
       },
       "LabRecord": {
         "properties": {
+          "row_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Row Id",
+            "description": "Stable row identifier assigned by the adapter/normalizer; links the row to its normalization provenance. Unique within the table when present."
+          },
           "patient_id": {
             "anyOf": [
               {
@@ -1110,7 +1242,12 @@
               "glucose",
               "lactate",
               "troponin",
-              "albumin"
+              "albumin",
+              "bnp",
+              "d_dimer",
+              "lipase",
+              "bilirubin",
+              "inr"
             ],
             "title": "Lab Code",
             "description": "Harmonized lab code."
@@ -1142,7 +1279,7 @@
           "unit": {
             "type": "string",
             "title": "Unit",
-            "description": "Unit after harmonization. Contract units: wbc 10^3/uL, hgb g/dL, plt 10^3/uL, sodium/potassium/bicarbonate mmol/L, bun mg/dL, creatinine mg/dL, glucose mg/dL, lactate mmol/L, troponin ng/L, albumin g/dL."
+            "description": "Unit after harmonization. Contract units: wbc 10^3/uL, hgb g/dL, plt 10^3/uL, sodium/potassium/bicarbonate mmol/L, bun mg/dL, creatinine mg/dL, glucose mg/dL, lactate mmol/L, troponin ng/L, albumin g/dL, bnp pg/mL, d_dimer ng/mL FEU, lipase U/L, bilirubin mg/dL (total), inr ratio."
           },
           "ref_low": {
             "anyOf": [
@@ -1248,6 +1385,18 @@
       },
       "MedicationRecord": {
         "properties": {
+          "row_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Row Id",
+            "description": "Stable row identifier assigned by the adapter/normalizer; links the row to its normalization provenance. Unique within the table when present."
+          },
           "patient_id": {
             "anyOf": [
               {
@@ -1818,6 +1967,18 @@
       },
       "VitalRecord": {
         "properties": {
+          "row_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Row Id",
+            "description": "Stable row identifier assigned by the adapter/normalizer; links the row to its normalization provenance. Unique within the table when present."
+          },
           "patient_id": {
             "anyOf": [
               {
@@ -1851,7 +2012,8 @@
               "rr",
               "spo2",
               "temp",
-              "pain"
+              "pain",
+              "weight"
             ],
             "title": "Measure",
             "description": "Vital sign."
@@ -1866,7 +2028,7 @@
               }
             ],
             "title": "Value",
-            "description": "Value in contract units: hr /min, sbp/dbp mmHg, rr /min, spo2 %, temp degC, pain 0-10."
+            "description": "Value in contract units: hr /min, sbp/dbp mmHg, rr /min, spo2 %, temp degC, pain 0-10, weight kg."
           },
           "unit": {
             "type": "string",

@@ -42,3 +42,25 @@ tasks:
     current_encounter_denied_tables: []
     denied_fields: [ed_disposition]
     split_buffer_days: 30     # training index events must end 30 days before the temporal cutoff
+
+  dx_check:
+    description: >-
+      PRIMARY (round 2). Does the chart support the proposed (initial) diagnosis of this ED visit?
+      Multi-class: predict the confirmed final diagnosis group from the chart only; support =
+      P(final group = proposed group | chart). Label definition: docs/data_contract.md.
+    index_encounter_type: ed
+    cutoff: {anchor: initial_dx_time, offset_minutes: 0}   # recorded_time of the initial diagnosis
+    label:
+      kind: final_diagnosis_group
+      targets_config: config/diagnosis_targets.yaml
+      truth: linked_admission_final_principal_else_ed_final_principal
+    exclude:
+      ed_disposition: [died, left_without_being_seen]
+      missing_initial_dx: true
+      missing_final_dx: true
+    current_encounter_fields: [start_time, triage_time, acuity, chief_complaint]
+    # ALL diagnosis rows of the index ED visit and its linked admission are denied (initial = the thing
+    # being checked, final = the label), whatever their timestamps say.
+    current_encounter_denied_tables: [diagnoses, complications]
+    denied_fields: [ed_disposition, end_time, admission_type, discharge_disposition, linked_ed_encounter_id]
+    split_buffer_days: 0

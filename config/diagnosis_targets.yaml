@@ -1,0 +1,72 @@
+# Target diagnosis groups for the dx_check task (round 2). SHARED CONTRACT: the generator, the vocabulary
+# (data/vocab/diagnoses.csv `group` column), the labels, the API and the front end all use these ids.
+#
+# Selection: the top `n_targets` groups of `pool` by frequency of the FINAL diagnosis in the training data;
+# every other final diagnosis becomes the class `other`. Ties are broken by pool order.
+# Rationale: a coherent ED differential, i.e. conditions that present similarly (dyspnea, chest pain,
+# fever, weakness, abdominal pain) and are commonly confused at first contact.
+
+n_targets: 10
+other_class: other
+
+pool:
+  - id: pneumonia
+    display: Pneumonia
+    icd10_prefixes: [J12, J13, J14, J15, J16, J17, J18]
+    confusable_with: [heart_failure, copd_asthma, pulmonary_embolism, sepsis]
+  - id: heart_failure
+    display: Heart failure exacerbation
+    icd10_prefixes: [I50, I110, I130, I132]
+    confusable_with: [copd_asthma, pneumonia, acs]
+  - id: copd_asthma
+    display: COPD or asthma exacerbation
+    icd10_prefixes: [J44, J45]
+    confusable_with: [heart_failure, pneumonia]
+  - id: pulmonary_embolism
+    display: Pulmonary embolism
+    icd10_prefixes: [I26]
+    confusable_with: [pneumonia, acs]
+  - id: acs
+    display: Acute coronary syndrome
+    icd10_prefixes: [I20, I21, I22, I24]
+    confusable_with: [pulmonary_embolism, heart_failure]
+  - id: sepsis
+    display: Sepsis
+    icd10_prefixes: [A40, A41, R652]
+    confusable_with: [uti, pneumonia]
+  - id: uti
+    display: Urinary tract infection / pyelonephritis
+    icd10_prefixes: [N390, N10, N30]
+    confusable_with: [sepsis]
+  - id: aki
+    display: Acute kidney injury
+    icd10_prefixes: [N17]
+    confusable_with: [dka, sepsis]
+  - id: gi_bleed
+    display: Gastrointestinal bleeding
+    icd10_prefixes: [K920, K921, K922, K250, K254, K260, K264]
+    confusable_with: [liver_decompensation]
+  - id: dka
+    display: Diabetic ketoacidosis / hyperglycemic crisis
+    icd10_prefixes: [E101, E111, E131, E1100, E1101]
+    confusable_with: [aki, sepsis]
+  - id: liver_decompensation
+    display: Decompensated chronic liver disease
+    icd10_prefixes: [K72, K704, K7031, K7460, K7469, K766, K767]
+    confusable_with: [gi_bleed, sepsis]
+  - id: stroke_tia
+    display: Stroke or TIA
+    icd10_prefixes: [I63, I64, G45]
+    confusable_with: [syncope]
+  - id: cellulitis
+    display: Cellulitis
+    icd10_prefixes: [L03]
+    confusable_with: [sepsis]
+  - id: pancreatitis
+    display: Acute pancreatitis
+    icd10_prefixes: [K85]
+    confusable_with: [gi_bleed]
+  - id: syncope
+    display: Syncope
+    icd10_prefixes: [R55]
+    confusable_with: [stroke_tia, acs]

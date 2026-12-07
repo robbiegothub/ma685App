@@ -66,11 +66,13 @@ ADMISSION_TYPES = ("emergency", "urgent", "elective", "other")
 LAB_CODES = (
     "wbc", "hgb", "plt", "sodium", "potassium", "bicarbonate", "bun", "creatinine",
     "glucose", "lactate", "troponin", "albumin",
+    # added in round 2 to separate the diagnosis-check targets
+    "bnp", "d_dimer", "lipase", "bilirubin", "inr",
 )
 LAB_CONTEXTS = ("triage", "ordered", "outpatient")
 ABNORMAL_FLAGS = ("low", "normal", "high", "critical")
 
-VITAL_MEASURES = ("hr", "sbp", "dbp", "rr", "spo2", "temp", "pain")
+VITAL_MEASURES = ("hr", "sbp", "dbp", "rr", "spo2", "temp", "pain", "weight")
 VITAL_SOURCES = ("triage", "repeat")
 
 DRUG_CLASSES = (
@@ -88,6 +90,17 @@ COMPLICATIONS = (
     "surgical_site_infection", "adverse_drug_event", "other",
 )
 
+# Role of a diagnosis row (round 2). The diagnosis-check task compares the INITIAL diagnosis of an ED
+# visit (what the RN checks) with the confirmed FINAL principal diagnosis (ground truth).
+DX_ROLES = ("initial", "final_principal", "final_secondary", "problem_list")
+
+# Normalization provenance statuses (see PROVENANCE below).
+PROVENANCE_STATUSES = ("auto", "review", "unmapped", "rejected", "confirmed")
+
+ROW_ID = Field("row_id", "str", "Stable row identifier assigned by the adapter/normalizer; links the row to "
+                                "its normalization provenance. Unique within the table when present.",
+               nullable=True)
+
 PID = Field("patient_id", "str", "Stable pseudonymous patient identifier.")
 EID = Field("encounter_id", "str", "Encounter identifier (ED visit, admission, or outpatient visit).")
 EID_NULLABLE = Field("encounter_id", "str", "Encounter the row belongs to, if any.", nullable=True)
@@ -101,6 +114,7 @@ TABLES: dict[str, Table] = {
                         "back-filled from later encounters in a way that encodes outcomes.",
         label_only=("death_time",),
         fields=(
+            ROW_ID,
             Field("patient_id", "str", "Stable pseudonymous patient identifier.", unique=True),
             Field("birth_date", "datetime", "Date of birth (may be shifted for de-identification).", nullable=True),
             Field("sex", "str", "Administrative sex.", allowed=SEX),
@@ -123,6 +137,7 @@ TABLES: dict[str, Table] = {
                         "and all other fields are known at end_time.",
         # Per-task denylists (e.g. ed_disposition for the ED task) live in config/tasks.yaml.
         fields=(
+            ROW_ID,
             Field("encounter_id", "str", EID.description, unique=True),
             PID,
             Field("encounter_type", "str", "Encounter type.", allowed=ENCOUNTER_TYPES),
@@ -145,15 +160,26 @@ TABLES: dict[str, Table] = {
     ),
     "diagnoses": Table(
         name="diagnoses", group="2. Diagnoses",
-        description="One row per coded diagnosis per encounter.",
-        primary_key=("encounter_id", "icd_code"),
+        description="One row per diagnosis. dx_role says what it is: the INITIAL (working) diagnosis "
+                    "given during an ED visit, the FINAL principal/secondary diagnosis of an encounter, "
+                    "or a PROBLEM_LIST (history) entry. Free text is kept in dx_text; the normalizer "
+                    "fills icd_code/concept_id/dx_group from the vocabulary (data/vocab/diagnoses.csv).",
+        primary_key=("row_id",),
         known_time_rule="recorded_time if present, else the encounter end_time, plus a configurable "
                         "coding_lag (ASSUMPTION: final billing codes are assigned after discharge; "
-                        "default lag 0 days, review with real data).",
+                        "default lag 0 days, review with real data). Diagnoses of the INDEX encounter "
+                        "(any role) are never features for any task; for dx_check they are the target "
+                        "(final) and the thing being checked (initial).",
         fields=(
-            PID, EID,
-            Field("icd_code", "str", "ICD code without dot, upper case (e.g. I509)."),
-            Field("icd_version", "int", "ICD version.", allowed=(9, 10)),
+            ROW_ID, PID, EID_NULLABLE,
+            Field("dx_role", "str", "initial | final_principal | final_secondary | problem_list.", allowed=DX_ROLES),
+            Field("dx_text", "str", "Diagnosis as written in the source (raw text), if any.", nullable=True),
+            Field("concept_id", "str", "Vocabulary concept (data/vocab/diagnoses.csv), if matched.", nullable=True),
+            Field("dx_group", "str", "Modeling group of the concept (e.g. chronic_liver_disease), if matched.",
+                  nullable=True),
+            Field("icd_code", "str", "ICD code without dot, upper case (e.g. I509). Null if the text could not "
+                                     "be coded (it is then in the review queue).", nullable=True),
+            Field("icd_version", "int", "ICD version.", allowed=(9, 10), nullable=True),
             Field("seq_num", "int", "Diagnosis sequence; 1 = principal.", nullable=True, value_range=(1, 99)),
             Field("recorded_time", "datetime", "When the code was entered, if known.", nullable=True),
         ),
@@ -166,6 +192,7 @@ TABLES: dict[str, Table] = {
         known_time_rule="result_time. A lab ORDERED before the cutoff but RESULTED after it is NOT "
                         "available. Rows with a missing result_time are dropped from features.",
         fields=(
+            ROW_ID,
             PID, EID_NULLABLE,
             Field("lab_code", "str", "Harmonized lab code.", allowed=LAB_CODES),
             Field("loinc", "str", "LOINC code if available.", nullable=True),
@@ -173,7 +200,8 @@ TABLES: dict[str, Table] = {
             Field("unit", "str", "Unit after harmonization. Contract units: wbc 10^3/uL, hgb g/dL, "
                                  "plt 10^3/uL, sodium/potassium/bicarbonate mmol/L, bun mg/dL, "
                                  "creatinine mg/dL, glucose mg/dL, lactate mmol/L, troponin ng/L, "
-                                 "albumin g/dL."),
+                                 "albumin g/dL, bnp pg/mL, d_dimer ng/mL FEU, lipase U/L, "
+                                 "bilirubin mg/dL (total), inr ratio."),
             Field("ref_low", "float", "Lower reference limit.", nullable=True),
             Field("ref_high", "float", "Upper reference limit.", nullable=True),
             Field("abnormal_flag", "str", "Source abnormal flag.", nullable=True, allowed=ABNORMAL_FLAGS),
@@ -190,10 +218,11 @@ TABLES: dict[str, Table] = {
         description="One row per vital-sign measurement.",
         known_time_rule="charttime.",
         fields=(
+            ROW_ID,
             PID, EID,
             Field("measure", "str", "Vital sign.", allowed=VITAL_MEASURES),
             Field("value", "float", "Value in contract units: hr /min, sbp/dbp mmHg, rr /min, spo2 %, "
-                                    "temp degC, pain 0-10.", nullable=True),
+                                    "temp degC, pain 0-10, weight kg.", nullable=True),
             Field("unit", "str", "Unit after harmonization."),
             Field("source", "str", "triage = taken at triage. repeat = later in the visit.", allowed=VITAL_SOURCES),
             Field("charttime", "datetime", "Measurement time. KNOWN TIME.", nullable=True),
@@ -205,6 +234,7 @@ TABLES: dict[str, Table] = {
                     "ordered/administered = during the encounter. discharge = discharge prescriptions.",
         known_time_rule="recorded_time (when the record was entered, not the start of therapy).",
         fields=(
+            ROW_ID,
             PID, EID_NULLABLE,
             Field("drug_name", "str", "Generic drug name, lower case."),
             Field("drug_class", "str", "Therapeutic class (harmonized).", allowed=DRUG_CLASSES),
@@ -219,6 +249,7 @@ TABLES: dict[str, Table] = {
         description="One row per documented allergy.",
         known_time_rule="recorded_time.",
         fields=(
+            ROW_ID,
             PID,
             Field("allergen", "str", "Allergen name, lower case."),
             Field("allergen_type", "str", "Allergen category.", allowed=ALLERGEN_TYPES),
@@ -232,9 +263,61 @@ TABLES: dict[str, Table] = {
         description="One row per documented complication or adverse event during an encounter.",
         known_time_rule="recorded_time.",
         fields=(
+            ROW_ID,
             PID, EID,
             Field("complication", "str", "Complication category.", allowed=COMPLICATIONS),
             Field("recorded_time", "datetime", "When documented. KNOWN TIME.", nullable=True),
         ),
     ),
 }
+
+# --------------------------------------------------------------------------------------------------
+# Normalization provenance (round 2). Not one of the 8 clinical tables: it records, for every field
+# the normalizer touched, the raw value, the normalized value, how it was matched and how sure we are.
+# Every cleaning decision is traceable (and reversible) through (table, row_id, field).
+# --------------------------------------------------------------------------------------------------
+PROVENANCE = Table(
+    name="provenance", group="Normalization provenance",
+    description="One row per normalized field value. status: auto = accepted automatically "
+                "(confidence >= auto threshold); review = sent to the review queue (kept, used with a "
+                "warning); unmapped = no candidate found (kept as raw text, not used as a coded value); "
+                "rejected = reviewer rejected the match; confirmed = reviewer confirmed it.",
+    known_time_rule="Not a feature table.",
+    primary_key=("table", "row_id", "field"),
+    fields=(
+        Field("table", "str", "Contract table the value belongs to."),
+        Field("row_id", "str", "row_id of the normalized row."),
+        Field("field", "str", "Contract field name."),
+        Field("raw_value", "str", "Value as it appeared in the source (stringified).", nullable=True),
+        Field("normalized_value", "str", "Value written to the contract table (stringified).", nullable=True),
+        Field("method", "str", "How it was normalized, e.g. exact, abbreviation, synonym, icd_pattern, fuzzy, "
+                               "unit_conversion, date_format:%m/%d/%Y, bp_split, censored, column_map."),
+        Field("confidence", "float", "0-1 match confidence.", value_range=(0.0, 1.0)),
+        Field("status", "str", "Decision status.", allowed=PROVENANCE_STATUSES),
+        Field("source", "str", "Source/site and raw column the value came from.", nullable=True),
+    ),
+)
+
+# Label definitions rendered into docs/data_contract.md.
+LABEL_DEFINITIONS = """
+### dx_check (primary task, round 2): does the chart support the proposed diagnosis?
+- **Index event:** an adult ED visit with an INITIAL diagnosis (`diagnoses.dx_role = initial`, `seq_num = 1`).
+- **Proposed diagnosis:** that initial diagnosis, mapped to its modeling group (`dx_group`). It is NEVER a
+  model input. It is only compared with the model output.
+- **Cutoff (when the RN checks):** the initial diagnosis `recorded_time`. Features use rows with
+  `known_time < cutoff` (strict).
+- **Ground truth ("confirmed final diagnosis"):** if the visit led to an admission
+  (`encounters.linked_ed_encounter_id`), the admission's `final_principal` diagnosis; otherwise the ED
+  visit's own `final_principal` diagnosis. Mapped to `dx_group`, then to one of the N target classes in
+  `config/diagnosis_targets.yaml` or `other`.
+- **Excluded:** died in the ED, left without being seen, no final principal diagnosis, no initial diagnosis.
+- **Never features:** any diagnosis row of the index ED visit or its linked admission (initial, final,
+  secondary, or problem-list rows attached to those encounters), whatever its timestamp says.
+- **ASSUMPTION / label noise:** final diagnoses reflect coding practice and later information; they are
+  "confirmed final diagnosis", not ground-truth disease. Initial and final groups disagree in roughly
+  15-25% of ED visits (the synthetic generator uses about 20%).
+
+### ed_admit_triage and readmit30_discharge (secondary tasks, round 1)
+See `config/tasks.yaml`: ED disposition = admitted at triage + 60 min; unplanned (non-elective)
+readmission within 30 days of discharge.
+"""

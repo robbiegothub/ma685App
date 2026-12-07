@@ -13,3 +13,5 @@ uvicorn
 pydantic
 httpx
 pytest
+rapidfuzz
+streamlit

@@ -3,7 +3,7 @@ import pandera.errors as pe
 import pytest
 
 from ma685.contract import docgen
-from ma685.contract.schemas import SCHEMAS, empty_table, validate_tables
+from ma685.contract.schemas import SCHEMAS, coerce, empty_table, validate_tables
 from ma685.contract.spec import TABLES
 from ma685.contract.timing import add_known_time
 
@@ -24,9 +24,9 @@ def tiny_tables():
     })
     t["diagnoses"] = pd.DataFrame({
         "patient_id": ["p1"], "encounter_id": ["e1"], "icd_code": ["R509"], "icd_version": [10],
-        "seq_num": [1], "recorded_time": [pd.NaT],
+        "seq_num": [1], "recorded_time": [pd.NaT], "dx_role": ["final_principal"],
     })
-    return t
+    return {name: coerce(name, df) for name, df in t.items()}
 
 
 def test_every_table_has_schema_and_known_time_rule():
