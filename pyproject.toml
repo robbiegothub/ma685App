@@ -1,0 +1,24 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ma685"
+version = "0.1.0"
+description = "MA685 clinical risk-prediction back end (research prototype, not for clinical use)"
+requires-python = ">=3.11,<3.13"
+# Exact pins live in requirements.txt; install with: pip install -r requirements.txt -e .
+
+[project.scripts]
+ma685 = "ma685.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+"ma685.api" = ["mocks/*.json"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+markers = ["slow: trains real models (deselect with -m 'not slow')"]

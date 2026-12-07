@@ -1,0 +1,15 @@
+# Top-level Python dependencies (Python 3.11). Pinned versions live in requirements.txt.
+numpy
+pandas
+pyarrow
+pandera
+scikit-learn
+lightgbm
+interpret-core
+shap
+pyyaml
+fastapi
+uvicorn
+pydantic
+httpx
+pytest

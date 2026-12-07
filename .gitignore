@@ -1,0 +1,54 @@
+# ---- Patient data: NEVER commit real data ----
+data/raw/*
+data/processed/*
+!data/raw/.gitkeep
+!data/processed/.gitkeep
+data/synthetic/output/
+data/external/
+*.parquet
+*.feather
+*.csv
+*.xlsx
+*.sas7bdat
+*.dta
+*.rds
+*.RData
+*.sqlite
+*.db
+# allow small hand-written test fixtures only
+!tests/fixtures/*.csv
+
+# ---- Run outputs (may contain row-level predictions) ----
+runs/
+analysis/output/
+analysis/*_files/
+analysis/*.html
+
+# ---- Secrets ----
+.env
+.env.*
+*.pem
+*.key
+
+# ---- Python ----
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+build/
+dist/
+
+# ---- R ----
+.Rhistory
+.Rproj.user/
+renv/library/
+renv/staging/
+renv/local/
+
+# ---- OS / editors ----
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
