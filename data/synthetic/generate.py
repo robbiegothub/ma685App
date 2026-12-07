@@ -1,35 +1,45 @@
 """Synthetic EHR generator for the MA685 data contract (research prototype, synthetic data only).
 
-Produces the 8 contract tables (see ``src/ma685/contract/spec.py``) for two prediction tasks:
+Produces the 8 contract tables (see ``src/ma685/contract/spec.py``) for three prediction tasks:
 
+* ``dx_check`` (primary, round 2): does the chart support the INITIAL diagnosis of an ED visit?
+  Ground truth is the confirmed FINAL diagnosis group (admission final if admitted, else ED final).
 * ``ed_admit_triage``: admission from an ED visit, predicted at triage + 60 min.
 * ``readmit30_discharge``: non-elective readmission within 30 days, predicted at discharge.
 
 Design
 ------
-* Each patient has a latent frailty ``f ~ N(0, 1)``. It drives age, Charlson-type comorbidities
-  (coded as ICD-10 on encounters), lab baselines, polypharmacy, allergies, ED visit frequency,
-  admission and readmission risk and death. Each ED visit has an acute severity
-  ``s = 0.5 f + 0.2 age_decade + N(0, 1)`` that drives acuity, chief complaint, triage vitals and
-  labs and the admission decision. Each inpatient stay has an instability term ``z_inst`` visible
-  in the last labs/vitals before discharge and in the readmission risk. Observables are noisy, so a
-  good model reaches a realistic (not perfect) AUROC.
-* Timing: ED arrival -> triage 5-30 min -> triage-protocol labs collected near triage and resulted
-  20-90 min later (some after the 60-min cutoff on purpose) -> clinician-ordered labs and repeat
-  vitals later in the visit -> departure 2-10 h. Stays last 1-15 days with daily labs, q8h vitals,
-  ordered/administered meds, complications and discharge meds recorded shortly before end_time.
-* Missingness: low-acuity visits often get no labs (MAR given acuity); lactate is drawn mainly in
-  sick patients (MNAR); demographics have unknown levels; ~1% null birth_date; a few null
-  order/collect/result times.
-* CANARY LEAKAGE ROWS: ED repeat vitals and ED ordered lactate/troponin whose known_time is at or
-  after the ED cutoff carry a strong label signal (admitted patients deteriorate, get extreme late
-  lactate/troponin). A pipeline that ignores known_time shows inflated AUROC.
-* ``dirty=True`` injects realistic rough-data problems after clean generation (see
-  ``inject_dirty``); the injected counts are attached as ``tables.injected``.
+* Each patient has a latent frailty ``f ~ N(0, 1)``. It drives age, comorbidities (coded as ICD-10 on
+  encounters and on the problem list), lab baselines, polypharmacy, allergies, ED visit frequency,
+  admission and readmission risk and death.
+* Each ED visit has a latent FINAL diagnosis group G (15-group pool of ``config/diagnosis_targets.yaml``
+  or ``other``; frequencies in ``dx_profiles.TARGET_FREQ``, modified by comorbidities, age, sex, home
+  anticoagulants and prior final diagnoses). G shifts severity ``s`` (acuity, admission), the chief
+  complaint, triage vitals, weight and labs (incl. BNP, D-dimer, lipase, bilirubin, INR).
+* Atypical presentations: each visit also has a "mimic" group M (from G's ``confusable_with``, or
+  ``other``) and an ambiguity weight ``w ~ Beta``; the chart is a blend of G's and M's profiles. The
+  INITIAL diagnosis is wrong with probability ~``initial_error_rate`` (default 0.20), more often when
+  ``w`` is high, and is then mostly M (confusable), sometimes a symptom code (``other``).
+* Timing (dx_check): the initial diagnosis is recorded at triage + 10-40 min (= the dx_check cutoff).
+  Point-of-care labs (fingerstick glucose, i-STAT chem, POC troponin/lactate/INR) result BEFORE it;
+  protocol labs straddle it; confirmatory labs and diagnosis-specific ED treatment are ordered AFTER
+  it. These post-cutoff rows carry the final group at full strength: LEAKAGE CANARIES for dx_check.
+* Timing (ed_admit_triage): ED arrival -> triage 5-30 min -> protocol labs resulted 20-90 min after
+  collection -> ordered labs and repeat vitals -> departure 2-10 h. Post-(triage+60) repeat vitals and
+  ordered lactate/troponin encode the admission label (canaries for ed_admit_triage).
+* Diagnoses rows carry ``dx_role``: ``initial`` (ED, seq 1), ``final_principal``/``final_secondary``
+  (ED at departure; admission at/after discharge; outpatient), ``problem_list`` (history, no encounter).
+  About 8% of admissions get a final group different from the ED final (e.g. pneumonia -> sepsis).
+* Missingness: low-acuity visits often get no labs; lactate mostly in the sick (MNAR); unknown
+  demographic levels; ~1% null birth_date; a few null times.
+* ``dirty=True`` injects rough-data problems after clean generation (see ``inject_dirty``).
+* ``--messy`` writes a raw two-site extract with a hidden truth key (``messy.py``,
+  ``docs/raw_sources.md``) describing the SAME patients and events as the clean output.
 
 Usage::
 
-    python data/synthetic/generate.py --n-patients 5000 --seed 685 [--dirty] --out data/synthetic/output
+    python data/synthetic/generate.py --n-patients 5000 --seed 685 --out data/synthetic/output
+    python data/synthetic/generate.py --n-patients 5000 --seed 685 --messy --out data/synthetic/output_messy
 
 Deterministic for a given seed and parameters.
 """
@@ -37,6 +47,7 @@ from __future__ import annotations
 
 import argparse
 import heapq
+import importlib.util
 import json
 import sys
 import time
@@ -48,28 +59,49 @@ import pandas as pd
 _REPO = Path(__file__).resolve().parents[2]
 try:  # installed (pip install -e .) or already importable
     from ma685.contract.schemas import coerce, validate_tables
-    from ma685.contract.spec import TABLES
+    from ma685.contract.spec import CHIEF_COMPLAINTS, TABLES
 except ImportError:  # pragma: no cover - running the script without an installed package
     sys.path.insert(0, str(_REPO / "src"))
     from ma685.contract.schemas import coerce, validate_tables
-    from ma685.contract.spec import TABLES
+    from ma685.contract.spec import CHIEF_COMPLAINTS, TABLES
+
+
+def _load_sibling(name: str):
+    """Import a helper module that lives next to this file (no sys.path changes)."""
+    mod_name = f"ma685_synthetic_{name}"
+    if mod_name in sys.modules:
+        return sys.modules[mod_name]
+    spec = importlib.util.spec_from_file_location(mod_name, Path(__file__).with_name(f"{name}.py"))
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules[mod_name] = mod
+    spec.loader.exec_module(mod)
+    return mod
+
+
+DX = _load_sibling("dx_profiles")
 
 DEFAULT_OUT = _REPO / "data" / "synthetic" / "output"
+DEFAULT_OUT_MESSY = _REPO / "data" / "synthetic" / "output_messy"
 MIN_PER_DAY = 1440.0
 MIN_PER_YEAR = 365.25 * MIN_PER_DAY
 ED_CUTOFF_MIN = 60.0  # ed_admit_triage cutoff = triage_time + 60 min
+INITIAL_ERROR_RATE = 0.20
+ADMIT_DX_CHANGE_RATE = 0.08  # admitted visits whose admission final group differs from the ED final
 
 
 class GeneratedTables(dict):
-    """dict[str, DataFrame] of contract tables, plus ``injected`` ({table: {issue: n}}) and ``params``."""
+    """dict[str, DataFrame] of contract tables, plus ``injected`` ({table: {issue: n}}), ``params`` and
+    ``latent`` (one row per ED visit: hidden final/mimic/initial groups; for diagnostics and tests)."""
 
     injected: dict[str, dict[str, int]]
     params: dict
+    latent: pd.DataFrame | None
 
-    def __init__(self, *args, injected=None, params=None, **kw):
+    def __init__(self, *args, injected=None, params=None, latent=None, **kw):
         super().__init__(*args, **kw)
         self.injected = injected or {}
         self.params = params or {}
+        self.latent = latent
 
 
 def _sig(x):
@@ -84,101 +116,90 @@ COMORB = ["chf", "diabetes", "ckd", "copd", "cancer", "mi", "stroke", "dementia"
 COMORB_MODEL = {
     "chf": (-3.0, 0.85, 0.45), "diabetes": (-1.6, 0.45, 0.15), "ckd": (-2.7, 0.8, 0.4),
     "copd": (-2.5, 0.6, 0.25), "cancer": (-3.0, 0.5, 0.3), "mi": (-3.1, 0.6, 0.4),
-    "stroke": (-3.6, 0.5, 0.45), "dementia": (-4.6, 0.5, 0.9), "liver": (-3.5, 0.6, 0.0),
+    "stroke": (-3.6, 0.5, 0.45), "dementia": (-4.6, 0.5, 0.9), "liver": (-3.3, 0.6, 0.0),
     "pvd": (-3.5, 0.6, 0.35), "htn": (-0.7, 0.4, 0.5),
 }
-COMORB_CODES = {
-    "chf": ["I509", "I5022", "I5032", "I5042", "I110"],
-    "diabetes": ["E119", "E1165", "E1122", "E1140", "E1151"],
-    "ckd": ["N183", "N184", "N185", "N189", "I129"],
-    "copd": ["J449", "J441", "J440"],
-    "cancer": ["C349", "C509", "C61", "C189", "C259", "C787", "C900"],
-    "mi": ["I252", "I2510", "I214"],
-    "stroke": ["I639", "I634", "I6930", "Z8673"],
-    "dementia": ["F0390", "F0391", "G309", "G301"],
-    "liver": ["K7030", "K746", "K7460", "K760", "K7031"],
-    "pvd": ["I739", "I7020", "I70209"],
-    "htn": ["I10"],
-}
-NOISE_CODES = ["E785", "F419", "Z87891", "K219", "E039", "M545", "G4733", "F329", "E669", "Z7901"]
-CC = ["chest_pain", "dyspnea", "abdominal_pain", "fever", "fall_injury", "altered_mental_status",
-      "weakness", "other", "unknown"]
-CC_BASE_W = np.array([0.14, 0.10, 0.15, 0.09, 0.10, 0.05, 0.08, 0.27, 0.02])
-CC_CODES = {  # (symptom codes typical when discharged, more serious codes typical when admitted)
-    "chest_pain": (["R0789", "R079", "R0782"], ["I214", "I200", "I2510", "I4891"]),
-    "dyspnea": (["R0602", "J069", "J209"], ["J189", "I5023", "J441", "J9601", "I2699"]),
-    "abdominal_pain": (["R1010", "R1030", "K5900", "K529"], ["K3580", "K8000", "K5660", "K8590"]),
-    "fever": (["R509", "J069", "B349"], ["A419", "N390", "J189", "L03115"]),
-    "fall_injury": (["W19XXXA", "S0990XA", "S6990XA", "S8000XA"], ["S72001A", "S32010A", "S065X0A"]),
-    "altered_mental_status": (["R4182", "R410"], ["A419", "E871", "F05", "N390", "I639"]),
-    "weakness": (["R531", "R55", "E860"], ["N179", "D649", "E871", "R6520"]),
-    "other": (["M545", "R51", "J069", "T7840XA", "R42"], ["K922", "E1110", "N390", "I480"]),
-    "unknown": (["R69", "R6889"], ["R6889", "R69"]),
-}
-ELECTIVE_CODES = ["Z5111", "M1611", "M1711", "I2510", "K8020", "C189", "M4806", "N400", "I350"]
+COMORB_CODES = DX.COMORB_CODES
+NOISE_CODES = DX.NOISE_CODES
+ELECTIVE_CODES = DX.ELECTIVE_CODES
+CC = list(DX.CC)
+assert set(CC) == set(CHIEF_COMPLAINTS), "dx_profiles.CC must equal the contract CHIEF_COMPLAINTS"
 ED_DISP = ["admitted", "discharged", "transferred", "left_without_being_seen", "died", "other"]
 DISCH_DISP = ["home", "home_health", "snf", "rehab", "ama", "transfer", "hospice", "died", "other"]
 
-LABS = ["wbc", "hgb", "plt", "sodium", "potassium", "bicarbonate", "bun", "creatinine", "glucose",
-        "lactate", "troponin", "albumin"]
+LABS = list(DX.LAB_ORDER)
 LI = {c: i for i, c in enumerate(LABS)}
 #            unit         ref_low ref_high loinc      log?  dev_coef noise  decimals  gen_lo gen_hi crit_lo crit_hi
+# gen_lo/gen_hi are reporting limits: values are clipped there (the messy extract writes them as "<x"/">x").
 LAB_SPEC = {
     "wbc": ("10^3/uL", 4.0, 11.0, "6690-2", True, 0.18, 0.18, 1, 0.5, 80, 1.0, 30.0),
     "hgb": ("g/dL", 12.0, 17.5, "718-7", False, -0.35, 0.5, 1, 4.0, 20.0, 6.5, None),
     "plt": ("10^3/uL", 150, 400, "777-3", True, -0.05, 0.10, 0, 8, 1200, 20.0, 1000.0),
     "sodium": ("mmol/L", 135, 145, "2951-2", False, -1.5, 1.5, 0, 112, 165, 120.0, 160.0),
     "potassium": ("mmol/L", 3.5, 5.1, "2823-3", False, 0.10, 0.30, 1, 2.2, 7.8, 2.8, 6.2),
-    "bicarbonate": ("mmol/L", 22, 29, "1963-8", False, -1.3, 1.5, 0, 6, 45, 10.0, 40.0),
+    "bicarbonate": ("mmol/L", 22, 29, "1963-8", False, -1.3, 1.5, 0, 5, 45, 10.0, 40.0),
     "bun": ("mg/dL", 7, 20, "3094-0", True, 0.18, 0.15, 0, 2, 180, None, 100.0),
     "creatinine": ("mg/dL", 0.6, 1.3, "2160-0", True, 0.12, 0.08, 2, 0.3, 14.0, None, 5.0),
     "glucose": ("mg/dL", 70, 140, "2345-7", True, 0.10, 0.18, 0, 35, 900, 40.0, 450.0),
     "lactate": ("mmol/L", 0.5, 2.0, "2524-7", True, 0.35, 0.20, 1, 0.3, 20.0, None, 4.0),
-    "troponin": ("ng/L", 0.0, 14.0, "89579-7", True, 0.50, 0.30, 0, 1.0, 50000, None, 1000.0),
+    "troponin": ("ng/L", 0.0, 14.0, "89579-7", True, 0.50, 0.30, 0, 3.0, 50000, None, 1000.0),
     "albumin": ("g/dL", 3.5, 5.0, "1751-7", False, -0.20, 0.15, 1, 1.2, 5.6, 1.5, None),
+    "bnp": ("pg/mL", 0.0, 100.0, "30934-4", True, 0.15, 0.35, 0, 5, 35000, None, None),
+    "d_dimer": ("ng/mL FEU", 0.0, 500.0, "48065-7", True, 0.15, 0.35, 0, 150, 20000, None, None),
+    "lipase": ("U/L", 13.0, 60.0, "3040-3", True, 0.05, 0.30, 0, 5, 10000, None, None),
+    "bilirubin": ("mg/dL", 0.1, 1.2, "1975-2", True, 0.08, 0.25, 1, 0.1, 40.0, None, 15.0),
+    "inr": ("ratio", 0.8, 1.2, "6301-6", True, 0.03, 0.06, 1, 0.8, 12.0, None, 5.0),
 }
+assert list(LAB_SPEC) == LABS
 VITALS = ["hr", "sbp", "dbp", "rr", "spo2", "temp", "pain"]
 VITAL_UNITS = {"hr": "/min", "sbp": "mmHg", "dbp": "mmHg", "rr": "/min", "spo2": "%", "temp": "degC",
-               "pain": "0-10"}
+               "pain": "0-10", "weight": "kg"}
 
 DRUGS = {
     "furosemide": "diuretic", "spironolactone": "diuretic", "hydrochlorothiazide": "diuretic",
     "metoprolol": "beta_blocker", "carvedilol": "beta_blocker", "lisinopril": "ace_arb",
     "losartan": "ace_arb", "metformin": "oral_hypoglycemic", "glipizide": "oral_hypoglycemic",
-    "insulin glargine": "insulin", "insulin lispro": "insulin", "aspirin": "antiplatelet",
-    "clopidogrel": "antiplatelet", "apixaban": "anticoagulant", "warfarin": "anticoagulant",
-    "enoxaparin": "anticoagulant", "heparin": "anticoagulant", "atorvastatin": "statin",
-    "rosuvastatin": "statin", "albuterol": "bronchodilator", "tiotropium": "bronchodilator",
-    "prednisone": "corticosteroid", "dexamethasone": "corticosteroid", "oxycodone": "opioid",
-    "morphine": "opioid", "hydromorphone": "opioid", "lorazepam": "benzodiazepine",
+    "insulin glargine": "insulin", "insulin lispro": "insulin", "insulin regular": "insulin",
+    "aspirin": "antiplatelet", "clopidogrel": "antiplatelet", "apixaban": "anticoagulant",
+    "warfarin": "anticoagulant", "enoxaparin": "anticoagulant", "heparin": "anticoagulant",
+    "atorvastatin": "statin", "rosuvastatin": "statin", "albuterol": "bronchodilator",
+    "tiotropium": "bronchodilator", "ipratropium": "bronchodilator", "fluticasone-salmeterol": "bronchodilator",
+    "prednisone": "corticosteroid", "dexamethasone": "corticosteroid", "methylprednisolone": "corticosteroid",
+    "oxycodone": "opioid", "morphine": "opioid", "hydromorphone": "opioid", "lorazepam": "benzodiazepine",
     "alprazolam": "benzodiazepine", "quetiapine": "antipsychotic", "haloperidol": "antipsychotic",
     "sertraline": "antidepressant", "trazodone": "antidepressant", "tacrolimus": "immunosuppressant",
-    "methotrexate": "immunosuppressant", "ceftriaxone": "antibiotic",
-    "piperacillin-tazobactam": "antibiotic", "vancomycin": "antibiotic", "azithromycin": "antibiotic",
-    "cephalexin": "antibiotic", "pantoprazole": "ppi", "omeprazole": "ppi", "amlodipine": "other",
-    "levothyroxine": "other", "gabapentin": "other", "donepezil": "other", "lactulose": "other",
-    "ondansetron": "other", "acetaminophen": "other", "tamsulosin": "other",
+    "methotrexate": "immunosuppressant", "ceftriaxone": "antibiotic", "piperacillin-tazobactam": "antibiotic",
+    "vancomycin": "antibiotic", "azithromycin": "antibiotic", "cephalexin": "antibiotic",
+    "nitrofurantoin": "antibiotic", "cefazolin": "antibiotic", "rifaximin": "antibiotic",
+    "pantoprazole": "ppi", "omeprazole": "ppi", "amlodipine": "other", "levothyroxine": "other",
+    "gabapentin": "other", "donepezil": "other", "lactulose": "other", "ondansetron": "other",
+    "acetaminophen": "other", "tamsulosin": "other", "nitroglycerin": "other", "octreotide": "other",
+    "sodium chloride": "other", "lactated ringer": "other", "potassium chloride": "other",
+    "alteplase": "other", "ketorolac": "other", "ibuprofen": "other", "metoclopramide": "other",
 }
 COMORB_DRUGS = {
     "chf": ["furosemide", "metoprolol", "lisinopril", "spironolactone", "carvedilol"],
     "diabetes": ["metformin", "insulin glargine", "glipizide", "atorvastatin"],
     "ckd": ["amlodipine", "losartan", "furosemide"],
-    "copd": ["albuterol", "tiotropium", "prednisone"],
+    "copd": ["albuterol", "tiotropium", "fluticasone-salmeterol", "prednisone"],
     "cancer": ["ondansetron", "oxycodone", "dexamethasone", "methotrexate"],
     "mi": ["aspirin", "atorvastatin", "clopidogrel", "metoprolol"],
     "stroke": ["apixaban", "aspirin", "rosuvastatin"],
     "dementia": ["donepezil", "quetiapine", "trazodone"],
-    "liver": ["spironolactone", "lactulose", "furosemide"],
+    "liver": ["spironolactone", "lactulose", "furosemide", "rifaximin"],
     "pvd": ["aspirin", "atorvastatin", "clopidogrel"],
     "htn": ["amlodipine", "lisinopril", "hydrochlorothiazide", "losartan"],
 }
 NOISE_DRUGS = ["omeprazole", "sertraline", "lorazepam", "gabapentin", "levothyroxine", "tamsulosin",
                "acetaminophen", "alprazolam", "warfarin", "tacrolimus", "pantoprazole"]
-CC_DRUGS = {
-    "chest_pain": ["aspirin", "heparin", "morphine"], "dyspnea": ["albuterol", "furosemide", "prednisone"],
+CC_DRUGS = {  # symptom treatment, any group
+    "chest_pain": ["aspirin", "morphine"], "dyspnea": ["albuterol"],
     "abdominal_pain": ["ondansetron", "morphine", "pantoprazole"],
-    "fever": ["ceftriaxone", "acetaminophen", "vancomycin"], "fall_injury": ["acetaminophen", "oxycodone"],
-    "altered_mental_status": ["haloperidol", "ceftriaxone"], "weakness": ["acetaminophen", "ondansetron"],
+    "fever": ["acetaminophen"], "fall_injury": ["acetaminophen", "oxycodone"],
+    "altered_mental_status": ["haloperidol"], "weakness": ["acetaminophen", "ondansetron"],
+    "syncope": ["sodium chloride"], "urinary_symptoms": ["acetaminophen"],
+    "skin_infection": ["ibuprofen", "acetaminophen"], "gi_bleeding": ["pantoprazole"],
+    "nausea_vomiting": ["ondansetron", "metoclopramide"], "hyperglycemia": ["insulin lispro"],
     "other": ["acetaminophen", "ondansetron", "hydromorphone"], "unknown": ["acetaminophen"],
 }
 ALLERGENS = [  # allergen, type, typical reaction
@@ -195,30 +216,43 @@ COMPLICATIONS = ["aki", "sepsis", "fall", "pressure_injury", "vte", "delirium", 
 # Public API
 # --------------------------------------------------------------------------------------------
 def generate(n_patients: int = 5000, seed: int = 685, start: str = "2019-01-01", end: str = "2024-12-31",
-             dirty: bool = False) -> GeneratedTables:
+             dirty: bool = False, initial_error_rate: float = INITIAL_ERROR_RATE,
+             signal: float = 1.0) -> GeneratedTables:
     """Generate all 8 contract tables. Clean output passes ``validate_tables`` (strict).
 
+    ``initial_error_rate``: share of ED visits whose INITIAL diagnosis group differs from the final.
+    ``signal``: multiplier on the diagnosis-specific chart effects (1.0 = calibrated default).
     With ``dirty=True`` rough-data problems are injected after clean generation; the result is NOT
     contract-valid and ``result.injected`` holds ``{table: {issue: count}}``.
     """
-    params = dict(n_patients=int(n_patients), seed=int(seed), start=str(start), end=str(end), dirty=bool(dirty))
+    params = dict(n_patients=int(n_patients), seed=int(seed), start=str(start), end=str(end), dirty=bool(dirty),
+                  initial_error_rate=float(initial_error_rate), signal=float(signal))
     rng = np.random.default_rng(seed)
-    g = _Generator(rng, n_patients, pd.Timestamp(start), pd.Timestamp(end))
+    g = _Generator(rng, n_patients, pd.Timestamp(start), pd.Timestamp(end), initial_error_rate, signal)
     raw = g.run()
-    tables = {name: coerce(name, raw[name]) for name in TABLES}
+    tables = {}
+    for name in TABLES:
+        df = raw[name].reset_index(drop=True)
+        df["row_id"] = [f"syn:{name}:{i + 1}" for i in range(len(df))]
+        tables[name] = coerce(name, df)
+    latent = g.latent_frame()
     if dirty:
         tables, injected = inject_dirty(tables, seed=seed + 1)
-        return GeneratedTables(tables, injected=injected, params=params)
-    return GeneratedTables(tables, params=params)
+        return GeneratedTables(tables, injected=injected, params=params, latent=latent)
+    return GeneratedTables(tables, params=params, latent=latent)
 
 
 class _Generator:
-    def __init__(self, rng: np.random.Generator, n: int, start: pd.Timestamp, end: pd.Timestamp):
+    def __init__(self, rng: np.random.Generator, n: int, start: pd.Timestamp, end: pd.Timestamp,
+                 initial_error_rate: float = INITIAL_ERROR_RATE, signal: float = 1.0):
         self.rng = rng
         self.n = int(n)
         self.t0 = start.normalize()
         # data cover [start, end] inclusive of the end date
         self.t_end = float((end.normalize() + pd.Timedelta(days=1) - self.t0) / pd.Timedelta(minutes=1))
+        self.err_rate = float(initial_error_rate)
+        self.targets = DX.load_targets()
+        self.T = DX.build_tables(self.targets, signal=signal)
 
     # ---- helpers -------------------------------------------------------------------------
     def ts(self, minutes) -> pd.Series:
@@ -229,6 +263,9 @@ class _Generator:
         midnight = np.isfinite(secs) & (np.mod(secs, 86400.0) == 0)
         secs = np.where(midnight, secs + 1.0, secs)
         return pd.Series(self.t0 + pd.to_timedelta(secs, unit="s"))
+
+    def pids(self, idx) -> np.ndarray:
+        return np.array([f"P{i + 1:06d}" for i in np.asarray(idx, int)], dtype=object)
 
     def time_of_day(self, k: int, profile: str) -> np.ndarray:
         """Minute-of-day samples. ED: busy late morning to evening."""
@@ -241,10 +278,16 @@ class _Generator:
             h = rng.uniform(7.0, 9.0, k)
         return h * 60.0
 
+    def _cat(self, probs: np.ndarray) -> np.ndarray:
+        """Row-wise categorical draw from a (k x m) probability matrix."""
+        u = self.rng.random(len(probs))[:, None]
+        return np.minimum((u > np.cumsum(probs, 1)).sum(1), probs.shape[1] - 1)
+
     # ---- main ----------------------------------------------------------------------------
     def run(self) -> dict[str, pd.DataFrame]:
         self._patients()
         self._encounters()
+        self._dx_latent()
         enc = self._encounter_frame()
         labs, vitals = self._labs_vitals()
         meds = self._medications()
@@ -274,6 +317,23 @@ class _Generator:
         tdeath = rng.exponential(1.0 / haz) * MIN_PER_YEAR
         death = np.where(tdeath < self.t_end, tdeath, np.inf)
 
+        # home medication list (polypharmacy grows with comorbidity and frailty)
+        drug_names = list(DRUGS)
+        home = []
+        for i in range(n):
+            lst = []
+            for j, c in enumerate(COMORB):
+                if com[i, j]:
+                    for d in COMORB_DRUGS[c]:
+                        if rng.random() < 0.55:
+                            lst.append(d)
+            k = rng.poisson(0.6 + 1.2 * _sig(f[i]))
+            if k:
+                lst.extend(rng.choice(NOISE_DRUGS, size=min(k, len(NOISE_DRUGS)), replace=False).tolist())
+            home.append(sorted(set(lst), key=drug_names.index))
+        anticoag = np.array([any(DRUGS[d] == "anticoagulant" for d in h) for h in home])
+        warfarin = np.array(["warfarin" in h for h in home], float)
+
         # stable per-patient lab baselines (latent scale)
         C = {c: com[:, j].astype(float) for j, c in enumerate(COMORB)}
         B = np.zeros((n, len(LABS)))
@@ -290,27 +350,17 @@ class _Generator:
         B[:, LI["lactate"]] = np.log(1.1) + 0.3 * C["liver"] + pn(0.1)
         B[:, LI["troponin"]] = np.log(5) + 0.6 * C["ckd"] + 0.5 * C["mi"] + 0.5 * C["chf"] + 0.15 * f + pn(0.4)
         B[:, LI["albumin"]] = 4.1 - 0.25 * f - 0.5 * C["liver"] - 0.3 * C["cancer"] + pn(0.2)
-
-        # home medication list (polypharmacy grows with comorbidity and frailty)
-        drug_names = list(DRUGS)
-        home = []
-        for i in range(n):
-            lst = []
-            for j, c in enumerate(COMORB):
-                if com[i, j]:
-                    for d in COMORB_DRUGS[c]:
-                        if rng.random() < 0.55:
-                            lst.append(d)
-            k = rng.poisson(0.6 + 1.2 * _sig(f[i]))
-            if k:
-                lst.extend(rng.choice(NOISE_DRUGS, size=min(k, len(NOISE_DRUGS)), replace=False).tolist())
-            home.append(sorted(set(lst), key=drug_names.index))
+        B[:, LI["bnp"]] = np.log(35) + 1.6 * C["chf"] + 0.25 * adec + 0.6 * C["ckd"] + 0.2 * f + pn(0.5)
+        B[:, LI["d_dimer"]] = np.log(320) + 0.25 * adec + 0.6 * C["cancer"] + 0.3 * C["liver"] + pn(0.35)
+        B[:, LI["lipase"]] = np.log(32) + 0.2 * C["ckd"] + pn(0.3)
+        B[:, LI["bilirubin"]] = np.log(0.6) + 1.0 * C["liver"] + pn(0.3)
+        B[:, LI["inr"]] = np.log(1.0) + 0.25 * C["liver"] + 0.6 * warfarin + pn(0.05)
+        weight = np.clip(82 - 12 * female + 4 * C["diabetes"] - 2 * f + pn(14), 38, 220)
         self.P = dict(f=f, age0=age0, adec=adec, com=com, C=C, sex=sex, female=female, death=death, B=B,
-                      home=home)
+                      home=home, anticoag=anticoag, weight=weight)
 
     def _patient_frame(self) -> pd.DataFrame:
         rng, n, P = self.rng, self.n, self.P
-        pid = np.array([f"P{i + 1:06d}" for i in range(n)])
         birth = self.t0 - pd.to_timedelta(np.round(P["age0"] * 365.25), unit="D")
         birth = pd.Series(birth).dt.normalize()
         birth[rng.random(n) < 0.01] = pd.NaT
@@ -332,35 +382,50 @@ class _Generator:
                                   p=[0.35, 0.45, 0.13, 0.03, 0.04]))
         death = np.where(np.isfinite(P["death"]), P["death"], np.nan)
         return pd.DataFrame({
-            "patient_id": pid, "birth_date": birth.values, "sex": P["sex"], "race": race, "ethnicity": eth,
-            "language": lang, "insurance": ins, "marital_status": mar,
+            "patient_id": self.pids(np.arange(n)), "birth_date": birth.values, "sex": P["sex"], "race": race,
+            "ethnicity": eth, "language": lang, "insurance": ins, "marital_status": mar,
             "death_time": self.ts(death).values,
         })
 
     # ---- encounters (sequential per patient) ---------------------------------------------
     def _encounters(self):
-        rng, P, t_end = self.rng, self.P, self.t_end
+        rng, P, t_end, T = self.rng, self.P, self.t_end, self.T
         f, adec, com, C = P["f"], P["adec"], P["com"], P["C"]
         ncom = com[:, :10].sum(1)  # Charlson-type categories (excludes htn)
         lam_ed = np.exp(-0.9 + 0.6 * f + 0.12 * ncom)  # per year
         lam_el = 0.010 * np.exp(0.3 * f) + 0.05 * C["cancer"] + 0.008 * (P["age0"] > 60)
         lam_op = 0.22 * np.exp(0.3 * f)
+        yrs_all = np.minimum(t_end, P["death"]) / MIN_PER_YEAR
+        LW = DX.patient_logweights(T, C, adec, P["female"], P["anticoag"], lam_ed * yrs_all + 1e-9)
+        OTH, G = T["other"], T["G"]
+        hist = np.zeros(G)
+
+        def draw_group(i, pool_only=False):
+            lw = LW[i] + DX.HISTORY_BOOST * hist
+            if pool_only:
+                lw = lw.copy()
+                lw[OTH] = -np.inf
+            p = np.exp(lw - lw.max())
+            c = np.cumsum(p)
+            return int(min(np.searchsorted(c, rng.random() * c[-1], side="right"), G - 1))
 
         E = {k: [] for k in ["pid", "type", "start", "end", "triage", "s", "admitted", "forced", "ed_disp",
-                             "adm_type", "disch", "linked", "los", "z", "comp", "readmit_sched"]}
+                             "adm_type", "disch", "linked", "los", "z", "comp", "readmit_sched", "g"]}
 
         def add(**kw):
             for k in E:
                 E[k].append(kw.get(k, None))
             return len(E["pid"]) - 1
 
-        A0 = -1.95  # admission intercept
+        A0 = -2.6  # admission intercept
         R0 = -4.5  # readmission intercept
         for i in range(self.n):
             fi, ai = f[i], adec[i]
             death = P["death"][i]
             horizon = min(t_end, death)
             yrs = horizon / MIN_PER_YEAR
+            hist[:] = 0.0
+            last_g = None
             ev = []
             for kind, lam, prof in ((0, lam_ed[i], "ed"), (1, lam_el[i], "elective"), (2, lam_op[i], "clinic")):
                 k = rng.poisson(lam * yrs)
@@ -376,19 +441,25 @@ class _Generator:
                 if t >= min(t_end - MIN_PER_DAY, death) or t < busy_until:
                     continue
                 if kind == 2:  # outpatient
-                    add(pid=i, type="outpatient", start=t, end=t + rng.uniform(15, 60))
+                    add(pid=i, type="outpatient", start=t, end=t + rng.uniform(15, 60), g=OTH)
                     continue
                 ed_idx = None
                 if kind in (0, 3):  # ED visit (3 = forced readmission through the ED)
-                    s = 0.5 * fi + 0.2 * ai + rng.normal() + (1.1 if kind == 3 else 0.0)
+                    if kind == 3 and last_g is not None and rng.random() < 0.35:
+                        g = last_g
+                    else:
+                        g = draw_group(i)
+                    s = 0.5 * fi + 0.2 * ai + rng.normal() + T["sev"][g] + (1.1 if kind == 3 else 0.0)
                     triage = t + rng.uniform(5, 30)
+                    if g != OTH:
+                        hist[g] = 1.0
                     if rng.random() < _sig(-8.5 + 1.3 * s):  # died in the ED
                         end = t + rng.uniform(60, 300)
                         add(pid=i, type="ed", start=t, end=end, triage=triage, s=s, admitted=False,
-                            forced=kind == 3, ed_disp="died")
+                            forced=kind == 3, ed_disp="died", g=g)
                         death = end
                         break
-                    admitted = kind == 3 or rng.random() < _sig(A0 + 1.3 * s + 0.25 * ai)
+                    admitted = kind == 3 or rng.random() < _sig(A0 + 1.3 * s + 0.25 * ai + T["adm"][g])
                     if admitted:
                         end, disp = t + rng.uniform(240, 600), "admitted"
                     else:
@@ -403,15 +474,17 @@ class _Generator:
                         else:
                             end, disp = t + rng.uniform(120, 420), "discharged"
                     ed_idx = add(pid=i, type="ed", start=t, end=end, triage=triage, s=s, admitted=admitted,
-                                 forced=kind == 3, ed_disp=disp)
+                                 forced=kind == 3, ed_disp=disp, g=g)
                     busy_until = end
                     if not admitted:
                         continue
                     ip_start, adm_type = end, ("emergency" if rng.random() < 0.85 else "urgent")
                 elif kind == 4:  # direct urgent readmission (no ED visit)
-                    s = 0.5 * fi + 0.2 * ai + rng.normal() + 0.8
+                    g = last_g if (last_g is not None and rng.random() < 0.5) else draw_group(i, pool_only=True)
+                    s = 0.5 * fi + 0.2 * ai + rng.normal() + 0.8 + 0.5 * T["sev"][g]
                     ip_start, adm_type = t, "urgent"
                 else:  # 1 = elective, 5 = planned (elective) return
+                    g = OTH
                     s = 0.3 * fi + rng.normal(0, 0.6) - 0.5
                     ip_start, adm_type = np.floor(t / MIN_PER_DAY) * MIN_PER_DAY + rng.uniform(390, 540), "elective"
                     if ip_start < busy_until:
@@ -426,6 +499,8 @@ class _Generator:
                 comp = rng.random() < _sig(-2.4 + 0.45 * fi + 0.5 * np.log(los) + 0.25 * s)
                 n_prior = sum(1 for a in adm_times if ip_start - a < MIN_PER_YEAR)
                 adm_times.append(ip_start)
+                if adm_type != "elective":
+                    last_g = g
                 if rng.random() < _sig(-5.0 + 0.7 * s + 0.5 * fi + 0.3 * z):
                     disch = "died"
                 else:
@@ -458,7 +533,7 @@ class _Generator:
                         heapq.heappush(ev, (float(end + rng.uniform(7, 28) * MIN_PER_DAY), 5))
                 add(pid=i, type="inpatient", start=ip_start, end=None if open_stay else end, s=s,
                     adm_type=adm_type, disch=None if open_stay else disch, linked=ed_idx, los=los, z=z,
-                    comp=comp, readmit_sched=sched)
+                    comp=comp, readmit_sched=sched, g=g)
                 if open_stay:
                     break
                 busy_until = end
@@ -477,31 +552,132 @@ class _Generator:
         self.e_triage = np.array([np.nan if v is None else v for v in Ea["triage"]], dtype=float)
         self.e_s = np.array([0.0 if v is None else v for v in Ea["s"]], dtype=float)
         self.e_adm = np.array([bool(v) for v in Ea["admitted"]])
+        self.e_g = Ea["g"].astype(int)
         self.e_id = np.array([f"E{k + 1:07d}" for k in range(len(self.e_pid))])
         self.e_cc = np.full(len(self.e_pid), None, dtype=object)
+        self.e_linked = np.array([-1 if v is None else int(v) for v in Ea["linked"]], dtype=int)
+
+    # ---- latent diagnosis structure of ED visits ------------------------------------------
+    def _dx_latent(self):
+        """Mimic group, ambiguity, chief complaint, initial diagnosis, ED final and chart effects."""
+        rng, T = self.rng, self.T
+        n_e = len(self.e_pid)
+        OTH, G = T["other"], T["G"]
+        ed = np.where(self.e_type == "ed")[0]
+        n_ed = len(ed)
+        g = self.e_g[ed]
+        pool_freq = T["freq"].copy()
+        pool_freq[OTH] = 0.0
+        pool_cum = np.cumsum(pool_freq / pool_freq.sum())
+
+        def pool_draw(k):
+            return np.minimum(np.searchsorted(pool_cum, rng.random(k), side="right"), G - 2)
+
+        # mimic group M: confusable (85%) or "other" for pool finals; a pool group for "other" finals
+        M = np.full(n_ed, OTH)
+        u = rng.random(n_ed)
+        pick = rng.random(n_ed)
+        for k in range(G):
+            m = g == k
+            if not m.any():
+                continue
+            if k == OTH:
+                M[m] = pool_draw(m.sum())
+            else:
+                conf = T["confusable"][k]
+                if conf:
+                    choice = np.array(conf)[np.minimum((pick[m] * len(conf)).astype(int), len(conf) - 1)]
+                    M[m] = np.where(u[m] < 0.85, choice, OTH)
+        w = rng.beta(1.3, 3.2, n_ed)  # ambiguity: weight of the mimic profile in the chart
+        amp = np.exp(rng.normal(0, 0.3, n_ed))  # presentation strength
+
+        # chief complaint from the blended presentation
+        src = np.where(rng.random(n_ed) < w, M, g)
+        cc_i = self._cat(T["cc"][src])
+        self.e_cc[ed] = np.array(CC)[cc_i]
+
+        # initial diagnosis: wrong with prob ~ err_rate, more often when the chart is ambiguous
+        h = np.exp(4.0 * w)
+        c = self.err_rate / h.mean()
+        for _ in range(30):  # calibrate so that mean(p_err) == err_rate despite the cap
+            c *= self.err_rate / max(np.minimum(0.9, c * h).mean(), 1e-9)
+        p_err = np.minimum(0.9, c * h)
+        err = rng.random(n_ed) < p_err
+        alt_other = rng.random(n_ed) < 0.5
+        alt_pool = pool_draw(n_ed)
+        use_m = rng.random(n_ed) < 0.85
+        I = g.copy()
+        for j in np.where(err)[0]:
+            if use_m[j] and M[j] != g[j]:
+                I[j] = M[j]
+            elif g[j] != OTH and alt_other[j]:
+                I[j] = OTH
+            else:
+                cand = alt_pool[j]
+                I[j] = cand if cand != g[j] else M[j]
+            if I[j] == g[j]:  # degenerate (e.g. no confusable): fall back to "other" or M
+                I[j] = OTH if g[j] != OTH else M[j]
+
+        # ED final group: = final group, except some admissions re-labelled by the inpatient team
+        EF = g.copy()
+        chg = self.e_adm[ed] & (rng.random(n_ed) < ADMIT_DX_CHANGE_RATE)
+        for j in np.where(chg)[0]:
+            conf = T["confusable"][g[j]] if g[j] != OTH else [M[j]]
+            if conf:
+                EF[j] = conf[int(rng.integers(len(conf)))]
+
+        # initial-diagnosis time (= dx_check cutoff)
+        tri, end = self.e_triage[ed], self.e_end[ed]
+        dxt = np.minimum(tri + rng.uniform(10, 40, n_ed), end - 5)
+
+        # chart effects per encounter
+        lab = np.zeros((n_e, len(LABS)))
+        vit = np.zeros((n_e, len(DX.VITAL_EFF_ORDER)))
+        wt = np.zeros(n_e)
+        mix_lab = amp[:, None] * ((1 - w)[:, None] * T["lab_eff"][g] + w[:, None] * T["lab_eff"][M])
+        mix_vit = amp[:, None] * ((1 - w)[:, None] * T["vit_eff"][g] + w[:, None] * T["vit_eff"][M])
+        lab[ed], vit[ed] = mix_lab, mix_vit
+        wt[ed] = (1 - w) * T["weight_eff"][g]
+        ip = np.where(self.e_type == "inpatient")[0]
+        lk = self.e_linked[ip]
+        has = lk >= 0
+        lab[ip[has]], vit[ip[has]], wt[ip[has]] = lab[lk[has]], vit[lk[has]], wt[lk[has]]
+        direct = ip[~has]
+        lab[direct] = T["lab_eff"][self.e_g[direct]]
+        vit[direct] = T["vit_eff"][self.e_g[direct]]
+        self.e_labeff, self.e_viteff, self.e_wteff = lab, vit, wt
+
+        def full(a, fill):
+            out = np.full(n_e, fill, dtype=a.dtype)
+            out[ed] = a
+            return out
+
+        self.e_mimic = full(M, OTH)
+        self.e_w = full(w, np.nan)
+        self.e_amp = full(amp, 1.0)
+        self.e_init = full(I, -1)
+        self.e_edfinal = full(EF, -1)
+        self.e_dxt = full(dxt, np.nan)
+        self.e_err = full(err, False)
+
+    def latent_frame(self) -> pd.DataFrame:
+        ed = np.where(self.e_type == "ed")[0]
+        groups = np.array(self.T["groups"], dtype=object)
+        return pd.DataFrame({
+            "encounter_id": self.e_id[ed], "patient_id": self.pids(self.e_pid[ed]),
+            "final_group": groups[self.e_g[ed]], "ed_final_group": groups[self.e_edfinal[ed]],
+            "mimic_group": groups[self.e_mimic[ed]], "initial_group": groups[self.e_init[ed]],
+            "ambiguity": self.e_w[ed], "initial_wrong": self.e_init[ed] != self.e_g[ed],
+            "initial_time": self.ts(self.e_dxt[ed]).values,
+        })
 
     def _encounter_frame(self) -> pd.DataFrame:
-        rng, P = self.rng, self.P
+        rng = self.rng
         Ea = self.E
         ed = self.e_type == "ed"
         n_e = len(self.e_pid)
-        # chief complaint (ED): depends on comorbidities, age and severity
         idx = np.where(ed)[0]
-        pid = self.e_pid[idx]
-        C = P["C"]
         s = self.e_s[idx]
-        W = np.tile(CC_BASE_W, (len(idx), 1))
-        age_now = P["age0"][pid] + self.e_start[idx] / MIN_PER_YEAR
-        W[:, 1] *= 1 + 1.5 * C["chf"][pid] + 1.5 * C["copd"][pid] + 0.3 * np.clip(s, 0, None)
-        W[:, 0] *= 1 + 1.0 * C["mi"][pid]
-        W[:, 5] *= 1 + 2.0 * C["dementia"][pid] + 0.5 * np.clip(s, 0, None)
-        W[:, 4] *= 1 + 0.8 * C["dementia"][pid] + 0.6 * (age_now > 75)
-        W[:, 6] *= 1 + 0.6 * (age_now > 75) + 0.3 * np.clip(s, 0, None)
-        W[:, 3] *= 1 + 0.4 * np.clip(s, 0, None)
-        W /= W.sum(1, keepdims=True)
-        u = rng.random(len(idx))[:, None]
-        cc_i = (u > np.cumsum(W, 1)).sum(1)
-        self.e_cc[idx] = np.array(CC)[np.minimum(cc_i, len(CC) - 1)]
         # acuity (ESI) from a noisy view of severity; 1% missing
         e = 0.85 * s + rng.normal(0, 0.6, len(idx))
         esi = np.select([e > 2.3, e > 1.0, e > -0.3, e > -1.3], [1, 2, 3, 4], 5).astype(float)
@@ -510,10 +686,10 @@ class _Generator:
         acuity[idx] = esi
         self.e_acuity = acuity
 
-        linked = np.array([None if v is None else self.e_id[v] for v in Ea["linked"]], dtype=object)
+        linked = np.array([None if v < 0 else self.e_id[v] for v in self.e_linked], dtype=object)
         return pd.DataFrame({
             "encounter_id": self.e_id,
-            "patient_id": np.array([f"P{i + 1:06d}" for i in self.e_pid]),
+            "patient_id": self.pids(self.e_pid),
             "encounter_type": self.e_type,
             "start_time": self.ts(self.e_start).values,
             "end_time": self.ts(self.e_end).values,
@@ -527,7 +703,7 @@ class _Generator:
         })
 
     # ---- labs and vitals -----------------------------------------------------------------
-    def _lab_values(self, pid, code_idx, dev):
+    def _lab_values(self, pid, code_idx, dev, geff):
         rng, B = self.rng, self.P["B"]
         n = len(pid)
         vals = np.empty(n)
@@ -536,22 +712,27 @@ class _Generator:
             if not m.any():
                 continue
             unit, lo, hi, loinc, logs, dc, sd, dec, glo, ghi, *_ = LAB_SPEC[code]
-            lat = B[pid[m], k] + dc * dev[m] + rng.normal(0, sd, m.sum())
+            lat = B[pid[m], k] + dc * dev[m] + geff[m] + rng.normal(0, sd, m.sum())
             v = np.exp(lat) if logs else lat
             vals[m] = np.round(np.clip(v, glo, ghi), dec)
         return vals
 
     def _labs_vitals(self):
-        rng, P = self.rng, self.P
-        L = {k: [] for k in ["pid", "enc", "code", "dev", "order", "collect", "result", "ctx", "override"]}
+        rng, P, T = self.rng, self.P, self.T
+        L = {k: [] for k in ["pid", "enc", "code", "dev", "order", "collect", "result", "ctx", "override", "geff"]}
 
-        def push(pid, enc, code, dev, order, collect, result, ctx, override=None):
+        def push(pid, enc, code, dev, order, collect, result, ctx, override=None, geff=None, scale=1.0):
             n = len(pid)
-            L["pid"].append(np.asarray(pid, int)); L["enc"].append(np.asarray(enc, int))
-            L["code"].append(np.asarray(code, int)); L["dev"].append(np.asarray(dev, float))
+            enc = np.asarray(enc, int)
+            code = np.asarray(code, int)
+            L["pid"].append(np.asarray(pid, int)); L["enc"].append(enc)
+            L["code"].append(code); L["dev"].append(np.asarray(dev, float))
             L["order"].append(np.asarray(order, float)); L["collect"].append(np.asarray(collect, float))
             L["result"].append(np.asarray(result, float)); L["ctx"].append(np.full(n, ctx, dtype=object))
             L["override"].append(np.full(n, np.nan) if override is None else np.asarray(override, float))
+            if geff is None:
+                geff = self.e_labeff[enc, code] * scale
+            L["geff"].append(np.asarray(geff, float))
 
         V = {k: [] for k in ["pid", "enc", "measure", "value", "source", "time"]}
         C = P["C"]
@@ -563,6 +744,8 @@ class _Generator:
         adm_ed = self.e_adm[ed]
         cc_ed = self.e_cc[ed]
         acu = self.e_acuity[ed]
+        dxt = self.e_dxt[ed]
+        disp_ed = self.E["ed_disp"][ed]
         n_ed = len(ed)
         cutoff = tri + ED_CUTOFF_MIN
 
@@ -570,17 +753,27 @@ class _Generator:
         p_draw = np.select([acu == 1, acu == 2, acu == 3, acu == 4, acu == 5], [0.95, 0.9, 0.6, 0.2, 0.05], 0.5)
         drawn = rng.random(n_ed) < p_draw
         panel = ["wbc", "hgb", "plt", "sodium", "potassium", "bicarbonate", "bun", "creatinine", "glucose"]
-        ch = np.isin(cc_ed, ["chest_pain", "dyspnea"])
+        ch = np.isin(cc_ed, ["chest_pain", "dyspnea", "syncope"])
+        abd = np.isin(cc_ed, ["abdominal_pain", "nausea_vomiting", "gi_bleeding"])
+        dysp, cp = cc_ed == "dyspnea", cc_ed == "chest_pain"
+        liver_hx = C["liver"][pid_ed] > 0
+        anticoag = P["anticoag"][pid_ed]
+        rr = lambda: rng.random(n_ed)  # noqa: E731
         rows_e, rows_c = [], []
+
+        def add_rows(mask, code):
+            rows_e.append(np.where(mask)[0]); rows_c.append(np.full(int(mask.sum()), LI[code]))
+
         for c in panel:
-            m = drawn & (rng.random(n_ed) < 0.96)
-            rows_e.append(np.where(m)[0]); rows_c.append(np.full(m.sum(), LI[c]))
-        m = drawn & ((ch & (rng.random(n_ed) < 0.9)) | (rng.random(n_ed) < 0.12))
-        rows_e.append(np.where(m)[0]); rows_c.append(np.full(m.sum(), LI["troponin"]))
-        m = drawn & (rng.random(n_ed) < _sig(-2.0 + 1.6 * s_ed))  # MNAR: lactate mostly in the sick
-        rows_e.append(np.where(m)[0]); rows_c.append(np.full(m.sum(), LI["lactate"]))
-        m = drawn & (rng.random(n_ed) < 0.15)
-        rows_e.append(np.where(m)[0]); rows_c.append(np.full(m.sum(), LI["albumin"]))
+            add_rows(drawn & (rr() < 0.96), c)
+        add_rows(drawn & ((ch & (rr() < 0.9)) | (rr() < 0.12)), "troponin")
+        add_rows(drawn & (rr() < _sig(-2.0 + 1.6 * s_ed)), "lactate")  # MNAR: lactate mostly in the sick
+        add_rows(drawn & ((rr() < 0.15) | (liver_hx & (rr() < 0.6))), "albumin")
+        add_rows(drawn & ((dysp & (rr() < 0.5)) | (cp & (rr() < 0.2)) | (rr() < 0.04)), "bnp")
+        add_rows(drawn & (((dysp | cp) & (rr() < 0.25)) | (rr() < 0.03)), "d_dimer")
+        add_rows(drawn & ((abd & (rr() < 0.6)) | (rr() < 0.05)), "lipase")
+        add_rows(drawn & ((abd & (rr() < 0.35)) | (liver_hx & (rr() < 0.5)) | (rr() < 0.05)), "bilirubin")
+        add_rows(drawn & (((anticoag | liver_hx) & (rr() < 0.5)) | (abd & (rr() < 0.2)) | (rr() < 0.04)), "inr")
         re, rc = np.concatenate(rows_e), np.concatenate(rows_c)
         coll_v = tri + rng.uniform(-3, 15, n_ed)
         base_delay = rng.uniform(20, 75, n_ed)
@@ -591,13 +784,31 @@ class _Generator:
         result = collect + np.clip(base_delay[re] + rng.normal(0, 6, len(re)), 20, 90)
         push(pid_ed[re], ed[re], rc, s_ed[re], order, collect, result, "triage")
 
-        # ---- ED ordered labs later in the visit. CANARY: post-cutoff values encode the label ----
+        # ---- point-of-care tests at triage: resulted within minutes (before the dx_check cutoff) ----
+        rows_e, rows_c = [], []
+        diab = C["diabetes"][pid_ed] > 0
+        neuro = np.isin(cc_ed, ["altered_mental_status", "weakness", "hyperglycemia", "nausea_vomiting", "syncope"])
+        add_rows(drawn & (rr() < 0.25 + 0.45 * (diab | neuro)), "glucose")  # fingerstick
+        istat = drawn & (rr() < 0.30)
+        for c in ("sodium", "potassium", "bicarbonate", "bun", "creatinine", "glucose", "hgb"):
+            add_rows(istat, c)
+        add_rows(drawn & ch & (rr() < 0.4), "troponin")
+        add_rows(drawn & (rr() < 0.5 * _sig(-1.5 + 1.5 * s_ed)), "lactate")
+        add_rows(drawn & (anticoag | liver_hx) & (rr() < 0.4), "inr")
+        re, rc = np.concatenate(rows_e), np.concatenate(rows_c)
+        pc = np.maximum(tri + rng.uniform(-3, 8, n_ed), start_ed + 2)
+        collect = pc[re]
+        order = np.maximum(collect - rng.uniform(0, 3, len(re)), start_ed[re] + 1)
+        collect = np.maximum(collect, order + 0.5)
+        result = collect + rng.uniform(2, 12, len(re))
+        push(pid_ed[re], ed[re], rc, s_ed[re], order, collect, result, "triage")
+
+        # ---- ED ordered labs later in the visit. CANARY (ed_admit): post-cutoff values encode admission ----
         p_ord = np.where(adm_ed, 0.85, _sig(-1.6 + 0.8 * s_ed))
         has_ord = rng.random(n_ed) < p_ord
         rows_e, rows_c = [], []
         for c, p in (("lactate", 0.9), ("troponin", 0.8), ("potassium", 0.5), ("creatinine", 0.5), ("hgb", 0.4)):
-            m = has_ord & (rng.random(n_ed) < p)
-            rows_e.append(np.where(m)[0]); rows_c.append(np.full(m.sum(), LI[c]))
+            add_rows(has_ord & (rng.random(n_ed) < p), c)
         re, rc = np.concatenate(rows_e), np.concatenate(rows_c)
         o_v = tri + rng.uniform(15, 240, n_ed)
         o_v = np.minimum(o_v, np.maximum(end_ed - 45, tri + 15))
@@ -614,11 +825,46 @@ class _Generator:
         override[trop & nonadm_late] = np.round(np.exp(rng.normal(np.log(6), 0.5, (trop & nonadm_late).sum())), 0)
         push(pid_ed[re], ed[re], rc, s_ed[re], order, collect, result, "ordered", override)
 
-        # ---- ED vitals: triage set + repeats; post-cutoff repeats are CANARY rows ----
+        # ---- CANARY (dx_check): confirmatory labs ordered AFTER the initial diagnosis ----
+        # Tests for the final group (and to rule in/out the working and mimic diagnoses); results show
+        # the final group's full effect (no dilution by atypical presentation).
+        g_ed, I_ed, M_ed = self.e_g[ed], self.e_init[ed], self.e_mimic[ed]
+        groups = T["groups"]
+        u1, u2, u3 = rr(), rr(), rr()
+        ce, cc_codes = [], []
+        for j in range(n_ed):
+            if disp_ed[j] == "left_without_being_seen" or end_ed[j] - dxt[j] < 40:
+                continue
+            codes = []
+            if u1[j] < 0.85:
+                codes += DX.CONFIRM_LABS[groups[g_ed[j]]]
+            if I_ed[j] != g_ed[j] and u2[j] < 0.6:
+                codes += DX.CONFIRM_LABS[groups[I_ed[j]]]
+            if M_ed[j] not in (g_ed[j], I_ed[j]) and u3[j] < 0.3:
+                codes += DX.CONFIRM_LABS[groups[M_ed[j]]]
+            for c in dict.fromkeys(codes):
+                ce.append(j); cc_codes.append(LI[c])
+        ce, cc_codes = np.array(ce, int), np.array(cc_codes, int)
+        if len(ce):
+            span = np.minimum(60.0, end_ed[ce] - dxt[ce] - 30)
+            order = dxt[ce] + 5 + rng.random(len(ce)) * np.maximum(span - 5, 0.5)
+            collect = order + rng.uniform(5, 20, len(ce))
+            result = collect + rng.uniform(25, 80, len(ce))
+            geff = (T["lab_eff_full"][g_ed[ce], cc_codes] * DX.CONFIRM_GAIN * self.e_amp[ed[ce]])
+            push(pid_ed[ce], ed[ce], cc_codes, s_ed[ce], order, collect, result, "ordered", geff=geff)
+
+        # ---- ED vitals: triage set + repeats; post-cutoff repeats are CANARY rows (ed_admit) ----
         fever = cc_ed == "fever"
-        painful = np.isin(cc_ed, ["chest_pain", "abdominal_pain", "fall_injury"])
+        painful = np.isin(cc_ed, ["chest_pain", "abdominal_pain", "fall_injury", "skin_infection"])
         tv = tri - rng.uniform(0, 4, n_ed)
-        self._emit_vitals(V, pid_ed, ed, s_ed, tv, "triage", fever, painful, np.zeros(n_ed), adm_ed, all_measures=True)
+        veff = self.e_viteff[ed]
+        self._emit_vitals(V, pid_ed, ed, s_ed, tv, "triage", fever, painful, np.zeros(n_ed), adm_ed,
+                          all_measures=True, geff=veff)
+        # weight at triage (kg)
+        m = rng.random(n_ed) < 0.7
+        wv = np.round(P["weight"][pid_ed] + self.e_wteff[ed] + rng.normal(0, 1.5, n_ed), 1)[m]
+        V["pid"].append(pid_ed[m]); V["enc"].append(ed[m]); V["measure"].append(np.full(m.sum(), "weight", object))
+        V["value"].append(wv); V["source"].append(np.full(m.sum(), "triage", object)); V["time"].append(tv[m])
         # repeats: first at triage + 20-90 min, then every 60-150 min until departure (max 6)
         t_rep = tri + rng.uniform(20, 90, n_ed)
         for k in range(6):
@@ -628,14 +874,14 @@ class _Generator:
             ii = np.where(alive)[0]
             ramp = np.clip((t_rep[ii] - cutoff[ii]) / 60.0, 0, 1)
             self._emit_vitals(V, pid_ed[ii], ed[ii], s_ed[ii] * (1 - 0.5 * ramp), t_rep[ii], "repeat",
-                              fever[ii], painful[ii], ramp, adm_ed[ii], all_measures=False)
+                              fever[ii], painful[ii], ramp, adm_ed[ii], all_measures=False, geff=0.8 * veff[ii])
             t_rep = t_rep + rng.uniform(60, 150, n_ed)
 
         # ---- inpatient: admission labs (if not via ED), daily morning labs, q8h vitals ----
         ip = np.where(self.e_type == "inpatient")[0]
         Ea = self.E
         z_ip = np.array([Ea["z"][k] for k in ip], dtype=float)
-        lin = np.array([Ea["linked"][k] is not None for k in ip])
+        lin = self.e_linked[ip] >= 0
         st = self.e_start[ip]
         en = np.where(np.isnan(self.e_end[ip]), self.t_end, self.e_end[ip])
         pid_ip = self.e_pid[ip]
@@ -658,6 +904,7 @@ class _Generator:
         coll = first_morning[st_idx] + k_idx * MIN_PER_DAY + 300 + rng.uniform(0, 90, len(st_idx))
         last = k_idx >= (n_morn[st_idx] - 2)
         dev = s_ip[st_idx] * np.exp(-(k_idx + 1) / 2.5) + 1.7 * z_ip[st_idx] * last
+        decay = np.exp(-(k_idx + 0.5) / 2.5)
         # panel per draw
         rows_d, rows_c = [], []
         for c in panel:
@@ -667,11 +914,17 @@ class _Generator:
         rows_d.append(np.where(m)[0]); rows_c.append(np.full(m.sum(), LI["albumin"]))
         m = (k_idx <= 1) & (s_ip[st_idx] > 1.0)
         rows_d.append(np.where(m)[0]); rows_c.append(np.full(m.sum(), LI["lactate"]))
+        g_ip = self.e_g[ip][st_idx]
+        for c in ("bnp", "lipase", "bilirubin", "inr", "d_dimer"):  # group-specific follow-up on day 1-2
+            want = np.array([c in DX.CONFIRM_LABS[T["groups"][x]] for x in g_ip], bool)
+            m = want & (k_idx <= 1) & (rng.random(len(st_idx)) < 0.7)
+            rows_d.append(np.where(m)[0]); rows_c.append(np.full(m.sum(), LI[c]))
         rd, rc = np.concatenate(rows_d), np.concatenate(rows_c)
         cl = coll[rd]
         order = np.maximum(cl - rng.uniform(30, 600, len(rd)), st[st_idx[rd]] + 1)
-        push(pid_ip[st_idx[rd]], ip[st_idx[rd]], rc, dev[rd], order, cl, cl + rng.uniform(45, 180, len(rd)),
-             "ordered")
+        enc_rd = ip[st_idx[rd]]
+        push(pid_ip[st_idx[rd]], enc_rd, rc, dev[rd], order, cl, cl + rng.uniform(45, 180, len(rd)),
+             "ordered", geff=self.e_labeff[enc_rd, rc] * decay[rd])
         # inpatient vitals q8h
         n_set = np.maximum(np.floor((en - st - 60) / 480) + 1, 1).astype(int)
         s_idx = np.repeat(np.arange(len(ip)), n_set)
@@ -684,7 +937,15 @@ class _Generator:
         dev_v = s_ip[s_idx] * np.exp(-day / 2.5) + 1.0 * z_ip[s_idx] * lastday
         self._emit_vitals(V, pid_ip[s_idx], ip[s_idx], dev_v, tv, "repeat", np.zeros(len(s_idx), bool),
                           np.zeros(len(s_idx), bool), np.zeros(len(s_idx)), np.zeros(len(s_idx), bool),
-                          all_measures=True, pain_p=0.5)
+                          all_measures=True, pain_p=0.5,
+                          geff=self.e_viteff[ip[s_idx]] * np.exp(-day / 1.5)[:, None])
+        # admission weight (first vitals set)
+        first = (j_idx == 0) & (rng.random(len(s_idx)) < 0.6)
+        pw = pid_ip[s_idx][first]
+        V["pid"].append(pw); V["enc"].append(ip[s_idx][first])
+        V["measure"].append(np.full(len(pw), "weight", object))
+        V["value"].append(np.round(P["weight"][pw] + self.e_wteff[ip[s_idx][first]] + rng.normal(0, 1.5, len(pw)), 1))
+        V["source"].append(np.full(len(pw), "repeat", object)); V["time"].append(tv[first])
 
         # ---- outpatient labs ----
         op = np.where(self.e_type == "outpatient")[0]
@@ -697,21 +958,27 @@ class _Generator:
             for c, p in zip(op_panel, probs):
                 m = rng.random(len(op)) < p
                 rows_o.append(np.where(m)[0]); rows_c.append(np.full(m.sum(), LI[c]))
+            # chronic follow-up labs
+            pido = self.e_pid[op]
+            for c, cond in (("bnp", C["chf"][pido] > 0), ("bilirubin", C["liver"][pido] > 0),
+                            ("inr", (C["liver"][pido] > 0) | P["anticoag"][pido])):
+                m = cond & (rng.random(len(op)) < 0.5)
+                rows_o.append(np.where(m)[0]); rows_c.append(np.full(m.sum(), LI[c]))
             ro, rc = np.concatenate(rows_o), np.concatenate(rows_c)
             ordt = self.e_start[op]
             colt = ordt + rng.uniform(0, 30, len(op))
             rest = colt + rng.uniform(60, 1440, len(op))
             push(self.e_pid[op[ro]], op[ro], rc, rng.normal(0, 0.3, len(ro)), ordt[ro], colt[ro], rest[ro],
-                 "outpatient")
+                 "outpatient", geff=np.zeros(len(ro)))
 
         # ---- assemble labs ----
         A = {k: np.concatenate(v) for k, v in L.items()}
-        vals = self._lab_values(A["pid"], A["code"], A["dev"])
+        vals = self._lab_values(A["pid"], A["code"], A["dev"], A["geff"])
         vals = np.where(np.isnan(A["override"]), vals, A["override"])
         nl = len(vals)
         codes = np.array(LABS)[A["code"]]
         spec = [LAB_SPEC[c] for c in LABS]
-        unit = np.array([sp[0] for sp in spec])[A["code"]]
+        unit = np.array([sp[0] for sp in spec], dtype=object)[A["code"]]
         rlo = np.array([sp[1] for sp in spec], float)[A["code"]]
         rhi = np.array([sp[2] for sp in spec], float)[A["code"]]
         loinc = np.array([sp[3] for sp in spec], dtype=object)[A["code"]]
@@ -731,7 +998,7 @@ class _Generator:
         enc_ids[is_op & (rng.random(nl) < 0.2)] = None  # standalone outpatient draws
         keep = ~(result >= self.t_end)
         labs = pd.DataFrame({
-            "patient_id": np.array([f"P{i + 1:06d}" for i in A["pid"]]),
+            "patient_id": self.pids(A["pid"]),
             "encounter_id": enc_ids, "lab_code": codes, "loinc": loinc, "value": vals, "unit": unit,
             "ref_low": rlo, "ref_high": rhi, "abnormal_flag": flag, "lab_context": A["ctx"],
             "order_time": self.ts(order).values, "collect_time": self.ts(collect).values,
@@ -741,7 +1008,7 @@ class _Generator:
 
         Vv = {k: np.concatenate(v) for k, v in V.items()}
         vit = pd.DataFrame({
-            "patient_id": np.array([f"P{i + 1:06d}" for i in Vv["pid"]]),
+            "patient_id": self.pids(Vv["pid"]),
             "encounter_id": self.e_id[Vv["enc"]], "measure": Vv["measure"], "value": Vv["value"],
             "unit": np.array([VITAL_UNITS[m] for m in Vv["measure"]], dtype=object),
             "source": Vv["source"], "charttime": self.ts(Vv["time"]).values,
@@ -749,7 +1016,8 @@ class _Generator:
         vit = vit.sort_values(["patient_id", "charttime", "measure"], kind="stable").reset_index(drop=True)
         return labs, vit
 
-    def _emit_vitals(self, V, pid, enc, s, t, source, fever, painful, ramp, admitted, all_measures, pain_p=1.0):
+    def _emit_vitals(self, V, pid, enc, s, t, source, fever, painful, ramp, admitted, all_measures, pain_p=1.0,
+                     geff=None):
         rng, P = self.rng, self.P
         n = len(pid)
         f = P["f"][pid]
@@ -757,21 +1025,22 @@ class _Generator:
         sp = np.clip(s, 0, None)
         canary = admitted * ramp  # only > 0 for admitted ED patients after the cutoff
         well = (~admitted.astype(bool)) * ramp
-        hr = 80 + 9 * s + 2 * f + rng.normal(0, 11, n) + 22 * canary - 4 * well
-        sbp = 133 - 6 * s + 6 * C["htn"][pid] + rng.normal(0, 18, n) - 18 * canary
+        ge = np.zeros((n, len(DX.VITAL_EFF_ORDER))) if geff is None else geff
+        gi = {m: k for k, m in enumerate(DX.VITAL_EFF_ORDER)}
+        hr = 80 + 9 * s + 2 * f + rng.normal(0, 11, n) + 22 * canary - 4 * well + ge[:, gi["hr"]]
+        sbp = 133 - 6 * s + 6 * C["htn"][pid] + rng.normal(0, 18, n) - 18 * canary + ge[:, gi["sbp"]]
         dbp = 0.5 * sbp + 12 + rng.normal(0, 8, n)
-        rr = 17 + 2.0 * s + 1.5 * C["copd"][pid] + rng.normal(0, 2.5, n) + 5 * canary - 1 * well
-        spo2 = 97.3 - 1.2 * sp - 2.0 * C["copd"][pid] + rng.normal(0, 1.5, n) - 4 * canary + 0.5 * well
-        temp = 36.9 + 0.25 * s + 0.9 * fever + rng.normal(0, 0.35, n) + 0.5 * canary
-        pain = np.where(painful, rng.normal(6, 2.5, n), rng.normal(2.5, 2.5, n))
+        rr = 17 + 2.0 * s + 1.5 * C["copd"][pid] + rng.normal(0, 2.5, n) + 5 * canary - 1 * well + ge[:, gi["rr"]]
+        spo2 = 97.3 - 1.2 * sp - 2.0 * C["copd"][pid] + rng.normal(0, 1.5, n) - 4 * canary + 0.5 * well + ge[:, gi["spo2"]]
+        temp = 36.9 + 0.2 * s + 0.4 * fever + rng.normal(0, 0.35, n) + 0.5 * canary + ge[:, gi["temp"]]
+        pain = np.where(painful, rng.normal(6, 2.5, n), rng.normal(2.5, 2.5, n)) + ge[:, gi["pain"]]
         vals = {
             "hr": np.round(np.clip(hr, 30, 210)), "sbp": np.round(np.clip(sbp, 60, 240)),
             "dbp": np.round(np.clip(dbp, 30, 140)), "rr": np.round(np.clip(rr, 8, 50)),
             "spo2": np.round(np.clip(spo2, 70, 100)), "temp": np.round(np.clip(temp, 34.0, 41.5), 1),
             "pain": np.round(np.clip(pain, 0, 10)),
         }
-        measures = VITALS if all_measures else ["hr", "sbp", "dbp", "rr", "spo2", "temp", "pain"]
-        for m in measures:
+        for m in VITALS:
             p_keep = 0.97 if source == "triage" else (0.85 if m != "pain" else 0.35)
             if m == "pain":
                 p_keep *= pain_p
@@ -785,7 +1054,7 @@ class _Generator:
 
     # ---- medications ---------------------------------------------------------------------
     def _medications(self) -> pd.DataFrame:
-        rng, P = self.rng, self.P
+        rng, P, T = self.rng, self.P, self.T
         rows = {k: [] for k in ["pid", "enc", "drug", "source", "start", "end", "rec"]}
 
         def add(pid, enc, drug, source, start, end, rec):
@@ -795,36 +1064,56 @@ class _Generator:
 
         home = P["home"]
         Ea = self.E
-        ed_ord_p = 0.25 + 0.5 * self.e_adm
+        groups = T["groups"]
+        sym_p = 0.25 + 0.35 * self.e_adm
         for e in range(len(self.e_pid)):
             p = self.e_pid[e]
             typ = self.e_type[e]
             if typ == "ed":
-                tri = self.e_triage[e]
+                tri, end = self.e_triage[e], self.e_end[e]
                 if home[p] and rng.random() < 0.9:  # home meds reconciled at triage
                     rec = tri + rng.uniform(0, 20)
                     for d in home[p]:
                         if rng.random() < 0.85:
                             add(p, e, d, "home", np.nan, np.nan, rec)
-                if rng.random() < ed_ord_p[e]:
+                if rng.random() < sym_p[e]:  # symptom treatment
                     opts = CC_DRUGS[self.e_cc[e]]
                     for d in rng.choice(opts, size=rng.integers(1, len(opts) + 1), replace=False):
-                        rt = tri + rng.uniform(20, 300)
-                        rt = min(rt, self.e_end[e] - 5)
-                        add(p, e, d, "ordered", rt, np.nan, rt)
+                        rt = min(tri + rng.uniform(20, 300), end - 5)
+                        add(p, e, str(d), "ordered", rt, np.nan, rt)
                         if rng.random() < 0.8:
-                            at = min(rt + rng.uniform(10, 60), self.e_end[e] - 1)
+                            at = min(rt + rng.uniform(10, 60), end - 1)
+                            add(p, e, str(d), "administered", at, at, at)
+                # CANARY (dx_check): diagnosis-specific treatment ordered after the initial diagnosis
+                if Ea["ed_disp"][e] == "left_without_being_seen":
+                    continue
+                g = groups[self.e_g[e]]
+                if rng.random() < (0.5 if g == DX.OTHER else 0.88):
+                    dxt = self.e_dxt[e]
+                    span = end - 3 - dxt
+                    if span <= 2:
+                        continue
+                    sig = DX.SIGNATURE_MEDS[g]
+                    for k, d in enumerate(sig):
+                        if k > 0 and rng.random() > 0.8:
+                            continue
+                        rt = dxt + 1 + min(rng.uniform(10, 150), span - 1) * rng.uniform(0.3, 1.0)
+                        add(p, e, d, "ordered", rt, np.nan, rt)
+                        if rng.random() < 0.85:
+                            at = min(rt + rng.uniform(5, 45), end - 1)
                             add(p, e, d, "administered", at, at, at)
             elif typ == "inpatient":
                 st = self.e_start[e]
                 en = self.e_end[e] if not np.isnan(self.e_end[e]) else self.t_end
-                if Ea["linked"][e] is None and home[p] and rng.random() < 0.9:
+                if self.e_linked[e] < 0 and home[p] and rng.random() < 0.9:
                     rec = st + rng.uniform(15, 120)
                     for d in home[p]:
                         if rng.random() < 0.85:
                             add(p, e, d, "home", np.nan, np.nan, rec)
                 ordered = [d for d in home[p] if rng.random() < 0.7]
                 ordered += ["enoxaparin" if rng.random() < 0.7 else "heparin"]
+                if Ea["adm_type"][e] != "elective" and rng.random() < 0.7:
+                    ordered += [d for d in DX.SIGNATURE_MEDS[groups[self.e_g[e]]] if rng.random() < 0.7]
                 if self.e_s[e] > 0.8 and rng.random() < 0.6:
                     ordered.append(str(rng.choice(["ceftriaxone", "piperacillin-tazobactam", "vancomycin"])))
                 if rng.random() < 0.5:
@@ -863,7 +1152,7 @@ class _Generator:
         pid = np.array(rows["pid"], int)
         drugs = np.array(rows["drug"], dtype=object)
         df = pd.DataFrame({
-            "patient_id": np.array([f"P{i + 1:06d}" for i in pid]),
+            "patient_id": self.pids(pid),
             "encounter_id": self.e_id[np.array(rows["enc"], int)],
             "drug_name": drugs, "drug_class": np.array([DRUGS[d] for d in drugs], dtype=object),
             "source": src, "start_time": self.ts(st).values, "end_time": self.ts(en).values,
@@ -873,63 +1162,119 @@ class _Generator:
 
     # ---- diagnoses -----------------------------------------------------------------------
     def _diagnoses(self) -> pd.DataFrame:
-        rng, P = self.rng, self.P
+        rng, P, T = self.rng, self.P, self.T
         com = P["com"]
-        out = {k: [] for k in ["pid", "enc", "code", "seq", "rec"]}
+        groups = T["groups"]
+        OTH = T["other"]
+        out = {k: [] for k in ["pid", "enc", "code", "seq", "rec", "role"]}
         Ea = self.E
+
+        def emit(p, e, code, seq, rec, role):
+            out["pid"].append(p); out["enc"].append(e); out["code"].append(code)
+            out["seq"].append(seq); out["rec"].append(rec); out["role"].append(role)
+
+        def pick(lst, exclude=()):
+            opts = [c for c in lst if c not in exclude] or list(lst)
+            return str(opts[int(rng.integers(len(opts)))])
+
+        def group_code(gk, cc, exclude=()):
+            if gk == OTH:
+                return pick(DX.OTHER_CODES_BY_CC[cc], exclude)
+            return pick(T["codes"][gk], exclude)
+
         # chronic codes are stable per patient (one code chosen per comorbidity)
         chronic = [[str(rng.choice(COMORB_CODES[c])) for j, c in enumerate(COMORB) if com[i, j]]
                    for i in range(self.n)]
+        # ---- problem list (history; no encounter). Mostly documented before the data window.
+        for i in range(self.n):
+            for c in chronic[i]:
+                if rng.random() < 0.85:
+                    rec = -rng.uniform(30, 1500) * MIN_PER_DAY if rng.random() < 0.75 else \
+                        rng.uniform(0, self.t_end - MIN_PER_DAY)
+                    emit(i, -1, c, np.nan, rec, "problem_list")
+
         for e in range(len(self.e_pid)):
             p = self.e_pid[e]
             typ = self.e_type[e]
             end = self.e_end[e]
-            codes = []
+            st = self.e_start[e]
+            used: set[str] = set()
             if typ == "ed":
-                mild, severe = CC_CODES[self.e_cc[e]]
-                codes.append(str(rng.choice(severe if (self.e_adm[e] and rng.random() < 0.7) else mild)))
-                codes += [c for c in chronic[p] if rng.random() < 0.45]
-                p_rec = 0.15
-            elif typ == "inpatient":
-                if Ea["adm_type"][e] == "elective":
-                    codes.append(str(rng.choice(ELECTIVE_CODES)))
+                cc = self.e_cc[e]
+                disp = Ea["ed_disp"][e]
+                lwbs = disp == "left_without_being_seen"
+                # INITIAL (working) diagnosis: seq 1, recorded at triage + 10-40 min (dx_check cutoff)
+                if rng.random() < (0.3 if lwbs else 0.98):
+                    ig = self.e_init[e]
+                    if ig == OTH:
+                        code = pick(DX.SYMPTOM_CODES_BY_CC[cc]) if rng.random() < 0.6 else group_code(OTH, cc)
+                    else:
+                        code = group_code(ig, cc)
+                    emit(p, e, code, 1, self.e_dxt[e], "initial")
+                    used.add(code)
+                    t_floor = self.e_dxt[e] + 1
                 else:
-                    link = Ea["linked"][e]
-                    cc = self.e_cc[link] if link is not None else str(rng.choice(CC[:7]))
-                    codes.append(str(rng.choice(CC_CODES[cc][1])))
+                    t_floor = st
+                # ED FINAL diagnoses at departure (principal = ED final group; secondaries = chronic + noise)
+                if rng.random() < (0.5 if lwbs else 0.99):
+                    code = group_code(self.e_edfinal[e], cc, used)
+                    used.add(code)
+                    rec = max(end - rng.uniform(0, 20), t_floor) if rng.random() < 0.85 else np.nan
+                    emit(p, e, code, 1, rec, "final_principal")
+                    seq = 2
+                    sec = [c for c in chronic[p] if rng.random() < 0.45]
+                    if rng.random() < 0.3:
+                        sec.append(str(rng.choice(NOISE_CODES)))
+                    for c in dict.fromkeys(sec):
+                        if c in used:
+                            continue
+                        used.add(c)
+                        emit(p, e, c, seq, rec, "final_secondary")
+                        seq += 1
+            elif typ == "inpatient":
+                link = self.e_linked[e]
+                if Ea["adm_type"][e] == "elective":
+                    codes = [str(rng.choice(ELECTIVE_CODES))]
+                else:
+                    cc = self.e_cc[link] if link >= 0 else str(rng.choice(CC[:7]))
+                    codes = [group_code(self.e_g[e], cc)]
                 codes += [c for c in chronic[p] if rng.random() < 0.85]
                 if Ea["comp"][e] and rng.random() < 0.5:
-                    codes.append(str(rng.choice(["N179", "A419", "F05", "Y848"])))
-                p_rec = 0.2
-            else:
-                codes += [c for c in chronic[p] if rng.random() < 0.7]
-                if not codes:
-                    codes.append("Z0000")
-                p_rec = 1.0
-            if rng.random() < 0.3:
-                codes.append(str(rng.choice(NOISE_CODES)))
-            codes = list(dict.fromkeys(codes))
-            st = self.e_start[e]
-            for k, c in enumerate(codes):
-                if typ == "outpatient":
-                    rec = end if rng.random() < 0.5 else np.nan
-                elif rng.random() < p_rec:
-                    # entered during the encounter or up to 3 days after it ended
-                    hi = end if not np.isnan(end) else self.t_end
-                    rec = rng.uniform(st + 30, hi + 3 * MIN_PER_DAY) if typ == "inpatient" else \
-                        rng.uniform(hi - 60, hi + 1 * MIN_PER_DAY)
-                    rec = min(rec, self.t_end - 1)
+                    codes.append(str(rng.choice(DX.COMPLICATION_CODES)))
+                if rng.random() < 0.3:
+                    codes.append(str(rng.choice(NOISE_CODES)))
+                codes = list(dict.fromkeys(codes))
+                # final codes of the stay are entered at/after discharge (coding); open stays: unknown
+                if np.isnan(end):
+                    rec = np.nan
+                elif rng.random() < 0.7:
+                    rec = min(end + rng.uniform(5, 3 * MIN_PER_DAY), self.t_end - 1)
                 else:
                     rec = np.nan
-                out["pid"].append(p); out["enc"].append(e); out["code"].append(c)
-                out["seq"].append(k + 1); out["rec"].append(rec)
+                for k, c in enumerate(codes):
+                    emit(p, e, c, k + 1, rec, "final_principal" if k == 0 else "final_secondary")
+            else:
+                codes = [c for c in chronic[p] if rng.random() < 0.7]
+                if rng.random() < 0.3:
+                    codes.append(str(rng.choice(NOISE_CODES)))
+                codes = list(dict.fromkeys(codes)) or ["Z0000"]
+                for k, c in enumerate(codes):
+                    rec = end if rng.random() < 0.5 else np.nan
+                    emit(p, e, c, k + 1, rec, "final_principal" if k == 0 else "final_secondary")
+        enc = np.array(out["enc"], int)
+        codes = np.array(out["code"], dtype=object)
+        prefixes = self.targets["prefixes"]
+        grp_of = {c: DX.icd_to_group(c, prefixes) for c in set(codes)}
         return pd.DataFrame({
-            "patient_id": np.array([f"P{i + 1:06d}" for i in out["pid"]]),
-            "encounter_id": self.e_id[np.array(out["enc"], int)],
-            "icd_code": out["code"], "icd_version": 10,
-            "seq_num": out["seq"], "recorded_time": self.ts(np.array(out["rec"], float)).values,
-            # round-2 contract: coded encounter diagnoses are FINAL (principal = seq 1)
-            "dx_role": np.where(np.array(out["seq"]) == 1, "final_principal", "final_secondary"),
+            "patient_id": self.pids(out["pid"]),
+            "encounter_id": np.where(enc >= 0, self.e_id[np.maximum(enc, 0)], None).astype(object),
+            "dx_role": np.array(out["role"], dtype=object),
+            "dx_text": np.array([DX.CODE_TEXT.get(c) for c in codes], dtype=object),
+            "concept_id": None,
+            "dx_group": np.array([grp_of[c] for c in codes], dtype=object),
+            "icd_code": codes, "icd_version": 10,
+            "seq_num": pd.array(np.where(np.isnan(np.array(out["seq"], float)), pd.NA, out["seq"]), dtype="Int64"),
+            "recorded_time": self.ts(np.array(out["rec"], float)).values,
         })
 
     # ---- complications -------------------------------------------------------------------
@@ -955,7 +1300,7 @@ class _Generator:
                 rows["pid"].append(p); rows["enc"].append(e); rows["comp"].append(COMPLICATIONS[c])
                 rows["rec"].append(rec)
         return pd.DataFrame({
-            "patient_id": np.array([f"P{i + 1:06d}" for i in np.array(rows["pid"], int)], dtype=object),
+            "patient_id": self.pids(np.array(rows["pid"], int)),
             "encounter_id": self.e_id[np.array(rows["enc"], int)] if rows["enc"] else np.array([], object),
             "complication": rows["comp"], "recorded_time": self.ts(np.array(rows["rec"], float)).values,
         })
@@ -988,7 +1333,7 @@ class _Generator:
                 rows["reaction"].append(reaction if rng.random() < 0.8 else None)
                 rows["sev"].append(sev); rows["rec"].append(rec)
         return pd.DataFrame({
-            "patient_id": np.array([f"P{i + 1:06d}" for i in np.array(rows["pid"], int)], dtype=object),
+            "patient_id": self.pids(np.array(rows["pid"], int)),
             "allergen": rows["allergen"], "allergen_type": rows["type"], "reaction": rows["reaction"],
             "severity": rows["sev"], "recorded_time": self.ts(np.array(rows["rec"], float)).values,
         })
@@ -1004,6 +1349,8 @@ def inject_dirty(tables: dict[str, pd.DataFrame], seed: int = 686,
     Returns (dirty_tables, injected) where ``injected[table][issue] = n``. Issue names match the
     counters used by ``ma685.quality.clean`` so tests can check the quality report catches each one.
     Rows touched by different issues are disjoint (except where noted) so counts are attributable.
+    Exact duplicates keep their row_id (they are exact copies); new rows (near-duplicate vitals,
+    possible duplicate patients) get new row_ids.
     """
     rng = np.random.default_rng(seed)
     t = {k: v.copy() for k, v in tables.items()}
@@ -1105,11 +1452,12 @@ def inject_dirty(tables: dict[str, pd.DataFrame], seed: int = 686,
     note("vitals", "orphan_encounter", len(i))
     # near-duplicate vitals: same encounter/measure/source, 20-90 s later, value within +-1
     i = take("vitals", k_of(len(vit)), vit["value"].notna() & vit["charttime"].notna()
-             & (vit["measure"] != "temp") & (vit["unit"] != "degF"))
+             & ~vit["measure"].isin(["temp", "weight"]) & (vit["unit"] != "degF"))
     nd = vit.iloc[i].copy()
     nd["charttime"] = nd["charttime"] + pd.to_timedelta(rng.uniform(20, 90, len(i)), unit="s")
     step = np.where(nd["measure"].isin(["spo2", "pain"]), 0.0, rng.choice([-1.0, 0.0, 1.0], len(i)))
     nd["value"] = nd["value"].astype(float) + step
+    nd["row_id"] = [f"dirty:vitals:{j + 1}" for j in range(len(i))]
     note("vitals", "near_duplicate", len(i))
 
     # medications / allergies / complications / diagnoses: date-only recorded_time
@@ -1187,6 +1535,7 @@ def inject_dirty(tables: dict[str, pd.DataFrame], seed: int = 686,
     dp = pts.iloc[i].copy()
     nmax = int(pts["patient_id"].str[1:].astype(int).max()) if len(pts) else 0
     dp["patient_id"] = [f"P{nmax + 1 + j:06d}" for j in range(len(i))]
+    dp["row_id"] = [f"dirty:patients:{j + 1}" for j in range(len(i))]
     dp["insurance"] = "unknown"
     dp["death_time"] = pd.NaT
     note("patients", "possible_duplicate_patient", len(i))
@@ -1200,6 +1549,21 @@ def inject_dirty(tables: dict[str, pd.DataFrame], seed: int = 686,
     for name in ("labs", "vitals"):
         t[name] = t[name].sample(frac=1.0, random_state=int(rng.integers(1 << 31))).reset_index(drop=True)
     return t, inj
+
+
+# --------------------------------------------------------------------------------------------
+# Messy raw extract (two sites + truth key). Implementation in messy.py.
+# --------------------------------------------------------------------------------------------
+def generate_messy_extract(out_dir: str | Path = DEFAULT_OUT_MESSY, n_patients: int = 5000, seed: int = 685,
+                           mess_rate: float = 0.25, start: str = "2019-01-01", end: str = "2024-12-31",
+                           initial_error_rate: float = INITIAL_ERROR_RATE, tables: GeneratedTables | None = None) -> dict:
+    """Write a raw two-site extract (``docs/raw_sources.md``) plus ``truth/``. It describes the same
+    patients and events as ``generate(n_patients, seed, ...)``. Returns a summary dict."""
+    if tables is None:
+        tables = generate(n_patients, seed, start, end, initial_error_rate=initial_error_rate)
+    messy = _load_sibling("messy")
+    limits = {c: (float(sp[8]), float(sp[9])) for c, sp in LAB_SPEC.items()}
+    return messy.write_messy_extract(tables, out_dir, seed=seed, mess_rate=mess_rate, lab_limits=limits)
 
 
 # --------------------------------------------------------------------------------------------
@@ -1227,14 +1591,24 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--start", default="2019-01-01")
     p.add_argument("--end", default="2024-12-31")
     p.add_argument("--dirty", action="store_true")
-    p.add_argument("--out", default=str(DEFAULT_OUT))
+    p.add_argument("--messy", action="store_true", help="write a raw two-site extract + truth key")
+    p.add_argument("--mess-rate", type=float, default=0.25)
+    p.add_argument("--initial-error-rate", type=float, default=INITIAL_ERROR_RATE)
+    p.add_argument("--out", default=None)
     a = p.parse_args(argv)
     t0 = time.perf_counter()
-    tables = generate(a.n_patients, a.seed, a.start, a.end, dirty=a.dirty)
+    if a.messy:
+        out = a.out or str(DEFAULT_OUT_MESSY)
+        summary = generate_messy_extract(out, a.n_patients, a.seed, a.mess_rate, a.start, a.end,
+                                         a.initial_error_rate)
+        print(f"messy extract in {time.perf_counter() - t0:.1f}s -> {out}")
+        print(json.dumps(summary["rows"], indent=2))
+        return
+    tables = generate(a.n_patients, a.seed, a.start, a.end, dirty=a.dirty, initial_error_rate=a.initial_error_rate)
     gen_s = time.perf_counter() - t0
     if not a.dirty:
         validate_tables(tables)
-    out = write_tables(tables, a.out)
+    out = write_tables(tables, a.out or str(DEFAULT_OUT))
     print(f"generated in {gen_s:.1f}s -> {out}")
     for k, v in tables.items():
         print(f"  {k:<14}{len(v):>9,}")
