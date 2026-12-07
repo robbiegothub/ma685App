@@ -5,12 +5,16 @@ Rules enforced here, not by convention:
    an unknown (NaT) known_time are never visible.
 2. Index-encounter fields are exposed only through the task's allowlist
    (``current_encounter_fields``). Denied fields raise.
-3. Tables listed in ``current_encounter_denied_tables`` never expose rows from the index encounter,
-   whatever their timestamp says.
+3. Tables listed in ``current_encounter_denied_tables`` never expose rows from the index encounter or
+   (index = ED visit) from an admission linked to it, whatever their timestamp says. For dx_check this
+   denies ALL diagnosis rows (initial = what is checked, final = the label, secondary, problem-list rows
+   attached to those encounters) of the index ED visit and its linked admission. The current episode
+   (``is_current``) also includes the ED visit an index admission came from; that visit is not denied.
 4. Label/censoring-only columns (e.g. patients.death_time) are never exposed.
+5. As prior encounters, the index encounter and admissions linked to an index ED visit are never visible.
 
-Every row returned carries ``index_id``, ``cutoff``, ``is_current`` (the row belongs to the index
-encounter or, for an admission, to the ED visit that led to it) and ``age_at_known`` (cutoff - known_time).
+Every row returned carries ``index_id``, ``cutoff``, ``is_current`` (the row belongs to the current
+episode) and ``age_at_known`` (cutoff - known_time).
 """
 from __future__ import annotations
 
@@ -35,7 +39,19 @@ class AsOfView:
         enc = tables["encounters"].set_index("encounter_id")
         # The "current episode" = index encounter + (for admissions) the ED visit it came from.
         ix["linked_ed_id"] = ix["index_id"].map(enc["linked_ed_encounter_id"])
+        ix["index_start"] = ix["index_id"].map(enc["start_time"])
         self.index = ix.reset_index(drop=True)
+        # dx_check: problem-list rows recorded at/after ED arrival can echo the working diagnosis -> denied
+        self._deny_in_visit_problem_list = cfg.label.get("kind") == "final_diagnosis_group"
+        # Admissions that came from an index ED visit: part of the episode, and in the index event's future.
+        adm = tables["encounters"]
+        adm = adm[adm["linked_ed_encounter_id"].notna()][["encounter_id", "linked_ed_encounter_id"]]
+        linked_adm = self.index[["index_id"]].merge(adm, left_on="index_id", right_on="linked_ed_encounter_id")
+        self._future_keys = _keyset(linked_adm["index_id"], linked_adm["encounter_id"])
+        # Denied = the index encounter itself + its linked admission (future). The ED visit an index
+        # admission came from is a finished, earlier encounter: part of the episode, but not denied.
+        self._denied_keys = _keyset(self.index["index_id"], self.index["index_id"]) | self._future_keys
+        self._episode_keys = self._denied_keys | _keyset(self.index["index_id"], self.index["linked_ed_id"])
         self.audit: dict[str, dict[str, int]] = {}
 
     # ------------------------------------------------------------------ patient-level
@@ -72,18 +88,34 @@ class AsOfView:
         has_time = merged["known_time"].notna()
         visible = has_time & (merged["known_time"] < merged["cutoff"])
         if "encounter_id" in merged:
-            is_current = (merged["encounter_id"] == merged["index_id"]) | (
-                merged["encounter_id"] == merged["linked_ed_id"])
-            merged["is_current"] = is_current.fillna(False).astype(bool)
+            keys = _keys(merged["index_id"], merged["encounter_id"]).set_axis(merged.index)
+            is_episode = keys.isin(self._episode_keys).fillna(False).astype(bool)
+            merged["is_current"] = is_episode.to_numpy(dtype=bool)
             if table == "encounters":
-                visible &= merged["encounter_id"] != merged["index_id"]
+                visible &= (merged["encounter_id"] != merged["index_id"]).fillna(True)
+                visible &= ~keys.isin(self._future_keys).fillna(False).astype(bool)
             if table in self.cfg.current_encounter_denied_tables:
-                visible &= ~(merged["encounter_id"] == merged["index_id"]).fillna(False)
+                visible &= ~keys.isin(self._denied_keys).fillna(False).astype(bool)
         else:
             merged["is_current"] = False
+        if table == "diagnoses" and self._deny_in_visit_problem_list and "dx_role" in merged:
+            echo = (merged["dx_role"] == "problem_list").fillna(False).astype(bool) & (
+                merged["index_start"].isna() | (merged["known_time"] >= merged["index_start"]).fillna(True))
+            visible &= ~echo
         out = merged[visible].copy()
         out["age_at_known"] = out["cutoff"] - out["known_time"]
         self.audit[table] = {"candidate_rows": n0, "missing_known_time": int((~has_time).sum()),
                              "after_cutoff_or_denied": int((has_time & ~visible).sum()), "visible": len(out)}
         assert (out["known_time"] < out["cutoff"]).all()  # invariant, cheap
-        return out.drop(columns=["linked_ed_id"])
+        return out.drop(columns=["linked_ed_id", "index_start"])
+
+
+def _keys(index_ids, encounter_ids) -> pd.Series:
+    """'index_id<sep>encounter_id' string keys; NA where the encounter id is missing (never matches)."""
+    a = pd.Series(index_ids).astype("string").reset_index(drop=True)
+    b = pd.Series(encounter_ids).astype("string").reset_index(drop=True)
+    return a + "\x1f" + b
+
+
+def _keyset(index_ids, encounter_ids) -> set:
+    return set(_keys(index_ids, encounter_ids).dropna())

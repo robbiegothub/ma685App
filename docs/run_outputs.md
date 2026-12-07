@@ -128,3 +128,22 @@ and `manifest.split_key_source` records which applies.
   - `review_rate`
   - `unmapped_rate`
   - `column_map_accuracy`
+
+## v2 details (as implemented)
+- `train_variant` and `split_key` are on ALL prediction rows. For binary tasks, `split_key = patient_id`.
+- Extra dx_check metric names:
+  - `n_in_scope`
+  - `initial_correct_rate_in_scope`
+  - `out_of_scope_share`
+- `global_importance.parquet` has a `class` column (multinomial logreg coefficients per class).
+- `shap.parquet` and `pdp.parquet` gain `target_class` / `class` for dx_check.
+- Files that hold the fitted target classes:
+  - `dx_targets.json`
+  - `manifest.dx_classes`
+- Manifest fields:
+  - `default_model`
+  - `split_key_source`
+  - `initial_correct_in_scope`
+  - `out_of_scope_share`
+  - `cross_variant_split_check`
+- Models trained on messy data are in `models_messy/`. The API and the deploy bundle serve `models/` (clean).

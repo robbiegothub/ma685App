@@ -10,22 +10,41 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
+from functools import lru_cache
+
+from .. import REPO_ROOT
 from ..cohort.asof import AsOfView
-from ..cohort.tasks import TaskConfig, build_index_events
+from ..cohort.tasks import TaskConfig, build_index_events, group_ancestors, load_dx_targets, map_dx_group
 from ..contract.spec import DRUG_CLASSES, LAB_CODES, VITAL_MEASURES
 from .comorbidity import charlson_score, flag_codes
+from .reference import LAB_REF, VITAL_REF  # noqa: F401  (re-exported; default ranges in contract units)
 
 LOOKBACKS = (30, 90, 365)
 HIGH_RISK_CLASSES = ("anticoagulant", "insulin", "opioid", "benzodiazepine", "antipsychotic", "immunosuppressant")
+HISTORY_ROLES = ("problem_list", "final_principal", "final_secondary")
+GROUPS_PATH = REPO_ROOT / "data" / "vocab" / "groups.csv"
+# Index-event columns carried in ``meta`` (never model inputs).
+META_COLUMNS = ["patient_id", "cutoff", "label", "true_group", "proposed_group", "proposed_class",
+                "initial_correct", "truth_source"]
 
-# Default reference ranges, used when a lab row has no ref_low/ref_high (contract units).
-LAB_REF = {
-    "wbc": (4.0, 11.0), "hgb": (12.0, 17.5), "plt": (150, 400), "sodium": (135, 145),
-    "potassium": (3.5, 5.1), "bicarbonate": (22, 29), "bun": (7, 20), "creatinine": (0.6, 1.3),
-    "glucose": (70, 140), "lactate": (0.5, 2.0), "troponin": (0, 14), "albumin": (3.5, 5.0),
-}
-VITAL_REF = {"hr": (50, 100), "sbp": (90, 160), "dbp": (50, 100), "rr": (10, 22), "spo2": (92, 100),
-             "temp": (36.0, 38.0), "pain": (0, 6)}
+
+@lru_cache(maxsize=1)
+def _vocab_history_groups() -> tuple[str, ...]:
+    if not GROUPS_PATH.exists():
+        return ()
+    try:
+        g = pd.read_csv(GROUPS_PATH, dtype=str)
+    except (OSError, ValueError, pd.errors.ParserError):
+        return ()
+    # every group below a top-level body system (top-level groups and 'other' are too coarse)
+    return tuple(x.strip() for x in g.loc[g["parent_group"].notna(), "group"] if x.strip())
+
+
+def history_groups() -> list[str]:
+    """Diagnosis groups that get history features (hx_<group>, hx_<group>_n): the dx_check pool, plus every
+    non-top-level group of the vocabulary hierarchy (data/vocab/groups.csv). Fixed list -> stable columns."""
+    groups = [g["id"] for g in load_dx_targets()["pool"]]
+    return groups + [g for g in _vocab_history_groups() if g not in groups]
 
 DEMOGRAPHIC_CATEGORICALS = ["sex", "language", "insurance", "marital_status"]
 RACE_ETHNICITY = ["race", "ethnicity"]
@@ -55,6 +74,7 @@ def build_features(tables: dict[str, pd.DataFrame], cfg: TaskConfig,
         demo,
         _current_encounter(view, cfg),
         _comorbidities(view),
+        _history_groups(view),
         _measurements(view, "labs", "lab_code", LAB_CODES, LAB_REF),
         _measurements(view, "vitals", "measure", VITAL_MEASURES, VITAL_REF),
         _medications(view),
@@ -63,15 +83,17 @@ def build_features(tables: dict[str, pd.DataFrame], cfg: TaskConfig,
         _utilization(view),
     ]
     X = pd.concat([base] + [p for p in parts if p.shape[1]], axis=1)
-    meta = index_events.set_index("index_id")[["patient_id", "cutoff", "label"]].join(subgroups)
+    meta_cols = [c for c in META_COLUMNS if c in index_events.columns]
+    meta = index_events.set_index("index_id")[meta_cols].join(subgroups)
     X = X.reindex(meta.index)
     X.index.name = "index_id"
     # Count-type features: absent rows mean zero, not missing.
     count_cols = [c for c in X.columns if is_count_feature(c)]
     X[count_cols] = X[count_cols].fillna(0)
-    for c in X.columns:
-        if X[c].dtype == bool:
-            X[c] = X[c].astype(int)
+    # Stable dtypes: every numeric feature is float64, whatever rows other patients happen to have (a column
+    # being int in one build and float in another would make X depend on unrelated rows).
+    num = [c for c in X.columns if c not in categorical_columns(X)]
+    X[num] = X[num].astype("float64")
     return X, meta.reset_index(), view
 
 
@@ -123,6 +145,32 @@ def _comorbidities(view: AsOfView) -> pd.DataFrame:
     return out
 
 
+def _history_groups(view: AsOfView) -> pd.DataFrame:
+    """History by diagnosis group (problem list + prior final diagnoses, known before the cutoff):
+    hx_<group> = 1 if any such row, hx_<group>_n = number of rows. Groups roll up the vocabulary hierarchy
+    (a prior liver_decompensation also counts for chronic_liver_disease). Rows of the current episode are
+    not history (and, for dx_check, are denied by the leakage guard anyway)."""
+    groups = history_groups()
+    cols = [f"hx_{g}" for g in groups] + [f"hx_{g}_n" for g in groups]
+    dx = view.rows("diagnoses")
+    out = pd.DataFrame(index=view.index["index_id"])
+    if not dx.empty:
+        dx = dx[~dx["is_current"]]
+        if "dx_role" in dx:
+            dx = dx[dx["dx_role"].isin(HISTORY_ROLES).fillna(False).astype(bool)]
+    if dx.empty:
+        return out.reindex(columns=cols)
+    grp = map_dx_group(dx)
+    expand = {g: [g, *group_ancestors(g)] for g in grp.dropna().unique()}
+    long = pd.DataFrame({"index_id": dx["index_id"].to_numpy(), "group": grp.map(expand).to_numpy()})
+    long = long.explode("group")
+    long = long[long["group"].isin(groups)]
+    ct = pd.crosstab(long["index_id"], long["group"])
+    n = ct.reindex(columns=groups).add_suffix("_n").add_prefix("hx_")
+    flag = (ct > 0).astype(int).reindex(columns=groups).add_prefix("hx_")
+    return out.join(pd.concat([flag, n], axis=1)).reindex(columns=cols)
+
+
 def _measurements(view: AsOfView, table: str, code_col: str, codes, ref: dict) -> pd.DataFrame:
     rows = view.rows(table)
     prefix = "lab" if table == "labs" else "vital"
@@ -156,9 +204,7 @@ def _measurements(view: AsOfView, table: str, code_col: str, codes, ref: dict) -
     # Make the column set stable regardless of which codes happen to appear.
     stats = ["first", "last", "min", "max", "n", "abnormal"] + (["prior_last"] if table == "labs" else [])
     wanted = [f"{prefix}_{c}_{s}" for c in codes for s in stats]
-    for col in wanted:
-        if col not in out:
-            out[col] = np.nan
+    out = out.reindex(columns=list(out.columns) + [c for c in wanted if c not in out.columns])
     n_cols = [f"{prefix}_{c}_n" for c in codes]
     out[n_cols] = out[n_cols].fillna(0)
     return out
@@ -232,7 +278,7 @@ def _utilization(view: AsOfView) -> pd.DataFrame:
 
 def is_count_feature(name: str) -> bool:
     """Count/flag features: no visible rows means 0, not missing."""
-    return (name.startswith(("n_", "dx_", "elix_", "med_class_", "allergy_", "comp_"))
+    return (name.startswith(("n_", "dx_", "elix_", "med_class_", "allergy_", "comp_", "hx_"))
             or (name.startswith(("lab_", "vital_")) and name.endswith("_n"))
             or name in ("charlson_score", "med_n_distinct", "med_n_high_risk", "polypharmacy", "home_med_count",
                         "med_n_discharge"))

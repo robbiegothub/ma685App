@@ -21,11 +21,12 @@ class RandomForestModel(RiskModel):
                                      random_state=self.random_state)
         return Pipeline([("pre", make_preprocessor(X, scale=False, impute_numeric=True, one_hot=True)), ("clf", clf)])
 
-    def _contributions(self, Xt):
+    def _contributions(self, Xt, pos):
+        """TreeSHAP on the probability of the class at position ``pos`` (binary: positive class)."""
         explainer = shap.TreeExplainer(self.estimator_.named_steps["clf"])
         sv = explainer.shap_values(Xt.to_numpy(dtype=float), check_additivity=False)
-        sv = sv[..., 1] if np.ndim(sv) == 3 else sv[1]
-        base = np.atleast_1d(explainer.expected_value)[-1]
+        sv = sv[..., pos] if np.ndim(sv) == 3 else sv[pos]
+        base = np.atleast_1d(explainer.expected_value)[pos]
         return pd.DataFrame(sv, columns=Xt.columns), np.array(base)
 
     def global_explanation(self):

@@ -25,6 +25,10 @@ def main(argv: list[str] | None = None) -> None:
     t.add_argument("--models", nargs="*", default=None)
     t.add_argument("--quick", action="store_true", help="few folds/iterations, for smoke tests")
     t.add_argument("--tag", default=None)
+    t.add_argument("--variants", nargs="*", default=None,
+                   help="dx_check data variants, e.g. clean messy (messy = normalized messy extract)")
+    t.add_argument("--messy-path", default=None,
+                   help="messy raw extract dir (default: data/synthetic/output_messy)")
     args = p.parse_args(argv)
 
     if args.cmd == "export-contract":
@@ -54,8 +58,13 @@ def main(argv: list[str] | None = None) -> None:
             kw["dirty"] = True
         if args.n_patients:
             kw["n_patients"] = args.n_patients
+        extra = {}
+        if args.variants:
+            extra["variants"] = args.variants
+        if args.messy_path:
+            extra["messy_source"] = args.messy_path
         run(source=args.source, tasks=args.tasks, models=args.models, quick=args.quick, tag=args.tag,
-            load_kwargs=kw)
+            load_kwargs=kw, **extra)
 
 
 if __name__ == "__main__":
