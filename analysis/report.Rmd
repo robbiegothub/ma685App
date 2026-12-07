@@ -1,0 +1,198 @@
+---
+title: "MA685 risk models: evaluation report"
+subtitle: "Research prototype, not for clinical use"
+date: "`r format(Sys.time(), '%Y-%m-%d %H:%M')`"
+output:
+  html_document:
+    toc: true
+    toc_float: true
+    self_contained: true
+    theme: flatly
+params:
+  run_id: ""
+  out_dir: ""
+  analysis_dir: ""
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(echo = FALSE, message = FALSE, warning = FALSE, out.width = "100%")
+for (f in list.files(file.path(params$analysis_dir, "R"), "\\.R$", full.names = TRUE)) source(f)
+tab <- function(name) {
+  p <- file.path(params$out_dir, "tables", paste0(name, ".csv"))
+  if (file.exists(p)) as.data.frame(readr::read_csv(p, show_col_types = FALSE)) else NULL
+}
+figs <- function(pattern) {
+  list.files(file.path(params$out_dir, "figures"), pattern, full.names = TRUE)
+}
+show_figs <- function(pattern) {
+  f <- figs(pattern)
+  if (length(f)) knitr::include_graphics(f, rel_path = FALSE) else cat("*(figure not produced)*\n")
+}
+info <- jsonlite::read_json(file.path(params$out_dir, "analysis_info.json"), simplifyVector = TRUE)
+man <- info$manifest
+cmp <- tab("comparison_table")
+cal <- tab("calibration")
+fm <- tab("fairness_subgroups")
+```
+
+**Run:** `r params$run_id` · created `r man$created_utc` · data source: `r man$data_source` ·
+git commit `r man$git_commit` · temporal cut-off `r man$temporal_cutoff` ·
+bootstrap B = `r info$bootstrap_B` (seed `r info$seed`).
+
+```{r fake-warning, results = "asis"}
+if (grepl("fake", tolower(paste(params$run_id, man$data_source)))) {
+  cat("> **This is a FAKE run** produced by `analysis/make_fake_run.R` to exercise the pipeline.",
+      "The numbers mean nothing about any real model.\n")
+}
+if (length(info$failures)) {
+  cat("> **Some analysis sections failed:**", paste(info$failures, collapse = "; "), "\n")
+}
+```
+
+```{r run-summary}
+ne <- unlist(man$n_index_events)
+pv <- unlist(man$prevalence)
+knitr::kable(data.frame(Task = names(ne), `Index events` = ne, Prevalence = round(pv[names(ne)], 3),
+                        check.names = FALSE), row.names = FALSE,
+             caption = "Cohort size per task (from manifest.json; all splits).")
+```
+
+## Model comparison
+
+Each cell is the point estimate with a 95% **patient-level cluster bootstrap** percentile CI
+(patients are resampled with all their index events, B = `r info$bootstrap_B`; all models are
+resampled together, so the ΔAUROC vs logreg CI is paired). Sensitivity and specificity use the
+threshold stored in `thresholds.json` (chosen on `oof`; positive if `y_prob >= threshold`).
+The **DeLong** test (pROC, paired) compares each model's AUROC with logreg on `test_random`.
+DeLong assumes independent observations and ignores the clustering of repeat visits within a
+patient, so its p-values are somewhat too small; the bootstrap ΔAUROC CI accounts for clustering.
+
+```{r comparison, results = "asis"}
+if (!is.null(cmp)) {
+  for (task in unique(cmp$task)) {
+    cat("\n\n### ", task_label(task), "\n\n")
+    print(knitr::kable(format_comparison_table(cmp[cmp$task == task, ]), row.names = FALSE))
+  }
+}
+```
+
+```{r forest}
+show_figs("^(auroc|brier)_forest\\.png$")
+```
+
+```{r crosscheck, results = "asis"}
+xc <- tab("python_metrics_crosscheck")
+if (!is.null(xc)) {
+  cat(sprintf("\nConsistency check: R point estimates vs Python `metrics.parquet`, max |difference| = %.2g over %d values.\n",
+              max(xc$abs_diff, na.rm = TRUE), nrow(xc)))
+}
+```
+
+## ROC and precision-recall curves
+
+```{r roc}
+show_figs("^roc_pr_.*\\.png$")
+```
+
+## Calibration
+
+Calibration intercept (calibration-in-the-large; 0 is ideal), slope (1 is ideal), observed/expected
+ratio and integrated calibration index (ICI, mean |loess-smoothed observed − predicted|).
+
+```{r cal-table}
+if (!is.null(cal)) {
+  d <- cal[cal$split != "oof", c("task", "model", "split", "cal_intercept", "cal_slope", "oe_ratio", "ici")]
+  knitr::kable(d, digits = 3, row.names = FALSE)
+}
+```
+
+```{r cal-figs}
+show_figs("^calibration_test_.*\\.png$")
+```
+
+## Decision curves
+
+Net benefit of using each model to decide who is "high risk" across threshold probabilities,
+compared with treating everyone and no one (dcurves). Only thresholds in a clinically plausible
+range for each task's prevalence are shown.
+
+```{r dca}
+show_figs("^decision_curves_.*\\.png$")
+```
+
+## Fairness and subgroups
+
+Metrics by sex, race, ethnicity, insurance and age band on `test_random`, at each model's stored
+threshold: AUROC, calibration-in-the-large as observed/expected events (O/E), FNR (1 − sensitivity)
+and FPR (1 − specificity). Per DATA_HANDLING.md, any subgroup with **fewer than 11 patients** is
+suppressed entirely, and outcome-based metrics are also suppressed where fewer than 11 patients
+in the subgroup have (or lack) the outcome. No CIs are shown for subgroups; small subgroups are noisy.
+
+```{r fairness-figs}
+show_figs("^fairness_.*\\.png$")
+```
+
+```{r fairness-table, results = "asis"}
+if (!is.null(fm)) {
+  fr <- fm[fm$split == "test_random", ]
+  for (task in unique(fr$task)) {
+    cat("\n\n<details><summary>Subgroup table: ", task_label(task), " (click to expand)</summary>\n\n")
+    print(knitr::kable(format_fairness_table(fr[fr$task == task, ]), row.names = FALSE))
+    cat("\n\n</details>\n")
+  }
+}
+```
+
+### Subgroup calibration
+
+Predictions are calibrated probabilities, so subgroup calibration is directly interpretable:
+points above the diagonal mean the model under-predicts risk for that group.
+
+```{r subgroup-cal}
+show_figs("^subgroup_calibration_.*\\.png$")
+```
+
+## Explanations
+
+Importance values come from Python (`global_importance.parquet`) and are only compared **within**
+a method: permutation importance (AUROC drop on `test_random`) is shown side by side for all models;
+model-specific methods (coefficients, impurity, gain, EBM term importance, mean |local contribution|)
+each get their own panel. Local contributions explain the uncalibrated model output: log-odds for
+logreg, lgbm and EBM, probability scale for rf, so each model's beeswarm has its own axis.
+PDPs show the mean calibrated probability.
+
+```{r importance}
+show_figs("^importance_.*\\.png$")
+```
+
+```{r shap}
+show_figs("^shap_beeswarm_.*\\.png$")
+```
+
+```{r pdp}
+show_figs("^pdp_.*\\.png$")
+```
+
+## Data quality
+
+```{r quality}
+q <- tab("quality_report")
+if (!is.null(q)) knitr::kable(q, row.names = FALSE)
+```
+
+## Limitations
+
+- Research prototype on synthetic (or fake) data; nothing here supports clinical use.
+- DeLong p-values ignore within-patient clustering of repeat index events (anti-conservative);
+  the patient-level bootstrap is the primary uncertainty estimate. No multiplicity correction is applied.
+- Bootstrap CIs are percentile intervals with B = `r info$bootstrap_B`; they reflect sampling
+  variation of the evaluation set only, not of model training (models are not refit in R).
+- Thresholds were chosen on `oof` by Python; sensitivity/specificity on test splits inherit that
+  choice and its uncertainty is not propagated.
+- `test_temporal` shows performance under drift for one later period only.
+- Subgroup metrics have no CIs, many subgroups are small, and suppressed cells (< 11 patients) hide
+  some groups entirely. Subgroup labels are administrative/self-reported and coarse.
+- Importance and local explanations are associations within the model, not causal effects; methods
+  are on different scales and are not comparable with each other.
+- Decision curves assume the harms/benefits implied by the threshold probability and ignore
+  resource constraints.

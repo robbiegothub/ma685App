@@ -1,0 +1,23 @@
+Package: ma685analysis
+Title: MA685 Risk-Model Evaluation and Reporting (R side)
+Version: 0.1.0
+Description: Reads Python run outputs (runs/<run_id>/), adds bootstrap CIs,
+    DeLong tests, calibration, decision curves, fairness metrics and all figures.
+    Not an installable package; this file only declares dependencies for renv.
+Encoding: UTF-8
+Depends: R (>= 4.4)
+Imports:
+    arrow,
+    jsonlite,
+    dplyr,
+    tidyr,
+    purrr,
+    readr,
+    ggplot2,
+    wesanderson,
+    pROC,
+    dcurves,
+    patchwork,
+    knitr,
+    rmarkdown,
+    testthat
