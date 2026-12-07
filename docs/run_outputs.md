@@ -50,13 +50,19 @@ npv, threshold, n, prevalence}.
 `{task: {model: {"search_space": {...}, "best_params": {...}, "inner_cv": {...}, "outer_cv_folds": int}}}`
 
 ## global_importance.parquet
-`task, model, method, feature, importance, importance_sd`. method ∈ {`coef` (LR, standardized),
-`permutation` (all models, AUROC drop on test_random), `mean_abs_shap` (rf, lgbm, logreg), `ebm_term` (ebm)}.
+`task, model, method, feature, importance, importance_sd`. Values of `method`:
+- `coef` (logreg; standardized coefficients, signed)
+- `impurity` (rf)
+- `gain` (lgbm, normalized to sum 1)
+- `ebm_term` (ebm; mean |term score|)
+- `permutation` (all models; AUROC drop on test_random, on raw input features; `importance_sd` filled)
+- `mean_abs_contribution` (all models; mean |local contribution| on the shap sample. rf is on the probability scale and the others on log-odds, so only compare it within a model)
 
-## shap.parquet (local contributions on a sample of ≤ 1000 test_random rows per task × model)
-`task, model, encounter_id, feature, contribution, feature_value`. Contributions are in **log-odds**
-on the uncalibrated model (linear terms for logreg, TreeSHAP for rf/lgbm, EBM term scores).
-`feature_value` is float (NaN for missing). Categoricals are one-hot, so the value is 0/1.
+## shap.parquet (local contributions on a sample of ≤ 1000 test_random rows per task × model; top 40 features)
+`task, model, encounter_id, feature, contribution, feature_value, scale`.
+- `scale` = `logodds` (logreg linear terms, lgbm TreeSHAP, EBM term scores) or `probability` (rf TreeSHAP).
+- Contributions explain the uncalibrated model output.
+- `feature_value` is the model-input value: float, NaN if missing, 0/1 for one-hot columns, and NaN for EBM interaction terms (`a & b`).
 
 ## pdp.parquet
 `task, model, feature, grid_value, mean_prob` (top ≤ 8 numeric features per task × model, 20-point grid).
