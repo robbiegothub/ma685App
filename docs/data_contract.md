@@ -206,7 +206,7 @@ One row per documented complication or adverse event during an encounter.
 |---|---|---|---|---|---|
 | `row_id` | str |  |  | yes | Stable row identifier assigned by the adapter/normalizer; links the row to its normalization provenance. Unique within the table when present. |
 | `patient_id` | str |  |  | no | Stable pseudonymous patient identifier. |
-| `encounter_id` | str |  |  | no | Encounter identifier (ED visit, admission, or outpatient visit). |
+| `encounter_id` | str |  |  | yes | Encounter the row belongs to, if any. |
 | `complication` | str |  | aki, sepsis, fall, pressure_injury, vte, delirium, cdiff, surgical_site_infection, adverse_drug_event, other | no | Complication category. |
 | `recorded_time` | datetime |  |  | yes | When documented. KNOWN TIME. |
 

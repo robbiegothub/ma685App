@@ -267,7 +267,7 @@ TABLES: dict[str, Table] = {
         known_time_rule="recorded_time.",
         fields=(
             ROW_ID,
-            PID, EID,
+            PID, EID_NULLABLE,  # null = a prior complication not tied to a known encounter (round 2)
             Field("complication", "str", "Complication category.", allowed=COMPLICATIONS),
             Field("recorded_time", "datetime", "When documented. KNOWN TIME.", nullable=True),
         ),

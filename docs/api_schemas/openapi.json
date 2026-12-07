@@ -985,7 +985,7 @@
               }
             ],
             "title": "Encounter Id",
-            "description": "Encounter identifier (ED visit, admission, or outpatient visit). Optional in the API: null means the row belongs to current_encounter."
+            "description": "Encounter the row belongs to, if any. Optional in the API: null means the row belongs to current_encounter."
           },
           "complication": {
             "type": "string",
