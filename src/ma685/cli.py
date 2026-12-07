@@ -13,6 +13,14 @@ def main(argv: list[str] | None = None) -> None:
     s.add_argument("--port", type=int, default=8000)
     s.add_argument("--mock", action="store_true", help="serve fixtures (same as MA685_MOCK=1)")
     sub.add_parser("export-schemas", help="write docs/api_schemas/*.json from the API models")
+    t = sub.add_parser("train", help="features -> nested CV -> final models -> run folder (runs/<id>)")
+    t.add_argument("--source", default="synthetic", help="synthetic | real | mimic_demo")
+    t.add_argument("--dirty", action="store_true", help="synthetic only: inject rough-data problems")
+    t.add_argument("--n-patients", type=int, default=None, help="synthetic only (generated in memory)")
+    t.add_argument("--tasks", nargs="*", default=None)
+    t.add_argument("--models", nargs="*", default=None)
+    t.add_argument("--quick", action="store_true", help="few folds/iterations, for smoke tests")
+    t.add_argument("--tag", default=None)
     args = p.parse_args(argv)
 
     if args.cmd == "export-contract":
@@ -31,6 +39,15 @@ def main(argv: list[str] | None = None) -> None:
         from .api.app import write_schemas
         for path in write_schemas():
             print(f"wrote {path}")
+    elif args.cmd == "train":
+        from .train import run
+        kw = {}
+        if args.dirty:
+            kw["dirty"] = True
+        if args.n_patients:
+            kw["n_patients"] = args.n_patients
+        run(source=args.source, tasks=args.tasks, models=args.models, quick=args.quick, tag=args.tag,
+            load_kwargs=kw)
 
 
 if __name__ == "__main__":

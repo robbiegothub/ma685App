@@ -67,8 +67,7 @@ def build_features(tables: dict[str, pd.DataFrame], cfg: TaskConfig,
     X = X.reindex(meta.index)
     X.index.name = "index_id"
     # Count-type features: absent rows mean zero, not missing.
-    count_cols = [c for c in X.columns if c.startswith(("n_", "dx_", "elix_", "med_class_", "allergy_", "comp_"))
-                  or c in ("charlson_score", "med_n_distinct", "med_n_high_risk", "polypharmacy")]
+    count_cols = [c for c in X.columns if is_count_feature(c)]
     X[count_cols] = X[count_cols].fillna(0)
     for c in X.columns:
         if X[c].dtype == bool:
@@ -229,6 +228,22 @@ def _utilization(view: AsOfView) -> pd.DataFrame:
     out["n_prior_inpatient_days_365d"] = los[w["encounter_type"] == "inpatient"].groupby(
         w.loc[w["encounter_type"] == "inpatient", "index_id"]).sum()
     return out
+
+
+def is_count_feature(name: str) -> bool:
+    """Count/flag features: no visible rows means 0, not missing."""
+    return (name.startswith(("n_", "dx_", "elix_", "med_class_", "allergy_", "comp_"))
+            or (name.startswith(("lab_", "vital_")) and name.endswith("_n"))
+            or name in ("charlson_score", "med_n_distinct", "med_n_high_risk", "polypharmacy", "home_med_count",
+                        "med_n_discharge"))
+
+
+def align_columns(X: pd.DataFrame, columns: list[str]) -> pd.DataFrame:
+    """Reindex to a trained model's input columns (absent count features become 0, others missing)."""
+    X = X.reindex(columns=columns)
+    counts = [c for c in columns if is_count_feature(c)]
+    X[counts] = X[counts].fillna(0)
+    return X
 
 
 def categorical_columns(X: pd.DataFrame) -> list[str]:
