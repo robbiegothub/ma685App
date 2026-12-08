@@ -231,6 +231,9 @@ if ok and ui.is_demo_mode(info):
     st.markdown('<div class="demo-mode" role="status"><b>Demo mode: example responses.</b> No trained model is '
                 'loaded, so results come from a rule-based stand-in and only illustrate the layout.</div>',
                 unsafe_allow_html=True)
+    why = (getattr(api_client.get_client(), "info", None) or {}).get("reason")
+    if why:   # e.g. "model bundle failed to load (ImportError: ...)": tells the team what to fix
+        st.caption(f"Why: {why}")
 st.title("Does the chart support the diagnosis?")
 st.caption("Enter the chart data and the diagnosis given for this visit. The tool estimates how well the chart "
            "supports it. " + ui.ALWAYS_DISCLAIMER)

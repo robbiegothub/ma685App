@@ -255,8 +255,9 @@ def select_service() -> tuple[Any, dict]:
         return svc, {"source": "bundle", "reason": f"model bundle {svc.manifest.get('run_id')}", "path": str(d)}
     except Exception as exc:  # noqa: BLE001 - a broken bundle must not take the app down: serve examples
         log.warning("model bundle at %s failed to load (%s: %s); serving MockService", d, type(exc).__name__, exc)
-        return MockService(), {"source": "mock", "reason": f"model bundle failed to load ({type(exc).__name__})",
-                               "path": str(d)}
+        detail = str(exc).splitlines()[0][:200] if str(exc) else ""
+        return MockService(), {"source": "mock", "path": str(d),
+                               "reason": f"model bundle failed to load ({type(exc).__name__}: {detail})"}
 
 
 def _build_embedded_app() -> tuple[Any, dict]:
