@@ -424,11 +424,27 @@ _FAMILY_STAT = re.compile(r"^((?:lab|vital)_.+?)_(first|last|min|max|mean|n|abno
 _FAMILY_COUNT = re.compile(r"^(hx_.+?)_n$")
 
 
+#: Charlson / Elixhauser categories that name the same condition as a history group: shown as ONE evidence item
+#: ("History of chronic liver disease" and "History of liver disease" were listed separately).
+COMORBIDITY_FAMILY = {
+    "dx_mi": "hx_acs", "dx_chf": "hx_heart_failure", "dx_chronic_pulmonary": "hx_copd_asthma",
+    "dx_mild_liver": "hx_chronic_liver_disease", "dx_severe_liver": "hx_liver_decompensation",
+    "dx_renal": "hx_ckd", "dx_diabetes": "hx_diabetes", "dx_diabetes_complicated": "hx_diabetes",
+    "dx_cerebrovascular": "hx_cerebrovascular", "dx_dementia": "hx_dementia", "dx_cancer": "hx_cancer",
+    "dx_metastatic": "hx_cancer", "elix_hypertension": "hx_hypertension", "elix_obesity": "hx_obesity",
+    "elix_alcohol_abuse": "hx_substance_use", "elix_drug_abuse": "hx_substance_use",
+    "elix_deficiency_anemia": "hx_anemia", "elix_psychoses": "hx_psych", "elix_depression": "hx_psych",
+}
+
+
 def _measure_family(f: str) -> str:
-    """Summaries of one measurement collapse onto one key: lab_wbc_first/_max/_abnormal -> lab_wbc,
-    hx_heart_failure/_n -> hx_heart_failure. The prior-visit value (lab_x_prior_last) stays separate."""
+    """Summaries of one measurement or condition collapse onto one key: lab_wbc_first/_max/_abnormal -> lab_wbc,
+    hx_heart_failure/_n -> hx_heart_failure, dx_chf -> hx_heart_failure. The prior-visit value
+    (lab_x_prior_last) stays separate."""
     if " & " in f or "_prior_" in f:
         return f
+    if f in COMORBIDITY_FAMILY:
+        return COMORBIDITY_FAMILY[f]
     m = _FAMILY_STAT.match(f) or _FAMILY_COUNT.match(f)
     return m.group(1) if m else f
 

@@ -2,7 +2,8 @@
 
 html { font-size: 17px; }
 .stMarkdown p, .stMarkdown li, .stCaption, label, .stTextInput, .stNumberInput { font-size: 1rem; }
-.block-container { max-width: 1000px; padding-top: 1.2rem; padding-bottom: 4rem; }
+/* top padding clears Streamlit's floating toolbar (~3.75rem); less than that hides the banner's first line */
+.block-container { max-width: 1000px; padding-top: 4.5rem; padding-bottom: 4rem; }
 
 /* Large touch targets (>= 48px) for buttons and inputs */
 .stButton > button, .stFormSubmitButton > button, .stDownloadButton > button {

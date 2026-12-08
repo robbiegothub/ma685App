@@ -211,3 +211,16 @@ def test_evidence_phrases_name_the_range_and_prior_values():
     assert describe_feature("vital_sbp_last", 150)[0] == "Systolic BP within 90-160 mmHg (150 mmHg)"
     assert describe_feature("lab_creatinine_prior_last", 2.4)[0].startswith("Previous Creatinine (past year) elevated")
     assert describe_feature("lab_d_dimer_max", None)[0].endswith("not available")
+
+
+def test_evidence_shows_one_item_per_condition_across_comorbidity_codings():
+    """'History of chronic liver disease' (vocab group) and 'History of liver disease' (Charlson) are one item."""
+    import pandas as pd
+    from ma685.decision import _collapse_measure_families
+
+    agg = pd.Series({"hx_chronic_liver_disease": 1.3, "dx_mild_liver": 0.4, "hx_chronic_liver_disease_n": 0.1,
+                     "dx_chf": -0.2, "hx_heart_failure": -0.5, "lab_plt_first": 0.9})
+    out = _collapse_measure_families(agg)
+    assert set(out.index) == {"hx_chronic_liver_disease", "hx_heart_failure", "lab_plt_first"}
+    assert out["hx_chronic_liver_disease"] == pytest.approx(1.8)
+    assert out["hx_heart_failure"] == pytest.approx(-0.7)
