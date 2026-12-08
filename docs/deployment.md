@@ -161,6 +161,16 @@ clinical use.
 
 ## Troubleshooting
 
+- **Reboot after every push that changes Python code or the model bundle.** On a push, Streamlit Cloud reruns
+  `frontend/app.py`, but modules already imported (the `ma685` package) can stay in memory. The app then runs
+  a mix of old and new code. Seen on 2026-12-08: the new service returned 4 fields that the old in-memory
+  schema rejected, and every check failed with "service returned an invalid CheckDiagnosisResponse: 4
+  validation error(s)". Fix: share.streamlit.io → the app's ⋮ menu → **Reboot app** (about 1 minute).
+  The embedded service is cached by bundle contents, so a new bundle alone is picked up without a reboot.
+- **"Demo mode: example responses" banner although `deploy/model/` is committed:** the line under the banner
+  ("Why: ...") says what the app saw: no bundle folder, or the bundle failed to load and why. A 500 error's
+  "Technical details" list the response fields that failed validation (field names only, never values).
+
 - **Dependency install fails:**
   - Open **Manage app** → logs.
   - Check that Python 3.11 was chosen. Every pin in `frontend/requirements.txt` is tested on 3.11; on another
