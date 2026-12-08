@@ -92,8 +92,10 @@ def _check(model: type[BaseModel], data):
         return model.model_validate(data), None
     except ValidationError as exc:
         log.error("service returned an invalid %s: %s", model.__name__, exc)
+        # field paths and error types only (never input values): enough to locate the bug from the browser
+        where = "; ".join(f"{'.'.join(str(x) for x in e['loc'])} ({e['type']})" for e in exc.errors()[:6])
         return None, _error(500, "internal_error", f"service returned an invalid {model.__name__}: "
-                                                   f"{exc.error_count()} validation error(s)")
+                                                   f"{exc.error_count()} validation error(s): {where}")
 
 
 def create_app(service: PredictionService | None = None) -> FastAPI:
