@@ -39,6 +39,10 @@ clinical use.
 
 - Nothing is written to disk at runtime and nothing persists between sessions. Entries live only in the
   browser session (`st.session_state`).
+- **Patient-file upload** (CSV or JSON) is read in memory only and never written to disk. The uploader appears only
+  after the user ticks "This file contains synthetic (invented) data only". The 1 MB limit
+  (`.streamlit/config.toml`) and a 2,000-row limit apply. The file only fills the form; nothing is submitted
+  until the user presses Check diagnosis. Keep the app **private** (invited emails) while upload is on.
 - Request bodies are never logged. httpx request logging is turned off, and the Streamlit log level is `warning`.
 - These notices are always on screen:
   - The banner "Demo: synthetic data only. Do not enter real patient information."

@@ -103,6 +103,8 @@ HTML reports need pandoc. The R script finds the copy bundled with RStudio autom
 
 This starts the API on :8000 and the Streamlit app on :8501, then opens the browser. The API serves the newest trained run, or example responses if there is no run. Pass `-Mock` to force example responses. To try it, pick an example patient and press **Check diagnosis**: the "Messy" example (proposed "decompensated cirhosis") shows the typo, abbreviation and date handling. Ctrl+C stops both servers.
 
+**Patient files.** Under **Upload a patient file (CSV or JSON)** you can load a whole patient at once. The uploader appears only after you tick "synthetic data only". The file fills the form, and you still review it and press **Check diagnosis**. The CSV has one row per item (`section,name,value,unit,time,detail`); download the **CSV template** or the **Messy CSV example** from the same panel. A JSON file saved with **Save entry (JSON)** loads back exactly. The format is described in `frontend/upload.py`.
+
 ## Run end to end on synthetic data
 
 One command does everything: generate, train all three tasks, the R report and the tests. Add `-Quick` for a smoke run (about 10 minutes). The full

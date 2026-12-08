@@ -26,6 +26,7 @@ import streamlit as st  # noqa: E402
 from frontend import api_client  # noqa: E402
 from frontend import components as ui  # noqa: E402
 from frontend import entry as E  # noqa: E402
+from frontend import upload as U  # noqa: E402
 from frontend.api_client import ApiError  # noqa: E402
 
 # ------------------------------------------------------------------ options (free text always allowed)
@@ -84,8 +85,8 @@ def init_state() -> None:
         st.session_state["_initialised"] = True
 
 
-def load_example_cb(example_id: str) -> None:
-    entry, settings = E.load_example(example_id)
+def _load_entry(entry: dict, settings: dict, label: str) -> None:
+    """Fill the form from an RNEntry dict (example patient or uploaded file). Never submits."""
     form = E.entry_to_form(entry)
     tables = form.pop("tables")
     _reset_state()
@@ -95,7 +96,30 @@ def load_example_cb(example_id: str) -> None:
         st.session_state[f"tbl_{name}"] = _empty_df(name, rows)
     st.session_state["check_time"] = settings.get("check_time") or ""
     st.session_state["date_hint"] = settings.get("date_format_hint") or "MDY"
-    st.session_state["loaded_example"] = next(x["label"] for x in E.list_examples() if x["id"] == example_id)
+    st.session_state["loaded_example"] = label
+
+
+def load_example_cb(example_id: str) -> None:
+    entry, settings = E.load_example(example_id)
+    _load_entry(entry, settings, next(x["label"] for x in E.list_examples() if x["id"] == example_id))
+    st.session_state.pop("upload_msgs", None)
+    st.session_state.pop("upload_error", None)
+
+
+def upload_cb() -> None:
+    """Read the uploaded file in memory, validate it, fill the form. Problems are shown, nothing is stored."""
+    f = st.session_state.get("upload_file")
+    st.session_state.pop("upload_msgs", None)
+    st.session_state.pop("upload_error", None)
+    if f is None:
+        return
+    try:
+        entry, settings, msgs = U.parse_upload(f.name, f.getvalue())
+    except U.UploadError as exc:
+        st.session_state["upload_error"] = str(exc)
+        return
+    _load_entry(entry, settings, f"file '{f.name}'")
+    st.session_state["upload_msgs"] = msgs
 
 
 def clear_cb() -> None:
@@ -257,6 +281,36 @@ for col, ex in zip(ex_cols, E.list_examples()):
     with col:
         st.button(ex["label"].replace(" example", ""), key=f"load_{ex['id']}", on_click=load_example_cb,
                   args=(ex["id"],), help=ex["description"], width="stretch")
+with st.expander("Upload a patient file (CSV or JSON)", expanded=bool(st.session_state.get("upload_error"))):
+    st.caption("The file fills the form; nothing is checked until you review it and press Check diagnosis. "
+               "The file is read in this session's memory only and is not saved. Use the CSV template "
+               "(one row per lab, vital, medication, ...) or a JSON entry saved from this app.")
+    d1, d2, d3 = st.columns(3)
+    _tmpl_entry, _tmpl_settings = E.load_example("clean")
+    _messy_entry, _messy_settings = E.load_example("messy")
+    with d1:
+        st.download_button("CSV template", data=U.entry_to_csv(_tmpl_entry, _tmpl_settings),
+                           file_name="patient_template.csv", mime="text/csv", width="stretch",
+                           help="A tidy synthetic patient in the CSV format: edit it or use it as a pattern.")
+    with d2:
+        st.download_button("Messy CSV example", data=U.entry_to_csv(_messy_entry, _messy_settings),
+                           file_name="patient_messy_example.csv", mime="text/csv", width="stretch",
+                           help="Typos, abbreviations, mixed units and dates: shows the 'please confirm' notes.")
+    with d3:
+        st.download_button("JSON example", data=json.dumps({"entry": _tmpl_entry, **_tmpl_settings}, indent=2),
+                           file_name="patient_example.json", mime="application/json", width="stretch")
+    ok = st.checkbox("I confirm this file contains synthetic (invented) data only, with no real patient "
+                     "information.", key="upload_ok")
+    if ok:
+        st.file_uploader("Patient file (.csv or .json, up to 1 MB)", type=["csv", "json"], key="upload_file",
+                         on_change=upload_cb)
+    else:
+        st.caption("Tick the box to upload a file.")
+    if st.session_state.get("upload_error"):
+        st.error(f"⚠ The file was not loaded: {st.session_state['upload_error']}")
+    for m in st.session_state.get("upload_msgs") or []:
+        st.warning(f"⚠ {m}")
+
 c1, c2 = st.columns([3, 1], vertical_alignment="bottom")
 with c1:
     st.radio("Ambiguous dates such as 03/04/2025 mean", ["MDY", "DMY"], key="date_hint", horizontal=True,
@@ -264,7 +318,9 @@ with c1:
 with c2:
     st.button("Clear form", key="clear_form", on_click=clear_cb, width="stretch")
 if st.session_state.get("loaded_example"):
-    st.caption(f"Loaded: {st.session_state['loaded_example']}. All values are invented.")
+    _from_file = st.session_state["loaded_example"].startswith("file ")
+    st.caption(f"Loaded: {st.session_state['loaded_example']}. " + (
+        "Review every tab before you check the diagnosis." if _from_file else "All values are invented."))
 hint = st.session_state.get("date_hint")
 
 tabs = st.tabs(["Demographics", "Current visit + Proposed diagnosis", "Labs", "Vitals", "Medications",

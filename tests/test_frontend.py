@@ -391,3 +391,16 @@ def test_withheld_level_asks_for_confirmation_instead_of_a_badge(use_client):
     assert "No level yet: please confirm the diagnosis" in text and reason in text
     assert "Uncertain: the chart partly supports it" not in text and "Well supported" not in text
     assert len(at.get("vega_lite_chart")) == 0
+
+
+def test_upload_needs_the_synthetic_only_tick_box(use_client):
+    use_client(FakeClient(check_response=messy_response()))
+    at = _run(_app())
+    text = _texts(at)
+    assert "Tick the box to upload a file." in text
+    assert len(at.get("file_uploader")) == 0                        # no uploader until confirmed
+    at.checkbox(key="upload_ok").check()
+    _run(at)
+    assert len(at.get("file_uploader")) == 1
+    assert "Tick the box to upload a file." not in _texts(at)
+    assert len(at.get("download_button")) >= 3                      # CSV template, messy CSV, JSON example

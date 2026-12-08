@@ -558,6 +558,11 @@ flowchart LR
   - replace the treating clinician's judgment; it has not been validated for patient care
 
 ## 17. Front-end screens (Streamlit, `frontend/`; calls the FastAPI)
+- **Patient-file upload** (`frontend/upload.py`):
+  - **Formats.** A CSV in long format, one row per item (`section,name,value,unit,time,detail`), or a JSON entry (as saved by the app, or a full `/check-diagnosis` request). Templates can be downloaded from the panel.
+  - **Fills the form, never submits.** Values stay as typed, so the same normalization and "please confirm" notes apply. Bad rows are skipped and listed by row number.
+  - **Privacy.** A "synthetic only" tick box gates the uploader, files stay in memory, and the 1 MB / 2,000-row limits apply.
+  - **Round trip.** Entry → CSV → entry is exact for all example patients (tested).
 - **Wireframe (flow)**
 
 ```mermaid
