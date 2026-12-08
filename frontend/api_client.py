@@ -247,7 +247,9 @@ def select_service() -> tuple[Any, dict]:
         return MockService(), {"source": "mock", "reason": "MA685_MOCK is set", "path": None}
     d = bundle_dir()
     if not has_bundle(d):
-        return MockService(), {"source": "mock", "reason": "no model bundle in deploy/model", "path": None}
+        seen = sorted(p.name for p in d.iterdir())[:8] if d.is_dir() else "folder missing"
+        return MockService(), {"source": "mock", "path": str(d),
+                               "reason": f"no model bundle in {d} (contents: {seen})"}
     try:
         from ma685.api.model_service import ModelService
 
@@ -260,7 +262,14 @@ def select_service() -> tuple[Any, dict]:
                                "reason": f"model bundle failed to load ({type(exc).__name__}: {detail})"}
 
 
-def _build_embedded_app() -> tuple[Any, dict]:
+def _bundle_key() -> str:
+    """Changes when the bundle changes (new push), so the cached service is rebuilt without a reboot."""
+    d = bundle_dir()
+    files = sorted((d / "models").glob("*.joblib")) + [d / "manifest.json"] if (d / "models").is_dir() else []
+    return f"{d}|" + "|".join(f"{p.name}:{p.stat().st_size}:{int(p.stat().st_mtime)}" for p in files if p.exists())
+
+
+def _build_embedded_app(bundle_key: str = "") -> tuple[Any, dict]:   # bundle_key: cache key only
     service, info = select_service()
     from ma685.api.app import create_app
 
@@ -274,17 +283,17 @@ try:  # one app + service per process, shared by all sessions (read-only after c
 except Exception:  # noqa: BLE001 - no Streamlit: plain memo
     _memo: dict = {}
 
-    def _embedded_app() -> tuple[Any, dict]:  # type: ignore[no-redef]
-        if "app" not in _memo:
-            _memo["app"] = _build_embedded_app()
-        return _memo["app"]
+    def _embedded_app(bundle_key: str = "") -> tuple[Any, dict]:  # type: ignore[no-redef]
+        if bundle_key not in _memo:
+            _memo[bundle_key] = _build_embedded_app(bundle_key)
+        return _memo[bundle_key]
 
 
 _local = threading.local()  # one TestClient per thread (Streamlit runs each session in its own thread)
 
 
 def embedded_client() -> EmbeddedClient:
-    app, info = _embedded_app()
+    app, info = _embedded_app(_bundle_key())
     c = getattr(_local, "client", None)
     if c is None or c._http.app is not app:
         c = _local.client = EmbeddedClient(app, info)
