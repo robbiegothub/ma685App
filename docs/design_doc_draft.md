@@ -1,297 +1,460 @@
-<!-- Paste-ready draft for the "Technical Design" tab of the MA685 App Google Doc.
-     Source notes: docs/design_notes.md. Architecture diagram source (Mermaid) is in design_notes.md §2;
-     render it at https://mermaid.live and insert the PNG where marked. -->
+<!-- Paste-ready draft for the "Technical Design" tab of the MA685 App Google Doc (round 2).
+     Source notes: docs/design_notes.md (section numbers below refer to it). Architecture diagram (Mermaid) is in
+     design_notes.md §2 and the front-end wireframe in §17; render them at https://mermaid.live and insert the PNGs
+     where marked. All numbers come from synthetic data (run 20261207-213426-full-r2). -->
 
-# Technical Design: Clinical Risk Prediction Back End
+# Technical Design: Diagnosis Decision Support for ED Nurses
 
-*Research prototype for MA685. Not for clinical use.*
+*Research prototype for MA685. Not for clinical use. All results are from synthetic data.*
 
 ## 1. Purpose and scope
 
-This section describes the modeling back end of our clinical risk-prediction app: how data enters the system, how it is cleaned and turned into features, how the four models are trained and evaluated, how predictions are explained, and how the front end retrieves them. The front end is described separately.
+This section describes the technical design of our app. It covers:
 
-The back end supports two prediction tasks through one shared pipeline:
+- what the app does
+- how messy clinical data is cleaned into a standard form
+- how the four models are trained and evaluated
+- how the app turns a prediction into decision support for a nurse
+- how the nurse-facing front end works
+
+**Primary task: diagnosis check.** A registered nurse (RN) in the emergency department enters chart data for the current visit along with the diagnosis that was given. The app then answers one question: *how well does the chart support this diagnosis, and what else does it resemble?* It returns decision support, never a verdict. The app never tells a nurse that a diagnosis is wrong.
+
+**Secondary tasks** (from our first design round, kept unchanged and retested):
 
 | Task | Question | Prediction time | Population |
 |---|---|---|---|
-| ED admission (`ed_admit_triage`) | Will this emergency department visit end in hospital admission? | 60 minutes after triage | Adult ED visits |
-| 30-day readmission (`readmit30_discharge`) | Will this patient have an unplanned readmission within 30 days? | At hospital discharge | Adult inpatient stays discharged alive |
+| ED admission | Will this ED visit end in hospital admission? | 60 minutes after triage | Adult ED visits |
+| 30-day readmission | Will this patient have an unplanned readmission within 30 days? | At hospital discharge | Adult inpatient stays discharged alive |
 
-The ED admission model is intended as an early signal for bed management. The readmission model is intended to help target a transitional-care program. Both tasks are defined in a configuration file rather than in code, so the prediction window, exclusions and cutoff can be changed without rewriting the pipeline.
-
-We do not yet have access to the real data. Everything described here runs end to end today on a synthetic dataset built to match our data contract. When the real data arrives, only the data adapter needs to change.
+We do not yet have the real data. Everything described here runs end to end today on synthetic data built to match our data contract. That synthetic data includes a deliberately messy two-site version. When the real data arrives, only the data adapter and the column map need to change.
 
 ## 2. Requirements
 
-The back end must:
+The system must:
 
-- Accept seven groups of input variables: demographics, diagnoses, lab results, vital signs, medications, allergies and prior complications, and prior visits.
-- Use only information that would have been available at the prediction time.
-- Provide four models that share one interface: train, predict calibrated probabilities, tune hyperparameters, and explain predictions.
+- Accept seven groups of input variables:
+  - demographics
+  - diagnoses
+  - lab results
+  - vital signs
+  - medications
+  - allergies and complications
+  - prior visits
+- Accept data in the form real systems produce it: inconsistent column names, synonyms, typos and abbreviations, mixed date formats, mixed units, and duplicate records.
+- Clean that data the same way in training and in the app, and record every cleaning decision so it can be traced and reversed.
+- Use only information that was available at the time of the check.
+- Provide four models behind one shared interface.
 - Report discrimination, calibration and clinically interpretable error rates, and compare all four models in one table.
-- Explain predictions globally (which features matter overall) and locally (why this patient received this score).
-- Report performance by demographic subgroup so that fairness can be assessed.
-- Serve predictions to the front end through a documented JSON API.
-- Never store or commit real patient data in the code repository.
+- Present results as decision support: an agreement level, likely alternatives, plain-language evidence, a data-completeness warning, the cleaning decisions that need confirming, and a disclaimer.
+- Report performance by demographic subgroup.
+- Provide a tablet-friendly front end that stores nothing between sessions.
+- Never store or commit real patient data.
 
 ## 3. System architecture
 
-[Insert architecture diagram here: render the Mermaid source from docs/design_notes.md, section 2.]
+[Insert architecture diagram here: render the Mermaid source from design_notes.md §2.]
 
-Data flows through the system in eight stages:
+Data flows through ten stages:
 
-1. **Source adapter.** A single function, `load_raw()`, reads a data source (synthetic data now, the real extract later) and maps it onto our data contract.
-2. **Data quality.** Values are harmonized and validated. Problem rows are quarantined and counted in a data-quality report.
-3. **Contract tables.** Eight validated tables form the only input the rest of the pipeline sees.
-4. **Leakage guard.** For each prediction, the guard filters the data to what was known before the prediction time.
-5. **Feature builder.** One row of features is produced per prediction event.
-6. **Split and leak screen.** Patients are divided into training and test groups, and features that look suspiciously predictive are flagged.
-7. **Models.** Four models are tuned, trained, calibrated and evaluated, and the results are written to a run folder.
-8. **Outputs.** The R analysis reads the run folder to produce statistics and figures, and the API serves the trained models to the front end.
+1. **Source adapter.** `load_raw()` reads a source: the synthetic data now, the real extract later.
+2. **Normalization.** Raw files are mapped onto the data contract:
+   - a human-confirmed column map
+   - vocabulary matching for diagnoses, medications, labs and allergens
+   - date and unit handling
+   - duplicate detection
 
-We split the work between Python and R so that no task is done in both languages. Python handles data processing, feature engineering, model training and the API. R handles statistical analysis: confidence intervals, model comparison tests, calibration and decision-curve analysis, fairness analysis, and all report figures (using palettes from the `wesanderson` package). The two halves communicate through a fixed set of files in each run folder. Both environments are pinned (Python 3.11 with `requirements.txt`, R 4.6 with `renv.lock`) so that every team member gets the same results.
+   Every decision goes into a provenance table, and every uncertain one goes into a review queue.
+3. **Data quality.** Contract-level checks follow. Rows that cannot be fixed are quarantined and counted.
+4. **Contract tables.** Eight validated tables are the only input the rest of the pipeline sees.
+5. **Leakage guard.** For each prediction, the data is filtered to what was known before the cutoff time.
+6. **Feature builder.** One row of features is built per prediction event.
+7. **Split and leak screen.** Patients are divided into training and test groups. Any feature that alone predicts the outcome too well is flagged.
+8. **Models.** Four models are tuned, trained, calibrated and evaluated, and the results go to a run folder.
+9. **Decision support.** Calibrated probabilities become an agreement level, alternatives and evidence. The level cut-offs are derived on training data only.
+10. **Outputs.** Three components read the run's outputs:
+    - The R analysis produces statistics and figures.
+    - The API serves the models.
+    - The Streamlit front end is what the nurse uses.
+
+Work is split between Python and R so that no task is done in both languages:
+
+- **Python:** data processing, normalization, features, models, the API and the front end.
+- **R:** statistical analysis (bootstrap confidence intervals, model comparison, calibration, fairness) and all report figures, using `wesanderson` palettes.
+
+The two halves communicate through a fixed set of files in each run folder. Both environments are pinned: Python 3.11 with `requirements.txt`, and R 4.6 with `renv.lock`.
 
 ## 4. Data contract
 
-Because we do not have the real data yet, we defined the shape we need it in. The data contract is a set of eight tables in long (tidy) format:
+The data contract is the shape we need the data in: eight tables in long (tidy) format. One row in each table is one record.
 
-| Table | Variable group | One row per | Availability time ("known time") |
+| Table | Variable group | One row per | Known time |
 |---|---|---|---|
 | patients | Demographics | Patient | Static |
 | encounters | Prior visits; also defines prediction events | ED visit, admission or outpatient visit | End of the visit |
-| diagnoses | Diagnoses | Diagnosis code per encounter | Recorded time, otherwise end of encounter |
-| labs | Lab results | Lab result | Result time |
-| vitals | Vital signs | Measurement | Chart time |
+| diagnoses | Diagnoses | Diagnosis, with its role (see below) | Recorded time |
+| labs | Lab results (17 tests) | Result | Result time |
+| vitals | Vital signs (8 measures) | Measurement | Chart time |
 | medications | Medications | Medication record | Recorded time |
 | allergies | Allergies | Documented allergy | Recorded time |
-| complications | Prior complications | Documented complication | Recorded time |
+| complications | Complications | Documented complication | Recorded time |
 
-Each field has a defined type, unit, set of allowed values, and a rule for whether it may be missing. The full field-level dictionary is in `docs/data_contract.md`. It is generated automatically from the same specification the code uses to validate data, so the document and the validation rules cannot disagree.
+Two contract choices matter most.
 
-The most important design decision in the contract is that every row carries a known time: the moment the information became available to a clinician. For lab results this is the result time, not the time the test was ordered or the specimen collected. This distinction separates a lab drawn at triage and resulted within the hour from a lab ordered at triage that does not come back until after the prediction time.
+- **Every row carries a known time:** the moment the information became available to a clinician. For lab results this is the result time, not the order time.
+- **Every diagnosis carries a role:**
+  - `initial`: the working diagnosis in the ED
+  - `final_principal` and `final_secondary`: the confirmed diagnoses
+  - `problem_list`: history
 
-**Public stand-in data.** We evaluated public datasets that could substitute for the real data (details in `docs/public_datasets.md`).
+  The roles let the label and the leakage rules tell the diagnosis being checked apart from the diagnosis that confirms it.
 
-- The MIMIC-IV and MIMIC-IV-ED demo datasets are openly licensed and match our table structure closely enough to test the adapter. With 100 patients they are too small for modeling, and they have no separate triage timestamp.
-- Full MIMIC-IV requires individual credentialing, ethics training and a data use agreement. That agreement prohibits sending data to online AI services.
-- Synthea is unlimited in size but lacks the timing detail our leakage controls depend on.
-
-For now we use our own synthetic data generator.
+A ninth table, `provenance`, records one row per cleaning decision. It holds the raw value, the normalized value, the method, a confidence score and a status (auto, review, unmapped or rejected). The field-level dictionary and the label definitions are in `docs/data_contract.md`. That document is generated from the same specification the code validates against, so the two cannot disagree.
 
 ## 5. Synthetic data
 
-The synthetic generator creates about 5,000 patients over six years with realistic structure. A hidden per-patient frailty score drives age, comorbidities, abnormal labs and vitals, medication burden, visit frequency, admission and readmission, so the models have real but imperfect signal to learn. The generator reproduces:
+The generator creates 5,000 patients over six years. A hidden frailty score drives comorbidity, abnormal results, visit frequency, admission and readmission.
 
-- Realistic timing, including triage labs that sometimes result after the prediction time.
-- Missing data that depends on patient acuity, as in real care.
-- Class imbalance: about 25% of ED visits end in admission, and about 13% of discharges lead to readmission.
+**Diagnoses.** Each ED visit has a final diagnosis with a realistic chart signature:
 
-Two features make the synthetic data useful for testing rather than only for demonstration.
+- labs and vital signs
+- chief complaint
+- history and medications
 
-1. **Leakage canaries.** The generator inserts lab and vital-sign values after the prediction time that are strongly associated with the outcome. If the leakage guard ever fails, model performance jumps to an implausible level and the failure is visible.
-2. **Dirty mode.** This mode injects the kinds of problems we expect in the real extract: wrong units, impossible values, duplicate rows, inconsistent category labels, malformed diagnosis codes, missing or date-only timestamps, and timestamps in the wrong order. The cleaning code is therefore tested before the real data arrives.
+The generator also writes an initial diagnosis that disagrees with the final one in about 20% of visits. The confusions follow clinical patterns:
 
-## 6. Data quality
+- heart failure, COPD and pneumonia confused with one another
+- pulmonary embolism mistaken for pneumonia
+- sepsis mistaken for a urinary infection
 
-We expect the real data to be rough, so the pipeline has two modes. Strict mode, used for synthetic data and automated tests, rejects any violation of the contract. Lenient mode, used for real data, never stops on a bad row. It applies a documented cleaning rule, quarantines the row if it cannot be fixed, and records every action in a data-quality report.
+Three features make the synthetic data useful for testing.
 
-The cleaning rules are:
+1. **Leakage canaries.** The generator plants values after the cutoff that strongly reflect the outcome. If the leakage guard fails, performance jumps to an implausible level. A deliberately leaky version reaches 94% top-1 accuracy, against 60% for the guarded pipeline.
+2. **A messy two-site extract.** Two "sites" export the same patients in raw form:
+   - different column names
+   - month-first dates at one site and day-first dates at the other
+   - free-text diagnoses with typos and abbreviations ("cirhosis", "CHF exac", "PNA")
+   - mixed units (°F, lb, mmol/L, µmol/L)
+   - blood pressure stored as "150/95"
+   - censored and pending lab values ("<0.5", "pending")
+   - impossible values
+   - duplicate patients across the sites
+3. **A hidden truth key.** A separate key records what each messy value really means, so the cleaning can be scored. It is never used as a model input.
 
-- Convert units to the contract unit (for example, glucose from mmol/L to mg/dL).
-- Set physiologically impossible values to missing rather than clipping them, and count them.
-- Remove exact and near-duplicate rows.
-- Standardize diagnosis codes.
-- Map free-text categories onto the contract vocabulary.
+## 6. Cleaning messy data (normalization)
 
-Timestamp problems are always resolved toward exclusion:
+We expect the real data to be rough. The normalization layer follows five rules:
 
-- A row without a known time is treated as never available.
-- A date without a time is treated as the end of that day.
-- A lab whose result time precedes its collection time is quarantined.
+- **keep the raw value** next to the normalized one
+- **record every decision** in the provenance table
+- **never guess silently**: an ambiguous value is flagged, not resolved
+- **use the same code** for the training data and for what the nurse types in the app
+- **work offline and deterministically**: curated dictionaries plus edit-distance matching, with no downloaded language model
 
-Possible duplicate patients are flagged for review rather than merged automatically.
+**The steps:**
 
-## 7. Prediction events and outcomes
+1. **Column names.** The system proposes a mapping from each site's columns to the contract, based on name similarity and on what the values look like. A person must confirm every mapping. If a required field has no confirmed mapping, the load stops with an error.
+2. **Clinical terms.** Diagnoses, medications, labs and allergens are matched in this order:
+   - exact match
+   - abbreviation ("PNA" → pneumonia)
+   - synonym
+   - ICD-10 code pattern
+   - fuzzy match for typos ("cirhosis" → cirrhosis)
 
-**ED admission.**
-- A prediction event is every adult ED visit.
-- The prediction time is triage plus 60 minutes, which lets the model use triage vital signs and any triage labs that have resulted.
-- The outcome is a disposition of "admitted".
-- Visits where the patient died in the ED or left without being seen are excluded, because no admission decision was made.
+   Each match gets a confidence score. A match at 0.92 or above is accepted automatically. A match from 0.75 to 0.92 is used but sent to the review queue. A match below 0.75 is kept as text and not used as a coded value. Fuzzy matches are capped below the automatic level, so a typo is always confirmed by a person. Wording that changes meaning ("no", "rule out", "history of", "?") always goes to review.
+3. **Overlapping concepts.** A curated vocabulary assigns concepts to clinical groups. It has 240 diagnosis concepts, 175 medications, 17 lab tests, 46 allergens and 146 abbreviations, and can be extended with the public ICD-10-CM code list of 74,706 codes. Specific concepts keep their identity while sharing a group: for example, cirrhosis and liver failure both belong to chronic liver disease.
+4. **Dates.** Day-first versus month-first is decided per column from the unambiguous values, never row by row. A column whose order cannot be decided is flagged. Partial dates ("2016") are read as the first of the period and sent to review.
+5. **Units and values.** Values are converted to the contract unit: °F to °C, lb to kg, and SI lab units to US units. Blood pressure strings are split. Censored values keep their limit, and "pending" is treated as not resulted. Impossible values are set to missing, never clipped.
+6. **Duplicates.** Possible duplicate patients are flagged and never merged automatically.
 
-**30-day readmission.**
-- A prediction event is every adult inpatient stay.
-- The prediction time is discharge.
-- The outcome is a non-elective inpatient admission that starts within 30 days after discharge.
-- Excluded stays:
-  - in-hospital deaths
-  - discharges to hospice or another hospital
-  - discharges against medical advice
-  - patients who died within 30 days without being readmitted
-  - stays whose 30-day follow-up extends past the end of the data
+Each load writes a data-quality report and a review queue. Decisions a person makes in the queue are saved and reapplied on every later load.
 
-Two assumptions need confirmation with the real data. We treat any non-elective admission as unplanned, because a full planned-readmission algorithm requires procedure codes we may not have. We can also only observe readmissions to the same health system, so the readmission rate will be underestimated.
+**Accuracy on the messy extract, scored against the truth key:**
+
+| Measure | Value |
+|---|---|
+| Accepted automatically and correct | 99.95% |
+| Sent to review | 0.3% of values |
+| Left unmapped | 0.4% of values |
+| Column mapping | 100% correct |
+| Dates | 99.8% correct |
+| Diagnosis → target group | 96.2% correct (100% of automatic matches) |
+| Duplicate-patient detection | weak: 44% found without a shared identifier |
+
+The full report is in `docs/sample_data_quality_report.md`.
+
+## 7. Prediction tasks and labels
+
+**Diagnosis check.** The model reads the chart and predicts the confirmed final diagnosis group. It never sees the proposed diagnosis. The proposal is compared with the prediction only afterwards.
+
+- **Why this framing?** About 77% of in-scope initial diagnoses are confirmed. A model that saw the proposal would mostly repeat it, which defeats the purpose and invites automation bias. A chart-only model is an independent second opinion.
+- **Classes:** ten common ED diagnosis groups that present similarly, plus "other":
+  - pneumonia
+  - heart failure
+  - COPD/asthma
+  - pulmonary embolism
+  - acute coronary syndrome
+  - sepsis
+  - urinary tract infection
+  - acute kidney injury
+  - GI bleeding
+  - decompensated chronic liver disease
+
+  They are the most frequent ten of a curated pool of fifteen. The number is set in a configuration file.
+- **Prediction event:** an adult ED visit with a recorded initial diagnosis.
+- **Cutoff:** the time the initial diagnosis was recorded. It must fall inside the visit and carry a clock time.
+- **Ground truth:** the principal discharge diagnosis if the patient was admitted, otherwise the ED final diagnosis, mapped to its group.
+- **Excluded visits:** death in the ED, leaving without being seen, and visits with no mappable final diagnosis.
+- **Label noise:** final diagnoses are coding decisions, so the label is "confirmed final diagnosis", not "true disease".
+- **Out of scope:** a proposal outside the ten groups is "not assessed". The app gives no score and says so. This happens for about a third of visits.
+
+**ED admission and 30-day readmission.** These are unchanged from round 1. The outcomes are admission at the ED disposition and an unplanned readmission within 30 days, with the standard exclusions (deaths, hospice, transfers, discharges against advice, incomplete follow-up).
 
 ## 8. Preventing data leakage
 
-Data leakage, where a model uses information that would not be available at prediction time, is the main technical risk in this project. It produces models that look excellent in testing and fail in practice. We use several independent controls, each covered by an automated test.
+Data leakage, a model using information it would not have at the time, is the main technical risk. Each control below is covered by an automated test.
 
-1. **Time filter.** Feature code cannot read the data tables directly. It receives data only through a leakage guard that keeps a row only if its known time is strictly earlier than the prediction time. Rows with a missing known time are never used. A lab ordered before the prediction time but resulted after it is excluded.
-2. **Field allowlist.** For the encounter being predicted, only fields on a per-task allowlist are visible. For the ED task this means arrival time, triage time, acuity and chief complaint. Fields that reveal the outcome, such as the ED disposition or the discharge time, are on a denylist that is checked whenever the configuration is loaded.
-3. **Denied tables.** Diagnoses and complications recorded during the ED visit being predicted are never used, even if their timestamps appear early. In rough data, a wrong timestamp should not open a path for leakage.
-4. **Final coding.** For readmission, diagnosis codes assigned at discharge are excluded by default, because billing codes are usually finalized after the patient leaves.
-5. **Automated leak screen.** Before training, the pipeline checks every feature on the training data. A run fails if any single feature, or the fact that it is missing, predicts the outcome with an AUROC above 0.85, unless a team member approves it with a written reason. This catches problems such as a lab test that is only ordered after the admission decision.
-6. **Patient-level splitting.** No patient appears in both training and test data. All fitted preprocessing happens inside the training folds: imputation, scaling, encoding, hyperparameter tuning, calibration and threshold selection.
-7. **Perturbation test.** An automated test changes every value recorded after the prediction time and confirms that the feature matrix does not change at all.
+1. **Time filter.** Feature code receives data only through a guard. The guard keeps a row only if its known time is strictly before the cutoff. A row with no known time is never used.
+2. **Field allowlist.** For the visit being predicted, only allowlisted fields are visible: arrival, triage, acuity and chief complaint. Fields that reveal the outcome are denied.
+3. **Denied tables.** For the diagnosis check, no diagnosis or complication row of the current visit, or of the admission it led to, is ever a feature. This covers initial and final diagnoses. Problem-list entries recorded at or after ED arrival are also denied, because they can echo the working diagnosis.
+4. **Leak screen.** Before training, any single feature that predicts a class with an AUROC above 0.92 fails the run unless it is approved with a written clinical reason. One example is creatinine for kidney injury.
+5. **Patient-level splitting.** No patient appears in both training and test data, and the clean and messy versions use the same split. All fitted steps happen inside the training folds: imputation, encoding, tuning, calibration and threshold choice.
+6. **Perturbation tests.** Two tests change the data and check that the features stay the same:
+   - Changing every value recorded after the cutoff leaves the features unchanged.
+   - Changing the proposed or the final diagnosis leaves them unchanged too.
+7. **The same rules in the app.** The app applies the training timing rules to what the nurse enters:
+   - A time given as a date only counts as the end of that day.
+   - Labs and medications dated before arrival are treated as previous data.
+   - Medications ordered or given during the visit are not used, because treatment follows the working diagnosis.
+   - A history entry matching the proposed diagnosis is used only if it is dated before the visit.
 
 ## 9. Features
 
-Each prediction event becomes one row of about 150 features:
+Each prediction event becomes one row of about 320 features:
 
-- **Demographics:**
-  - Age at the prediction time, sex, preferred language, insurance and marital status.
-  - Race and ethnicity are kept for fairness analysis but are not model inputs by default. The group should decide whether this is the right choice.
-- **Current encounter:**
-  - ED task: acuity level, chief complaint, arrival hour, weekend arrival, and time from arrival to triage.
-  - Readmission task: length of stay, admission type, discharge destination, admission through the ED, and weekend discharge.
-- **Diagnoses.** Diagnosis codes from earlier encounters are grouped into the Charlson comorbidity categories and score (Quan ICD-10 definitions), plus ten additional Elixhauser categories, rather than used as thousands of individual codes.
-- **Labs and vital signs.** For 12 lab tests and 7 vital signs: the first, last, minimum and maximum value, the number of measurements, and whether any value was abnormal, all before the prediction time. Labs also include the most recent result from the previous year.
-- **Medications:**
-  - number of active medications and home medications
-  - 18 therapeutic class indicators
-  - number of high-risk drug classes
-  - a polypharmacy flag (five or more medications)
-- **Allergies and complications.** Number of allergies, any drug allergy, any severe allergy, and complications in the past year.
-- **Prior utilization.** ED visits and admissions in the past 30, 90 and 365 days, outpatient visits in the past year, days since the last discharge, and inpatient days in the past year.
+- **Demographics.** Age, sex, language, insurance and marital status. Race and ethnicity are used for the fairness analysis, not as model inputs.
+- **Current visit.** Acuity, chief complaint, arrival hour, weekend arrival, and time from arrival to triage.
+- **Diagnosis history.** Earlier diagnoses rolled up through the vocabulary's groups, plus Charlson and Elixhauser categories.
+- **Labs and vital signs.** For each of 17 lab tests and 8 vital signs, all before the cutoff:
+  - first, last, minimum and maximum value
+  - number of measurements
+  - whether any value was abnormal
+  - the most recent result from the past year
+- **Medications.** Medication counts, 18 therapeutic-class indicators, high-risk classes and polypharmacy.
+- **Allergies, complications and prior use of care.**
 
-Missing data is handled explicitly. A count with no records is zero, but a lab that was never measured stays missing. The models then either add a missing-value indicator and impute within each training fold (logistic regression and random forest) or handle missing values natively (LightGBM and EBM).
+A count with no records is zero. A lab that was never measured stays missing, because not ordering a test is itself information.
 
 ## 10. Models
 
-All four models implement the same interface (`fit`, `predict`, `tune`, `explain`), so the API and front end do not depend on which model is used.
+All four models share one interface: `fit`, calibrated `predict_proba`, `tune` and `explain`. The interface supports both multi-class and binary tasks.
 
 | Model | Role | Why it is included |
 |---|---|---|
-| Elastic-net logistic regression | Interpretable baseline | Coefficients are directly readable; the penalty handles correlated features and selects variables |
-| Random forest | Nonlinear ensemble | Captures interactions with little tuning; robust to outliers |
-| LightGBM | Gradient boosting | Usually the most accurate model on tabular data; handles missing values natively; fast |
-| Explainable Boosting Machine (EBM) | Generalized additive model with pairwise interactions | As interpretable as logistic regression but captures nonlinear effects such as U-shaped vital-sign risk |
+| Elastic-net logistic regression | Interpretable baseline | Readable coefficients; best calibrated in our runs |
+| Random forest | Nonlinear ensemble | Captures interactions with little tuning |
+| LightGBM | Gradient boosting | Usually the most accurate on tabular data; handles missing values natively |
+| Explainable Boosting Machine | Generalized additive model | Nonlinear per-feature risk curves while staying interpretable |
 
-We chose the EBM over a small neural network for the fourth model. Neural networks rarely outperform boosting on tabular clinical data, they need more tuning, and they are the hardest to explain. The EBM adds a different modeling approach (smooth per-feature risk curves) while keeping interpretability.
+**Calibration.** For the diagnosis check, each model's scores are recalibrated by temperature scaling, fitted on predictions for patients it did not train on. First the class weights used for imbalance are undone, because they distort probabilities. The binary tasks use Platt scaling.
 
-**Calibration.** Every model's raw scores are recalibrated with Platt scaling. The calibrator is fit on predictions for patients the model did not train on, so the reported probabilities are not overconfident. This step matters because the class weights we use for imbalance distort raw probabilities.
-
-**Class imbalance.** We use class weights and choose the decision threshold deliberately. We do not oversample the data before splitting.
+**Default model.** The app uses LightGBM. It was chosen on training-fold accuracy, never on the test set. Logistic regression is bundled as a second model.
 
 ## 11. Training and evaluation
 
-**Data splits.**
-- Patients are randomly divided into a training group (75%) and a test group (25%).
-- A temporal holdout is added: the most recent portion of the data is held back.
-- Models are evaluated on two test sets:
-  - unseen patients from the same period (`test_random`)
-  - unseen patients from the later period (`test_temporal`), which shows how performance holds up as practice changes over time
+**Splits.** Patients are divided into training (75%) and test (25%) groups, and the most recent period is also held out. There are two test sets: unseen patients from the same period, and unseen patients from the later period.
 
-**Tuning.**
-- Hyperparameters are tuned with nested cross-validation on the training patients.
-- The outer loop (5 folds, grouped by patient) gives an honest performance estimate.
-- The inner loop (3 folds) runs a randomized hyperparameter search.
-- All search spaces and the chosen values are saved with each run.
+**Tuning.** Nested cross-validation runs on the training patients only: 5 outer folds grouped by patient, and 3 inner folds with a randomized search.
 
-**Metrics.**
-- Discrimination: AUROC, and AUPRC (more informative when the outcome is uncommon).
-- Calibration: the Brier score, calibration plots, and calibration slope and intercept.
-- At the chosen threshold: sensitivity, specificity, positive predictive value and negative predictive value.
-- The R analysis adds patient-level bootstrap confidence intervals, DeLong tests comparing each model with the logistic regression baseline, and decision-curve analysis showing net clinical benefit across thresholds.
-- All four models are compared in one table per task.
+**Metrics for the diagnosis check:**
 
-**Decision thresholds.** Thresholds are chosen on training data only, never on the test set, using a clinically motivated rule.
-- Readmission: we propose a sensitivity of at least 80%, because missing a high-risk patient costs more than an unnecessary follow-up call.
-- ED admission: we propose balancing sensitivity and specificity (the Youden index), or setting a minimum positive predictive value if bed managers can only act on a limited number of alerts.
-- The group should confirm both choices.
+- **Discrimination:** macro-averaged AUROC and AUPRC (each class against the rest).
+- **Accuracy:** top-1 accuracy, and top-3 accuracy (whether the true group is among the three most likely).
+- **Calibration:** multi-class Brier score, log loss and calibration error.
+- **Agreement metrics,** the ones that matter for decision support:
+  - how well the support score separates correct from incorrect initial diagnoses (agreement AUROC)
+  - the share of correct diagnoses that get flagged (alert burden)
+  - the share of incorrect diagnoses that get flagged
 
-## 12. Explainability
+The R analysis adds patient-level bootstrap confidence intervals and checks every metric against the Python values. They agree to 3 × 10⁻¹⁶.
 
-**Global explanations** show which features drive each model overall:
+**Clean versus messy.** We train and test on the clean data and on the messy data after cleaning, and also train on clean data and test on messy data. This shows what rough data costs once it has been cleaned.
 
-- logistic regression coefficients
-- random forest and LightGBM feature importance
-- EBM shape functions and term importance
-- permutation importance (the drop in test AUROC when a feature is shuffled) for all models
-- SHAP summaries
-- partial dependence plots showing how predicted risk changes with each key feature
+## 12. Decision support output
 
-**Local explanations** show why a specific patient received a specific score. For each prediction, the API can return the top contributing features with their values and whether each one raised or lowered the risk. Contributions are exact for every model: linear terms for logistic regression, TreeSHAP for the tree models, and term scores for the EBM. They are additive on the model's internal scale, which we verify with an automated test.
+The model's output is the probability that the confirmed diagnosis is the proposed group. The app turns that probability into an **agreement level**:
 
-## 13. Fairness
+- well supported by the chart
+- uncertain
+- not well supported by the chart
 
-For each model, the R analysis reports performance separately by sex, race, ethnicity, insurance type and age group:
+The cut-offs are derived on training-fold predictions to meet two targets that clinical partners should confirm:
 
-- AUROC
-- the ratio of observed to expected outcomes (calibration within the group)
-- false negative and false positive rates at the decision threshold
+- **Alert burden:** at most 10% of correct diagnoses may be flagged "not well supported", to limit alert fatigue.
+- **Precision:** at least 90% of "well supported" proposals must be confirmed.
 
-Groups with fewer than 11 patients are suppressed to protect privacy. Several features can act as proxies for social disadvantage even with race excluded as an input. Insurance and language reflect socioeconomic status. Prior-visit counts reflect access to care, not only illness.
+If the chart is less than 60% complete, the level moves one step toward uncertain and a warning is shown.
 
-## 14. Integration with the front end
+The probability is spread over eleven groups, so a proposal can be well supported with a number near 20%. For that reason, the app headlines what the level means: "In past cases rated this way, the final diagnosis matched the proposal 90% of the time" (73% for uncertain, 46% for not well supported). The raw probability and the proposal's rank appear only as a small caption.
 
-The front end communicates with the back end through a REST API with JSON requests and responses:
+Each result also shows:
+
+- **Three alternatives:** the most likely other groups, with probabilities.
+- **Evidence:** the chart findings that most support or contradict the proposal, in plain language, for example "WBC elevated (highest 15.2 ×10³/µL): supports". Each measurement appears once.
+- **Completeness:** which key fields were missing.
+- **"Please confirm" notes:** every value the system had to interpret, for example "We read 'cirhosis' as cirrhosis of liver; please confirm".
+- **A disclaimer** on every screen.
+
+If the proposal contains rule-out, negation or history wording, or names more than one diagnosis, no level is shown until the nurse confirms a single diagnosis.
+
+## 13. Results on synthetic data
+
+On the random test set (2,927 visits), with 95% confidence intervals for the default model:
+
+| Model | Macro AUROC | Top-1 | Top-3 | Agreement AUROC | Correct diagnoses flagged | Incorrect diagnoses flagged |
+|---|---|---|---|---|---|---|
+| Logistic regression | 0.898 | 0.592 | 0.859 | 0.760 | 8.6% | 33.6% |
+| Random forest | 0.888 | 0.537 | 0.844 | 0.723 | 7.8% | 25.2% |
+| **LightGBM** (default) | **0.911** (0.904–0.917) | 0.600 | **0.872** | 0.759 (0.735–0.784) | 8.4% | 32.3% |
+| EBM | 0.903 | 0.603 | 0.869 | 0.755 | 8.1% | 29.4% |
+
+- **Levels for LightGBM:**
+  - 49% of in-scope proposals were well supported (91% of those were confirmed).
+  - 38% were uncertain (74% confirmed).
+  - 13% were not well supported (49% confirmed).
+
+  A "not well supported" flag is a prompt to look again, not a finding.
+- **Messy data,** after cleaning: macro AUROC 0.907, top-3 0.867 and agreement AUROC 0.747. That is a small cost. A model trained on clean data does as well on cleaned messy data as one trained on messy data, so the cleaning step, not retraining, is what protects performance.
+- **Per diagnosis:** heart failure, COPD and urinary infection are recognized best.
+  - Pulmonary embolism, kidney injury and acute coronary syndrome are often predicted as "other".
+  - Correct pulmonary embolism diagnoses are flagged 18% of the time. That is clinically plausible, since PE is hard to see in the early chart, but it needs a decision from clinical partners.
+- **Secondary tasks:** both stay at their round-1 levels.
+  - ED admission: AUROC 0.87.
+  - 30-day readmission: AUROC 0.77.
+- **Leakage check:** passed. No model exceeds 0.60 top-1 accuracy, against 0.94 for a deliberately leaky pipeline. In the test, no messy-data patient appears in clean training data.
+
+These numbers show that the pipeline works and that the safeguards function. They say nothing about real-world performance.
+
+## 14. Explainability
+
+- **Global:**
+  - logistic regression coefficients
+  - tree feature importance
+  - EBM shape functions
+  - permutation importance and SHAP summaries
+  - partial dependence plots
+- **Local:** for each result, per-class feature contributions toward the proposed diagnosis. These are exact for every model: linear terms, TreeSHAP for the tree models, and term scores for the EBM. The app turns them into the plain-language evidence list and bar chart.
+
+## 15. Fairness
+
+The R analysis reports, for each subgroup (sex, race, ethnicity, insurance, language and age band):
+
+- agreement AUROC
+- the share of correct diagnoses flagged
+- the share of incorrect diagnoses flagged
+- calibration
+
+Groups smaller than 11 are suppressed.
+
+On synthetic data the largest gaps were:
+
+- patients with unknown race: agreement AUROC 0.64 and 13% of correct diagnoses flagged
+- patients aged 18 to 44: 12% flagged, likely because they have less recorded history
+
+On real data, this is the table to watch. Missing demographics often go with thinner records, which lowers support for everyone in that group.
+
+## 16. Front end and API
+
+[Insert front-end wireframe here: render the Mermaid source from design_notes.md §17.]
+
+The nurse-facing front end is a Streamlit app designed for tablets: large touch targets and keyboard order. It has two parts.
+
+- **Entry tabs:**
+  - demographics
+  - current visit and proposed diagnosis
+  - labs
+  - vital signs
+  - medications
+  - allergies and complications
+  - history and prior visits
+
+  Each field shows its unit. Implausible values are flagged but never block saving. Diagnoses and medications autocomplete, and free text is allowed. Dates and values are read back to the nurse as they type.
+- **Result panel:**
+  - the agreement badge (icon and text, never color alone) with its confirmation rate
+  - alternatives
+  - an evidence bar chart with a table version
+  - the completeness warning
+  - "please confirm" notes
+  - the disclaimer
+
+Example patients (clean, messy, low completeness and out of scope) let the team demonstrate the app without real data. Nothing persists after the browser tab closes.
+
+The front end calls a REST/JSON API:
 
 | Endpoint | Purpose |
 |---|---|
-| `GET /health` | Service status and the version of the models being served |
-| `GET /models` | Each available model with its test metrics, threshold and features |
-| `POST /predict` | Risk score for a known encounter or for new patient data, optionally with an explanation |
-| `GET /explain/{patient_id}` | Explanation of a patient's most recent prediction |
+| `POST /check-diagnosis` | Clean the entry, apply the leakage guard, run the model, return decision support |
+| `GET /vocab/search` | Autocomplete for diagnoses, medications, labs and allergens |
+| `POST /normalize/preview` | Show how one typed value is read |
+| `GET /health`, `GET /models`, `POST /predict` | Service status and the secondary tasks |
 
-New patient data sent to `/predict` passes through the same leakage guard used in training. The response reports how many records were ignored because they came after the prediction time, and which data groups were empty.
+Request and response formats are in `docs/api_contract.md`. A mock mode lets front-end work proceed without a trained model.
 
-Each response includes:
+**Deployment.** The app is deployed on Streamlit Community Cloud. The API runs inside the app process, and the app serves a committed model bundle. The bundle holds only aggregate files from a synthetic training run, and the build script refuses row-level data. One command (`scripts/demo.ps1`) runs the whole system locally.
 
-- the calibrated probability
-- a risk category (low, moderate or high, relative to the threshold)
-- the threshold
-- a disclaimer that the system is not for clinical use
+## 17. Data handling and team workflow
 
-The full request and response formats are documented in `docs/api_contract.md`, with machine-readable schemas in `docs/api_schemas/`. A mock mode returns realistic example responses, so front-end development can proceed before any model is trained.
-
-## 15. Data handling and team workflow
-
-- Real patient data is never committed to the repository. The repository's ignore rules block data files, processed tables and model outputs, and the team's data-handling rules are in `DATA_HANDLING.md`.
-- Real data is kept outside the shared OneDrive folder, in storage approved by the data use agreement.
-- Real records are never pasted into AI tools or chat applications.
-- The code repository is private on GitHub.
+- Real patient data is never committed. Ignore rules block data files and run outputs; the rules are in `DATA_HANDLING.md`.
+- Real data stays outside the shared OneDrive folder, in storage the data use agreement allows. Real records are never pasted into AI tools.
+- The repository is private on GitHub.
 - Work is committed in small steps, each of which runs end to end on synthetic data.
-- Automated tests cover the data contract, the leakage rules, the data-quality rules, the shared model interface and the API.
+- About 490 automated tests cover the contract, leakage, cleaning, models, decision support, the API, the front end and the deploy bundle.
+- An independent reviewer that wrote none of the code checked the system before release:
+  - It confirmed that nothing leaks into training and that no test data is used to choose models.
+  - It found nine problems in how the app read nurse entries and displayed results, all now fixed and tested. The most serious: a same-day history entry could repeat the proposed diagnosis back to the model, and an old lab could be read as a current value.
 
-## 16. Risks and limitations
+  The details are in design_notes.md §21.
 
-- **Leakage through bad timestamps.** Our controls depend on timestamps being correct. A backdated record in the source system could still leak information.
-- **Outcome definitions.** Without a planned-readmission algorithm and with only same-system readmissions visible, the readmission outcome is approximate.
-- **Dataset shift.** Patient mix, coding practices, lab assays and utilization patterns change over time. The temporal test set measures this effect but cannot prevent it.
-- **Bias.** Models trained on historical care inherit its patterns, including unequal access. Subgroup calibration and error rates must be reviewed before any conclusions are drawn.
-- **Informative missingness.** Whether a lab was ordered reflects a clinician's suspicion. The models learn ordering practices as well as patient physiology.
-- **Repeated patients.** One patient can contribute several visits. Grouped cross-validation and the patient-level bootstrap account for this. The DeLong test does not.
-- **Synthetic results.** Every number produced so far comes from synthetic data. These results show that the pipeline works and that the safeguards function. They say nothing about real-world performance.
+## 18. Risks and limitations
 
-## 17. Open questions for the real data
+- **Automation bias.** Nurses may defer to the badge. Mitigations:
+  - The app never says a diagnosis is wrong.
+  - It shows alternatives and evidence rather than a single answer.
+  - It shows what the level means in past cases.
+  - It withholds a level when the wording is ambiguous.
+- **Alert fatigue.** The flag rate among correct diagnoses is capped at 10% on training data. Pulmonary embolism exceeds it.
+- **Label noise.** The confirmed final diagnosis is a coding decision, not ground truth about disease.
+- **Cleaning can change meaning.** Negation, "history of" and abbreviations with several meanings ("dex" can mean dexamethasone or dextrose) always go to review. A typo is never accepted without confirmation.
+- **Training cutoff versus app use.** At the initial-diagnosis time, few lab results are back: WBC in 4% of visits, troponin in 9%. Nurses will often enter labs later, so the model extrapolates from rare examples. On real data, the model should be trained with the cutoff the app will actually use.
+- **Leakage through bad timestamps.** A backdated record in the source system could still leak information. The leak screen and the perturbation tests reduce this risk but cannot remove it.
+- **Duplicate patients.** Without a shared identifier, duplicates are hard to detect (44% found). A missed duplicate could appear in both training and test data.
+- **Dataset shift and bias.** Coding, assays and patient mix change over time, and models inherit historical patterns of care. The subgroup tables must be reviewed before any conclusions are drawn.
+- **Synthetic results.** No number in this document describes real patients.
 
-1. Is there a stable patient identifier across encounters and sites? Are all timestamps in one time zone?
-2. Are triage time, lab result time and medication record time available, and are they true event times or batch-load times?
-3. How are triage labs identified: by order set, location or time window?
-4. How are ED disposition and admission type recorded, and can planned admissions be identified?
-5. Are diagnoses coded in ICD-10, ICD-9 or both, and how long after discharge are codes assigned?
-6. Is home medication reconciliation recorded? How are drugs mapped to classes?
-7. Are allergies and complications structured fields or free text?
-8. How many prediction events remain after exclusions, and what are the outcome rates?
-9. What does the data use agreement allow regarding storage location, AI tools and small-cell reporting?
-10. Which decision threshold is clinically justified for each task, and who would act on an alert?
+## 19. Open questions
 
-## 18. Team responsibilities
+**For the real data:**
+
+1. Is there a stable patient identifier across sites and encounters?
+2. Are initial (working) and final diagnoses recorded separately, with times?
+3. Are lab result times and medication times true event times or batch-load times?
+4. Who confirms the column map and works the review queue, and how quickly?
+5. Are diagnoses coded in ICD-10, and how long after discharge are codes assigned?
+6. What does the data use agreement allow regarding storage, AI tools and small-cell reporting?
+
+**For clinical partners:**
+
+1. Is a flag rate of 10% among correct diagnoses acceptable? Is 90% the right precision for "well supported"?
+2. Is our list of ten diagnosis groups the right differential? Should any group be split, for example NSTEMI versus unstable angina?
+3. Should pulmonary embolism have its own threshold, or be left out of alerts?
+4. When in the workflow would a nurse run the check? The answer decides the training cutoff.
+5. Should the probability be shown at all, or only the level and its meaning?
+6. Which subgroup differences in flag rates would block use?
+
+## 20. Team responsibilities
 
 | Area | Owner |
 |---|---|
-| Modeling back end (data contract, pipeline, models, API) | [name] |
+| Modeling back end (data contract, normalization, models, decision support, API) | [name] |
 | Statistical analysis and figures (R) | [name] |
-| Front end | [name] |
+| Front end (Streamlit RN app) | [name] |
 | Design document and clinical framing | [name] |
