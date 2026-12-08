@@ -173,6 +173,38 @@ def metrics_records(run: Path, models: list[str]) -> list[dict]:
     return recs
 
 
+def backfill_confirmation_rates(run: Path, ds: dict) -> dict:
+    """Runs made before decision.confirmation_rates existed lack achieved_on_oof.confirmation_rate. Recompute it
+    from the run's OOF predictions (training rows only; stored agreement levels) as aggregates per model."""
+    import pandas as pd
+    pred = run / "predictions.parquet"
+    if not pred.exists():
+        return ds
+    sys.path.insert(0, str(ROOT / "src"))
+    from ma685.decision import confirmation_rates
+    import pyarrow.parquet as pq
+    cols = ["task", "model", "split", "train_variant", "data_variant", "proposed_class", "agreement_level",
+            "initial_correct"]
+    if not set(cols) <= set(pq.read_schema(pred).names):
+        return ds
+    p = pd.read_parquet(pred, columns=cols)
+    p = p[(p["task"] == DX_TASK) & (p["split"] == "oof") & (p["proposed_class"] != "out_of_scope")
+          & (p["train_variant"] == p["data_variant"])]
+
+    def fill(d: dict, g) -> None:
+        if isinstance(d, dict) and len(g):
+            d.setdefault("achieved_on_oof", {}).setdefault(
+                "confirmation_rate", confirmation_rates(g["agreement_level"].to_numpy(), g["initial_correct"].to_numpy()))
+
+    for name, d in (ds.get("per_model") or {}).items():
+        fill(d, p[(p["model"] == name) & (p["data_variant"] == "clean")])
+    for variant, per in (ds.get("per_variant") or {}).items():
+        for name, d in (per or {}).items():
+            fill(d, p[(p["model"] == name) & (p["data_variant"] == variant)])
+    fill(ds, p[(p["model"] == ds.get("model")) & (p["data_variant"] == "clean")])
+    return ds
+
+
 def build_bundle(run: Path, out: Path = DEFAULT_OUT, model: str | None = None, extra_model: str | None = None,
                  max_mb: float = 25.0, extra_files: tuple[str, ...] = (), quiet: bool = False) -> dict:
     """Build the bundle; returns a summary dict. Raises BundleError / RowLevelDataError (nothing written then)."""
@@ -242,7 +274,7 @@ def build_bundle(run: Path, out: Path = DEFAULT_OUT, model: str | None = None, e
         put_json("manifest.json", bundle_manifest)
         ds = run / "decision_support.json"
         if ds.exists():
-            put_json("decision_support.json", json.loads(ds.read_text(encoding="utf-8")))
+            put_json("decision_support.json", backfill_confirmation_rates(run, json.loads(ds.read_text(encoding="utf-8"))))
         else:
             warnings.append("run has no decision_support.json: the API will use config default thresholds")
         th = run / "thresholds.json"

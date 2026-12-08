@@ -241,7 +241,7 @@ flowchart LR
   - Class weighting distorts probabilities, which is why recalibration matters.
 - **Class imbalance**: class weights (LR, RF, LightGBM; EBM sample weights) plus threshold choice. No oversampling.
 - **Default model per task** for the API: best out-of-fold score, never chosen on the test set.
-  - T0: **ASSUMPTION** best OOF agreement AUROC, ties broken by log loss. Team to confirm (macro AUROC is the alternative).
+  - T0: best OOF top-1 accuracy, ties broken by OOF agreement AUROC (`train.pick_dx_default`). **ASSUMPTION**: team to confirm (agreement AUROC or macro AUROC are the alternatives).
 
 ## 8. Tuning and evaluation
 - **Nested CV on training patients**:
@@ -726,6 +726,15 @@ flowchart TB
 - **Support probability is not "probability the initial diagnosis is right"**
   - The clinician who gave the initial diagnosis knows things the chart-only model does not. On synthetic data, in-scope initial diagnoses were right about 77% of the time while the model's top-1 was about 60%, so support values sit far below observed correctness. The thresholds are therefore derived on OOF data, never assumed, and the UI shows levels before numbers.
 
+- **Labs at the app are richer than labs at the training cutoff** (finding from the Phase 3 review):
+  - In training the cutoff is the initial diagnosis time, and most results are not back by then. Share of dx_check visits with a result before the cutoff: WBC 3.8 %, creatinine 17.9 %, troponin 8.7 %, BNP 0.7 %, lipase and D-dimer 0.5 %. Vitals are present in 97 %.
+  - An RN checking later will often enter these labs. The model has seen them, but rarely, so their effect at serving is extrapolated, and the thresholds and calibration were derived on visits that mostly had no labs.
+  - Mitigations:
+    - The app asks for the time the diagnosis was given (`check_time`), and anything after it is ignored.
+    - Treatment given during the visit is not used.
+    - The completeness score already says when key labs are missing.
+  - On real data, the fix is to train with the cutoff the app will use (for example "initial diagnosis + 2 h", or the time of the RN check if it is logged) and re-derive the thresholds. This is a one-line `cutoff` change in `config/tasks.yaml` plus a rerun.
+
 ## 19. Round-2 open questions
 - **Real data**:
   - How are initial (working) vs final diagnoses recorded? A separate field, the first ED diagnosis entry, the problem list, or free text in notes?
@@ -796,7 +805,8 @@ Synthetic data only: these numbers check that the pipeline works and is leak-fre
   - OOF result: alert rate when correct 0.100 (target ≤ 0.10); precision of well_supported 0.900 (target ≥ 0.90).
   - The other models: logreg 0.214 / 0.040, rf 0.209 / 0.034, ebm 0.260 / 0.028.
   - The messy-trained models have their own thresholds. For LightGBM they are 0.387 / 0.045.
-- **Why the cut-offs are low:** the "well supported" cut-off sits at a probability near 0.2. P(final = proposed) is spread over 11 classes, so a proposal with 0.25 support is often the most likely class. This is why the app shows the level and the alternatives before the number (see §18).
+- **Why the cut-offs are low:** the "well supported" cut-off sits at a probability near 0.2. P(final = proposed) is spread over 11 classes, and 77 % of in-scope proposals are right, so a proposal with 0.25 support is usually confirmed even when another class scores higher (24.5 % of "well supported" test cases have another class ranked above the proposal; 87.8 % of those were still confirmed).
+  - So the app shows, under the badge, what the level means: "In past cases rated this way, the final diagnosis matched the proposal X % of the time" (OOF confirmation rate per level, lgbm: 0.90 / 0.73 / 0.46). The raw probability and the proposal's rank ("ranked 2 of 11") are a small caption, not the headline.
 - **Figures:** `figures/dx_reliability_clean_test_random.png` (reliability of P(proposed)) and `figures/dx_agreement_levels_clean_test_random.png`.
 
 | Level (lgbm, test_random) | n | Initial dx correct | Initial dx incorrect | Share correct | Share of in-scope |
@@ -898,3 +908,28 @@ The full write-up is in `docs/sample_data_quality_report.md`.
 
 ### 20.8 Reviewer (Phase 3) findings and fixes
 See §21.
+
+## 21. Independent review (Phase 3) and fixes
+A fresh read-only reviewer agent checked leakage, labels, training/serving skew, decision support, normalization safety, tests, privacy and docs, running probes against the committed model bundle.
+
+**No leakage into training features, and no test data in model choice:**
+
+- Target classes, the leak screen, thresholds and the default model all use training or OOF rows only.
+- All folds are grouped by patient.
+- The fixes from the early pass hold.
+
+All findings were in the serving path (`/check-diagnosis`) or the presentation, and all are fixed. Each serving fix is pinned by `tests/test_api_dx_bundle.py`, which runs on the committed bundle, so it also runs on a fresh clone and in CI.
+
+| # | Finding (severity) | Fix |
+|---|---|---|
+| 1 | **Date-only RN times read as 00:00 but as 23:59:59 in training (important).** A same-day history line "COPD, 2025-03-04" echoed the proposal and raised the level from uncertain to well supported. A date-only lab was visible before it could have resulted. | RN entry now uses the training rule: date-only = end of that day. A history item in the proposed group is used only if dated before the visit; otherwise it is dropped with a review note. A prior visit on the same day is not used. |
+| 2 | **RN labs and meds were always attached to the current visit (important).** A creatinine from a year ago became "first creatinine this visit". Prior-result features were always empty at serving. | Labs and non-home meds dated before arrival go on the containing prior visit (or no encounter), with a note. |
+| 3 | **Negated or hedged proposals were scored (important):** "no CHF", "rule out pneumonia", "h/o CHF", "pneumonia vs PE". | No level, probability or evidence until the RN confirms (`level_withheld_reason`). |
+| 4 | **Level and percentage looked contradictory (important):** "Well supported" next to "22 %", with an alternative at 60 %. | The badge now shows the OOF confirmation rate for the level. The probability and rank move to a caption that explains the spread over 11 groups. |
+| 5 | **Training cutoff vs app cutoff (design).** In training, almost no ED orders and few labs come before the initial diagnosis; at the app, treatment given for the working diagnosis would echo it back. | Medications ordered, given or prescribed during this visit are not used (note shown). Lab availability is a remaining shift, listed in §18. |
+| 6 | Unreadable check time silently became "now"; check time before arrival was not flagged (minor). | Review notes for both. |
+| 7 | Unit-critical labs without a unit were assumed (troponin 0.04 read as ng/L; D-dimer; weight) (minor). | RN path: no unit means not used, with a note asking for the unit (`values.UNIT_REQUIRED`). |
+| 8 | Lipase reference range differed: 10 in features vs 13 in the training data (minor). | `features/reference.py` set to 13–60. |
+| 9 | Partial dates took today's month and day ("2016" became Dec 7, 2016) (minor; also found in our own visual check). | Read as the first of the period, with review. A date without a year is unreadable. |
+| also | Evidence repeated one measurement as first / min / max; prior values were mislabeled; an SBP of 150 was called "normal"; the R clean-vs-messy section failed on JSON nulls. | One evidence item per measurement; prior values parsed; the reference range is stated; R fixed and tested. |
+| docs | The default-model rule in §7 was out of date; RN timing rules were missing from the data contract; `.claude/settings.local.json` was not in `.gitignore`. | All fixed. |

@@ -277,6 +277,10 @@ from the mock engine and `GET /health` shows `dx_mode: "mock"`.
   - Unknown fields are rejected with 422 at every level.
 - 200 → `CheckDiagnosisResponse`. Field guide:
   - `in_scope`: false if the proposed diagnosis does not map to a modeled group, or could not be matched at all. Then `agreement_level`, `agreement_label` and `support_probability` are null, `evidence` is `[]`, and `out_of_scope_message` (additive) holds the text to show instead. `alternatives` are still returned (top groups for this chart).
+  - `level_withheld_reason` (additive): set when the proposal is in scope but its wording needs confirming (negation, rule-out, history wording, more than one diagnosis, code/text conflict). Then `agreement_level`, `support_probability` and `evidence` are null/empty: show the reason instead of a badge.
+  - `level_confirmation_rate` (additive): the share of out-of-fold training cases with this level whose initial diagnosis was confirmed. Show it with the badge ("in past cases rated this way, the final diagnosis matched X% of the time"). Do not headline `support_probability`: it is spread over all classes, so a well-supported proposal can have a low number.
+  - `proposed_rank`, `n_classes` (additive): the proposal's rank among the modeled classes (1 = most likely).
+  - RN timing rules (same as training): date-only times count as the end of that day; labs and non-home meds dated before arrival are previous data; meds ordered or given during this visit are not used; a history item in the proposed group is used only if dated before the visit. Each case adds a normalization note.
   - `proposed`: how the typed diagnosis was read: `concept_id`, `preferred_term`, `icd10`, `group` / `group_display`, `match_method`, `match_confidence`.
   - `evidence[]`: the features that most support (`direction: "supports"`) or point away from (`"contradicts"`) the PROPOSED group, sorted by |contribution|.
     - `text` is plain language for the RN. `contribution` is on `evidence_scale` (`logodds`, or `probability` for rf).

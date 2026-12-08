@@ -167,8 +167,18 @@ def _achieved(out: dict, s: np.ndarray, c: np.ndarray) -> dict:
             "precision_well_supported": float(c[lv == "well_supported"].mean()) if (lv == "well_supported").any()
             else None,
             "share": {k: float((lv == k).mean()) for k in LEVELS},
+            "confirmation_rate": confirmation_rates(lv, c),
         }
     return out
+
+
+def confirmation_rates(levels, initial_correct) -> dict:
+    """Per agreement level: the share of OOF in-scope cases whose initial diagnosis was confirmed as the final
+    group. This, not the raw support probability, is what a level means to the RN ('of past cases rated well
+    supported, 91% were confirmed')."""
+    lv = np.asarray(levels, dtype=object)
+    c = np.asarray(initial_correct, dtype=float)
+    return {k: (float(np.nanmean(c[lv == k])) if (lv == k).any() else None) for k in LEVELS}
 
 
 def _level(p: float, thresholds: dict) -> str:

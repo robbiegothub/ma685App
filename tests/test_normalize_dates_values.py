@@ -167,3 +167,17 @@ def test_full_written_dates_are_not_flagged_partial():
     from ma685.normalize import parse_date
     ts, method, conf, warns = parse_date("4 Mar 2025 1:55 PM")
     assert ts == pd.Timestamp("2025-03-04 13:55") and conf >= 0.95 and not warns
+
+
+def test_date_without_a_year_is_unreadable_not_clock_dependent():
+    from ma685.normalize import parse_date
+    ts, method, conf, _ = parse_date("March 3")
+    assert pd.isna(ts) and conf == 0.0
+
+
+def test_unit_critical_values_need_a_unit_on_the_rn_path():
+    r = convert("labs", "troponin", 0.04, None, require_unit=True)
+    assert r["value"] is None and r["unit_status"] == "missing" and r["method"] == "unit_required"
+    assert convert("labs", "troponin", 0.04, "ng/mL", require_unit=True)["value"] == 40
+    assert convert("labs", "wbc", 12.0, None, require_unit=True)["value"] == 12.0   # other labs: unchanged
+    assert convert("labs", "troponin", 9.0, None)["value"] == 9.0                    # extract path: unchanged

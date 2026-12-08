@@ -362,3 +362,32 @@ def test_api_client_maps_errors():
     with pytest.raises(ApiError) as e3:
         down.health()
     assert e3.value.kind == "unavailable"
+
+
+def test_level_shows_its_confirmation_rate_and_rank(use_client):
+    resp = {**messy_response(), "level_confirmation_rate": 0.73, "proposed_rank": 2, "n_classes": 11}
+    use_client(FakeClient(check_response=resp))
+    at = _run(_app())
+    at.button(key="load_messy").click()
+    _run(at)
+    at.button(key="submit").click()
+    _run(at)
+    text = _texts(at)
+    assert "the final diagnosis matched the proposal <b>73%</b> of the time" in text
+    assert "ranked 2 of 11 diagnosis groups" in text
+
+
+def test_withheld_level_asks_for_confirmation_instead_of_a_badge(use_client):
+    reason = "The proposed diagnosis names more than one condition. Enter the one diagnosis given for this visit."
+    resp = {**messy_response(), "agreement_level": None, "agreement_label": None, "support_probability": None,
+            "evidence": [], "level_withheld_reason": reason}
+    use_client(FakeClient(check_response=resp))
+    at = _run(_app())
+    at.button(key="load_messy").click()
+    _run(at)
+    at.button(key="submit").click()
+    _run(at)
+    text = _texts(at)
+    assert "No level yet: please confirm the diagnosis" in text and reason in text
+    assert "Uncertain: the chart partly supports it" not in text and "Well supported" not in text
+    assert len(at.get("vega_lite_chart")) == 0

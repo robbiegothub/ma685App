@@ -5,9 +5,19 @@ clean identically.
 Times: rows the RN entered without a time (lab with a value, vital, med, allergy, history item, complication)
 are treated as known at check_time minus 1 second (provenance method ``assumed_time:check_time``, status auto,
 plus a note). A lab whose value is pending still has no result (no value, no result_time).
+
+Same timing rules as training (quality/clean.py):
+- a known-time value given as a date only (midnight) means the END of that day (23:59:59), so a same-day
+  date-only row counts only if the check is later than that.
+- rows dated before this visit's arrival are previous data: labs and non-home medications go on the prior
+  visit that contains them (or on no encounter), not on the current visit.
+- medications ordered or given during this visit are not used (treatment follows the working diagnosis).
+- a history item in the proposed diagnosis group is used only if it is dated before this visit (else it would
+  echo the proposal back); a prior visit on the same day as this visit is not used.
 """
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 
 import pandas as pd
@@ -30,6 +40,14 @@ EXACT_METHODS = {"exact", "synonym", "identity", "iso", "numeric", "timestamp", 
 MEASURE_LABEL = {"hr": "HR", "sbp": "SBP", "dbp": "DBP", "rr": "RR", "spo2": "SpO2", "temp": "Temp", "pain": "Pain",
                  "weight": "Weight", "bp": "BP"}
 DOMAIN_WORD = {"dx": "diagnosis", "med": "medication", "lab": "lab test", "allergen": "allergen"}
+KNOWN_TIME_FIELDS = {("labs", "result_time"), ("vitals", "charttime"), ("medications", "recorded_time"),
+                     ("allergies", "recorded_time"), ("complications", "recorded_time"),
+                     ("diagnoses", "recorded_time")}
+END_OF_DAY = pd.Timedelta(hours=23, minutes=59, seconds=59)
+IN_VISIT_SOURCES = {"ordered", "administered", "discharge"}
+# the proposal names more than one diagnosis ("pneumonia vs PE", "CHF or COPD", "sepsis / UTI")
+_MULTI_DX = re.compile(r"\b(vs\.?|versus|or)\b|\s/\s|\bdd[x]?\b|\bddx\b", re.I)
+WITHHOLD_METHODS = ("negation_or_uncertainty", "history_cue", "code_text_conflict")
 
 
 @dataclass
@@ -43,6 +61,7 @@ class NormalizedRecord:
     n_values: int = 0
     n_non_exact: int = 0
     warnings: list = field(default_factory=list)
+    proposed_withheld: str | None = None    # why no agreement level should be given (wording needs confirming)
 
     @property
     def needs_confirmation(self) -> bool:
@@ -84,6 +103,17 @@ class _Rec:
         if clean_str(raw) is None:
             return None
         ts, method, c, w = parse_date(raw, hint=self.hint)
+        if not pd.isna(ts) and (table, fld) in KNOWN_TIME_FIELDS and ts == ts.normalize():
+            # training rule (quality/clean.py): a date without a clock time is known at the end of that day
+            ts = ts + END_OF_DAY
+            if any("partial date" in x for x in w):
+                msg = f"'{raw}' is a partial date; we read it as {display_date(ts)}. Please confirm."
+            else:
+                msg = (f"'{raw}' has a date but no time; it counts as the end of that day, so it is used only if "
+                       "the check is later. Add the time to use it earlier.")
+            self.track(path, table, row_id, fld, raw, to_iso(ts), display_date(ts), "date_only:end_of_day", c,
+                       status_for(c), msg)
+            return ts
         st = status_for(c)
         if pd.isna(ts):
             msg = f"We could not read '{raw}' as a date. It was not used."
@@ -156,6 +186,9 @@ def _value_note(raw, unit, code, kind, cv, pv) -> tuple[str | None, str]:
     if cv["implausible"]:
         return f"implausible: {label} {_fmt(pv['value'])}{(' ' + unit) if unit else ''} is outside the possible range " \
                "and was not used.", "unmapped"
+    if cv["unit_status"] == "missing":
+        return (f"No unit given for {label} {_fmt(pv['value'])}. Its meaning depends on the unit (e.g. ng/mL vs "
+                "ng/L), so it was not used. Please add the unit."), "review"
     if cv["unit_status"] == "unknown":
         return f"Unknown unit '{unit}' for {label}; the value was not used.", "unmapped"
     if cv["converted_from"]:
@@ -195,6 +228,9 @@ def normalize_record(entry: dict, check_time: str | None = None, date_format_hin
         if pd.isna(ct):
             warnings.append(f"check_time {check_time!r} could not be read; using now")
             ct = _now()
+            R.note("check_time", f"We could not read the check time '{check_time}'; the current time "
+                                 f"({display_date(ct)}) was used instead. Please enter it again.",
+                   status="review", method="check_time_unreadable")
         else:
             R.track("check_time", "encounters", "rn:encounters:current", "check_time", check_time, to_iso(ct),
                     display_date(ct), method, c, status_for(c))
@@ -228,6 +264,10 @@ def normalize_record(entry: dict, check_time: str | None = None, date_format_hin
     if start is None:
         start = ct - pd.Timedelta(minutes=1)
         R.assumed("current_visit.arrival_time", "encounters", rid, "start_time", "arrival time", start)
+    if start > ct:
+        R.note("check_time", f"The check time ({display_date(ct)}) is before the arrival time ({display_date(start)}), "
+                             "so nothing recorded during this visit can count. Please check both times.",
+               status="review", method="check_before_arrival")
     enc = [{"row_id": rid, "encounter_id": CURRENT, "patient_id": PATIENT_ID, "encounter_type": "ed",
             "start_time": start, "end_time": None, "triage_time": triage,
             "acuity": None, "chief_complaint": None, "ed_disposition": None, "admission_type": None,
@@ -257,6 +297,17 @@ def normalize_record(entry: dict, check_time: str | None = None, date_format_hin
     if proposed is None:
         proposed = match_term("", "dx")
     dx_row("rn:diagnoses:proposed", CURRENT, "initial", entry.get("proposed_diagnosis"), proposed, ct, 1)
+    withheld = None
+    raw_prop = clean_str(entry.get("proposed_diagnosis")) or ""
+    if proposed.concept_id and proposed.method.startswith(WITHHOLD_METHODS):
+        withheld = ("The proposed diagnosis contains rule-out, negation, history or conflicting wording. Please "
+                    "confirm the diagnosis itself before an agreement level is shown.")
+    elif raw_prop and _MULTI_DX.search(raw_prop):
+        withheld = ("The proposed diagnosis names more than one condition. Enter the one diagnosis given for this "
+                    "visit to get an agreement level.")
+        R.note("proposed_diagnosis", f"'{raw_prop}' names more than one diagnosis; we read it as "
+                                     f"{proposed.display or 'nothing'}. Please enter a single diagnosis.",
+               status="review", method="multiple_diagnoses")
 
     for i, h in enumerate(entry.get("history") or []):
         h = h or {}
@@ -272,10 +323,19 @@ def normalize_record(entry: dict, check_time: str | None = None, date_format_hin
                       message=f"No date for history item '{h.get('diagnosis')}'; assumed to be from before this "
                               "visit. Please confirm.")
         if m is not None:
+            same = bool(m.group and proposed.group and m.group == proposed.group
+                        and m.status not in ("unmapped", "rejected"))
+            dated_before = h.get("recorded_time") is not None and t is not None and t < start
+            if same and not dated_before:
+                # not clearly from before this visit: it would echo the proposal back into the chart
+                R.note(f"history[{i}].diagnosis", f"History item '{h.get('diagnosis')}' is the proposed diagnosis "
+                       "but is not dated before this visit, so it was not used (it may describe this visit). Add the "
+                       "date it was first diagnosed to use it.", status="review", method="history_echo_not_used")
+                continue
             dx_row(rid_h, None, "problem_list", h.get("diagnosis"), m, t)
-            if m.group and proposed.group and m.group == proposed.group and m.status not in ("unmapped", "rejected"):
-                R.note(f"history[{i}].diagnosis", "History includes the proposed diagnosis. It is used only as prior "
-                                                  "history.", method="history_echo")
+            if same:
+                R.note(f"history[{i}].diagnosis", f"History includes the proposed diagnosis, dated "
+                       f"{display_date(t)} (before this visit). It is used as prior history.", method="history_echo")
 
     for i, pv in enumerate(entry.get("prior_visits") or []):
         pv = pv or {}
@@ -287,6 +347,11 @@ def normalize_record(entry: dict, check_time: str | None = None, date_format_hin
         en = R.date(f"prior_visits[{i}].end", "encounters", rid_v, "end_time", pv.get("end"))
         if et is None or st is None:
             warnings.append(f"prior_visits[{i}] skipped (visit type or start not readable)")
+            continue
+        if st.normalize() >= start.normalize():
+            R.note(f"prior_visits[{i}].start", f"The prior visit on {display_date(st)} is on or after the day of this "
+                   "visit, so it was not used (it may be this visit). Please check the date.", status="review",
+                   method="prior_visit_not_before")
             continue
         if en is None:
             en = st
@@ -301,7 +366,10 @@ def normalize_record(entry: dict, check_time: str | None = None, date_format_hin
         if clean_str(pv.get("diagnosis")) is not None:
             rid_d = f"rn:diagnoses:prior:{i}"
             m = R.term(f"prior_visits[{i}].diagnosis", "diagnoses", rid_d, "concept_id", pv.get("diagnosis"), "dx")
-            dx_row(rid_d, eid, "final_principal", pv.get("diagnosis"), m, en or st, 1)
+            rec_t = en or st
+            if rec_t == rec_t.normalize():      # training rule: date-only diagnosis time = end of that day
+                rec_t = rec_t + END_OF_DAY
+            dx_row(rid_d, eid, "final_principal", pv.get("diagnosis"), m, rec_t, 1)
 
     # ---- labs
     lab_rows = []
@@ -314,7 +382,7 @@ def normalize_record(entry: dict, check_time: str | None = None, date_format_hin
         code = m.concept_id
         pv = parse_value(lab.get("value"))
         unit_in = lab.get("unit") if clean_str(lab.get("unit")) else pv["unit_text"]
-        cv = None if pv["value"] is None else convert("labs", code, pv["value"], unit_in)
+        cv = None if pv["value"] is None else convert("labs", code, pv["value"], unit_in, require_unit=True)
         msg, st = _value_note(lab.get("value"), unit_in, code, "labs", cv, pv)
         val = None if cv is None else cv["value"]
         c = 1.0 if pv["not_result"] else (0.0 if cv is None or cv["value"] is None else cv["confidence"])
@@ -329,7 +397,12 @@ def normalize_record(entry: dict, check_time: str | None = None, date_format_hin
         elif rt is None and pv["value"] is not None:
             rt = assumed_t
             R.assumed(f"labs[{i}].result_time", "labs", rid_l, "result_time", lab.get("name"), rt)
-        lab_rows.append({"row_id": rid_l, "patient_id": PATIENT_ID, "encounter_id": CURRENT, "lab_code": code,
+        enc_l = CURRENT
+        if rt is not None and rt < start:
+            enc_l = _containing_visit(enc, rt)
+            R.note(f"labs[{i}].result_time", f"{lab.get('name')} was resulted on {display_date(rt)}, before this "
+                   "visit: it is used as a previous result, not as this visit's value.", method="previous_result")
+        lab_rows.append({"row_id": rid_l, "patient_id": PATIENT_ID, "encounter_id": enc_l, "lab_code": code,
                          "loinc": m.code if m.method == "loinc_code" else None, "value": val,
                          "unit": (cv["unit"] if cv else None) or get_vocab().concept("lab", code).extra["contract_unit"],
                          "ref_low": None, "ref_high": None, "abnormal_flag": pv.get("flag"),
@@ -368,7 +441,7 @@ def normalize_record(entry: dict, check_time: str | None = None, date_format_hin
             continue
         pv = parse_value(raw)
         unit_in = v.get("unit") if clean_str(v.get("unit")) else pv["unit_text"]
-        cvv = None if pv["value"] is None else convert("vitals", meas, pv["value"], unit_in)
+        cvv = None if pv["value"] is None else convert("vitals", meas, pv["value"], unit_in, require_unit=True)
         msg, st = _value_note(raw, unit_in, meas, "vitals", cvv, pv)
         val = None if cvv is None else cvv["value"]
         c = 0.0 if val is None else cvv["confidence"]
@@ -400,7 +473,18 @@ def normalize_record(entry: dict, check_time: str | None = None, date_format_hin
             t = assumed_t
             R.assumed(f"medications[{i}].recorded_time", "medications", rid_m, "recorded_time", md.get("name"), t)
         # home meds are recorded at this visit's reconciliation: linked to __current__, as in the training data
-        med_rows.append({"row_id": rid_m, "patient_id": PATIENT_ID, "encounter_id": CURRENT,
+        enc_m = CURRENT
+        if src in IN_VISIT_SOURCES:
+            if t >= start:
+                # in training the cutoff is the initial diagnosis time, before nearly all ED orders: treatment
+                # chosen for the working diagnosis would echo it back
+                R.note(f"medications[{i}].name", f"'{md.get('name')}' was {src} during this visit. Treatment often "
+                       "follows the working diagnosis, so it is not used to assess it.", method="in_visit_med_not_used")
+                continue
+            enc_m = _containing_visit(enc, t)
+            R.note(f"medications[{i}].name", f"'{md.get('name')}' ({src}) is dated {display_date(t)}, before this "
+                   "visit: it is used as a previous medication.", method="previous_medication")
+        med_rows.append({"row_id": rid_m, "patient_id": PATIENT_ID, "encounter_id": enc_m,
                          "drug_name": m.concept_id if ok else str(md.get("name")).strip().lower(),
                          "drug_class": m.group if ok else "other", "source": src, "start_time": None,
                          "end_time": None, "recorded_time": t})
@@ -469,7 +553,8 @@ def normalize_record(entry: dict, check_time: str | None = None, date_format_hin
         tables.setdefault(t, empty_table(t))
     heavy = R.n > 0 and (R.non_exact / R.n) > heavy_normalization_fraction()
     return NormalizedRecord(tables=tables, check_time=ct, proposed=proposed, notes=R.notes, heavy_normalization=heavy,
-                            provenance=R.prov.to_frame(), n_values=R.n, n_non_exact=R.non_exact, warnings=warnings)
+                            provenance=R.prov.to_frame(), n_values=R.n, n_non_exact=R.non_exact, warnings=warnings,
+                            proposed_withheld=withheld)
 
 
 def _containing_visit(encounters: list[dict], t) -> str | None:

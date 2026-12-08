@@ -72,7 +72,7 @@ def test_history_and_prior_visits(rec):
     assert any(n["message"] == "No date for history item 'CHF'; assumed to be from before this visit. Please confirm."
                for n in rec.notes)
     assert dx.loc["rn:diagnoses:history:1"].concept_id == "afib"    # "h/o afib" in a history list: fine
-    assert dx.loc["rn:diagnoses:history:2"].recorded_time == T("2020-01-01")
+    assert dx.loc["rn:diagnoses:history:2"].recorded_time == T("2020-01-01 23:59:59")   # date only: end of day (training rule)
     pv = dx.loc["rn:diagnoses:prior:0"]
     assert (pv.dx_role, pv.encounter_id, pv.dx_group) == ("final_principal", "__prior_0__", "pneumonia")
     p = rec.provenance
@@ -177,16 +177,23 @@ def test_preview_candidates_for_typos():
     assert out["candidates"] and out["candidates"][0]["concept_id"] == "metformin"
 
 
-def test_history_echo_of_the_proposed_diagnosis_is_noted():
+def test_history_echo_of_the_proposed_diagnosis_is_not_used_unless_dated_before_the_visit():
+    """A history item in the proposed group could describe THIS visit (the proposal echoed back): undated or
+    same-day items are dropped with a review note; an item clearly dated before the visit is used."""
     r = normalize_record(RNEntry(proposed_diagnosis="CHF exac", current_visit={"arrival_time": "2025-03-04 13:00"},
-                                 history=[{"diagnosis": "CHF"}, {"diagnosis": "HTN", "recorded_time": "2019-05-01"}]
+                                 history=[{"diagnosis": "CHF"}, {"diagnosis": "HTN", "recorded_time": "2019-05-01"},
+                                          {"diagnosis": "heart failure", "recorded_time": "2025-03-04"},
+                                          {"diagnosis": "CHF", "recorded_time": "2021-06-01"}]
                                  ).model_dump(), CHECK)
-    echo = [n for n in r.notes if n["method"] == "history_echo"]
-    assert len(echo) == 1 and echo[0]["field"] == "history[0].diagnosis"
-    assert echo[0]["message"] == "History includes the proposed diagnosis. It is used only as prior history."
+    dropped = [n for n in r.notes if n["method"] == "history_echo_not_used"]
+    assert [n["field"] for n in dropped] == ["history[0].diagnosis", "history[2].diagnosis"]
+    assert all(n["status"] == "review" for n in dropped)
+    used = [n for n in r.notes if n["method"] == "history_echo"]
+    assert [n["field"] for n in used] == ["history[3].diagnosis"]
     dx = r.tables["diagnoses"].set_index("row_id")
-    assert dx.loc["rn:diagnoses:history:0", "recorded_time"] < T("2025-03-04 13:00")   # before arrival
-    assert dx.loc["rn:diagnoses:history:1", "recorded_time"] == T("2019-05-01")
+    assert "rn:diagnoses:history:0" not in dx.index and "rn:diagnoses:history:2" not in dx.index
+    assert dx.loc["rn:diagnoses:history:1", "recorded_time"] == T("2019-05-01 23:59:59")
+    assert dx.loc["rn:diagnoses:history:3", "recorded_time"] == T("2021-06-01 23:59:59")
 
 
 def test_complications_current_vs_prior():

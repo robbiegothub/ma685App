@@ -149,8 +149,18 @@ def parse_value(raw) -> dict:
     return out
 
 
-def convert(kind: str, code: str, value: float | None, unit_raw, ref: tuple | None = None) -> dict:
+#: Values whose meaning depends on the unit even inside the plausible range (troponin 0.04 is normal in ng/L but
+#: 40 ng/L if it was ng/mL; D-dimer 1.2 ng/mL vs 1.2 mg/L = 1200; weight 180 kg vs 180 lb). RN entry only:
+#: without a unit the value is not used until the unit is given.
+UNIT_REQUIRED = frozenset({"troponin", "d_dimer", "weight"})
+
+
+def convert(kind: str, code: str, value: float | None, unit_raw, ref: tuple | None = None,
+            require_unit: bool = False) -> dict:
     """Convert a value to the contract unit and check the physiologic range.
+
+    require_unit (RN path): a missing unit for a UNIT_REQUIRED code leaves the value unused (unit_status
+    'missing', method 'unit_required') instead of assuming the contract unit.
 
     kind: 'labs' | 'vitals'. Returns dict(value, unit, method, confidence, warnings, implausible,
     converted_from, factor, addend, ref_low, ref_high).
@@ -174,6 +184,9 @@ def convert(kind: str, code: str, value: float | None, unit_raw, ref: tuple | No
     if cu is None:
         if value is None:
             res["method"] = "unit_filled"
+        elif require_unit and code in UNIT_REQUIRED:
+            res.update(value=None, method="unit_required", confidence=0.0, unit_status="missing")
+            res["warnings"].append(f"no unit for {code}: the value depends on the unit and was not used")
         elif code in IMPLICIT_UNIT:
             res["method"] = "unit_implicit"
         elif code == "temp":

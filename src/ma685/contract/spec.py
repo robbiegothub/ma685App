@@ -321,6 +321,13 @@ LABEL_DEFINITIONS = """
   `check_time` (default: now). RN-entered rows without a time are treated as known just before `check_time`
   (provenance method `assumed_time`), so they are used rather than silently dropped. Exception: history
   (problem-list) items without a date are assumed to predate the visit and are flagged for review.
+- **RN entry uses the training timing rules** (`normalize/record.py`): a known-time value given as a date
+  only counts as the end of that day (23:59:59), as in `quality/clean.py`; labs and non-home medications
+  dated before arrival are previous data (prior visit or no encounter), not this visit's values; medications
+  ordered, given or prescribed during this visit are not used (treatment follows the working diagnosis); a
+  history item in the proposed diagnosis group is used only if dated before this visit; a prior visit on the
+  same day as this visit is not used. A proposal with negation, rule-out, history or conflicting wording, or
+  naming more than one diagnosis, gets no agreement level until confirmed.
 - **Cutoff sanity:** the initial diagnosis time must fall inside the ED visit [arrival, departure]; a
   date-only initial time (no clock time) is not usable as a cutoff and the visit is excluded.
 - **Problem-list rows recorded at or after ED arrival** are not features for dx_check (they can echo the

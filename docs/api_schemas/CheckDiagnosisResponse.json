@@ -435,6 +435,62 @@
       "default": null,
       "description": "Set when in_scope is false: the text to show instead of an agreement level (config/decision_support.yaml out_of_scope_message). Null when in scope.",
       "title": "Out Of Scope Message"
+    },
+    "level_withheld_reason": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Set when the proposal is in scope but no level is given because its wording needs confirming (negation, rule-out, history wording, more than one diagnosis, code/text conflict). agreement_level and support_probability are then null.",
+      "title": "Level Withheld Reason"
+    },
+    "level_confirmation_rate": {
+      "anyOf": [
+        {
+          "maximum": 1,
+          "minimum": 0,
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Share of out-of-fold training cases with this agreement level whose initial diagnosis was confirmed as the final group. Show this with the level instead of the raw support probability.",
+      "title": "Level Confirmation Rate"
+    },
+    "proposed_rank": {
+      "anyOf": [
+        {
+          "minimum": 1,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Rank of the proposed group among all modeled classes (1 = most likely).",
+      "title": "Proposed Rank"
+    },
+    "n_classes": {
+      "anyOf": [
+        {
+          "minimum": 1,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Number of modeled classes (for 'ranked 2 of 11').",
+      "title": "N Classes"
     }
   },
   "required": [

@@ -12,7 +12,7 @@ LAB_REF = {
     "potassium": (3.5, 5.1), "bicarbonate": (22, 29), "bun": (7, 20), "creatinine": (0.6, 1.3),
     "glucose": (70, 140), "lactate": (0.5, 2.0), "troponin": (0, 14), "albumin": (3.5, 5.0),
     # round 2
-    "bnp": (0, 100), "d_dimer": (0, 500), "lipase": (10, 60), "bilirubin": (0.1, 1.2), "inr": (0.8, 1.2),
+    "bnp": (0, 100), "d_dimer": (0, 500), "lipase": (13, 60), "bilirubin": (0.1, 1.2), "inr": (0.8, 1.2),
 }
 LAB_UNITS = {
     "wbc": "x10^3/uL", "hgb": "g/dL", "plt": "x10^3/uL", "sodium": "mmol/L", "potassium": "mmol/L",

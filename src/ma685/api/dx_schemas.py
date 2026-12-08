@@ -208,6 +208,18 @@ class CheckDiagnosisResponse(BaseModel):
     out_of_scope_message: Optional[str] = Field(
         None, description="Set when in_scope is false: the text to show instead of an agreement level "
                           "(config/decision_support.yaml out_of_scope_message). Null when in scope.")
+    # ---- additive (review fixes)
+    level_withheld_reason: Optional[str] = Field(
+        None, description="Set when the proposal is in scope but no level is given because its wording needs "
+                          "confirming (negation, rule-out, history wording, more than one diagnosis, code/text "
+                          "conflict). agreement_level and support_probability are then null.")
+    level_confirmation_rate: Optional[float] = Field(
+        None, ge=0, le=1, description="Share of out-of-fold training cases with this agreement level whose "
+                                      "initial diagnosis was confirmed as the final group. Show this with the "
+                                      "level instead of the raw support probability.")
+    proposed_rank: Optional[int] = Field(
+        None, ge=1, description="Rank of the proposed group among all modeled classes (1 = most likely).")
+    n_classes: Optional[int] = Field(None, ge=1, description="Number of modeled classes (for 'ranked 2 of 11').")
 
 
 # ------------------------------------------------------------------------------------------ helpers

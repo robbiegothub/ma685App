@@ -313,16 +313,24 @@ def render_result(resp: dict) -> None:
         st.markdown(badge_html("out_of_scope"), unsafe_allow_html=True)
         st.info("This diagnosis is outside the conditions the tool was built to assess. No agreement score "
                 "is given. This says nothing about whether the diagnosis fits the patient.")
+    elif resp.get("level_withheld_reason") or not resp.get("agreement_level"):
+        st.markdown(badge_html("out_of_scope", "No level yet: please confirm the diagnosis"),
+                    unsafe_allow_html=True)
+        st.info(resp.get("level_withheld_reason") or "No agreement level was given for this entry.")
     else:
-        level = resp.get("agreement_level") or "uncertain"
+        level = resp["agreement_level"]
         st.markdown(badge_html(level, resp.get("agreement_label")), unsafe_allow_html=True)
-        p = resp.get("support_probability")
+        rate = resp.get("level_confirmation_rate")
+        if rate is not None:
+            # what the level means: how often past proposals at this level were confirmed (OOF training cases)
+            st.markdown(f'<div style="margin-top:0.7rem">In past cases rated this way, the final diagnosis matched '
+                        f'the proposal <b>{round(100 * float(rate))}%</b> of the time.</div>', unsafe_allow_html=True)
+        p, rank, n = resp.get("support_probability"), resp.get("proposed_rank"), resp.get("n_classes")
         if p is not None:
-            pct = round(100 * float(p))
-            st.markdown(f'<div style="margin-top:0.7rem">Support probability '
-                        f'(how well the chart supports this diagnosis)</div><div class="pnum">{pct}%</div>'
-                        f'<div class="pbar" role="img" aria-label="Support probability {pct} percent">'
-                        f'<div style="width:{pct}%"></div></div>', unsafe_allow_html=True)
+            where = f", ranked {rank} of {n} diagnosis groups" if rank and n else ""
+            st.caption(f"Model probability for this diagnosis group: {round(100 * float(p))}%{where}. The "
+                       "probability is spread over all groups, so a proposal can be well supported even when "
+                       "another group scores higher.")
     comp = resp.get("completeness") or {}
     if comp.get("warning") or comp.get("confidence_reduced"):
         missing = ", ".join(comp.get("missing_key_fields") or [])

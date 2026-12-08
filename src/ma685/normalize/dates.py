@@ -150,7 +150,7 @@ def _du_parse(s: str, dayfirst: bool):
     dateutil copies absent fields from its default (today), so '2016' became <today's month/day> 2016 and the
     result depended on the clock. Missing parts are detected by parsing against two different defaults, then
     filled with the first of the period ('2016' -> 2016-01-01, 'Mar 2016' -> 2016-03-01). A missing year falls
-    back to the current year. Returns (datetime, [missing parts]).
+    makes the value unreadable (ValueError). Returns (datetime, [missing parts]).
     """
     kw = dict(tzinfos=_TZINFOS, dayfirst=dayfirst)
     a = du_parser.parse(s, default=datetime(2000, 1, 1), **kw)
@@ -158,15 +158,15 @@ def _du_parse(s: str, dayfirst: bool):
     missing = [part for part in ("year", "month", "day") if getattr(a, part) != getattr(b, part)]
     if not missing:
         return a, missing
-    base = datetime(datetime.now().year if "year" in missing else a.year, 1, 1)
-    return du_parser.parse(s, default=base, **kw), missing
+    if "year" in missing:   # 'March 3': no year to anchor it; guessing the current year would depend on the clock
+        raise ValueError(f"no year in {s!r}")
+    return du_parser.parse(s, default=datetime(a.year, 1, 1), **kw), missing
 
 
 def _partial(missing: list[str], confidence: float, warnings: list[str]) -> float:
     if not missing:
         return confidence
-    filled = "the current year" if missing == ["year"] else "the first of the period"
-    warnings.append(f"partial date: {' and '.join(missing)} not given; read as {filled}")
+    warnings.append(f"partial date: {' and '.join(missing)} not given; read as the first of the period")
     return min(confidence, _PARTIAL_CONFIDENCE)
 
 

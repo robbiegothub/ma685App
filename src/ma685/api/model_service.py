@@ -450,14 +450,17 @@ class ModelService:
         alternatives = [C.as_dict(a) for a in decision.alternatives(proba, classes, group if in_scope else None,
                                                                     k_alt + 2, displays)]
         alternatives = [a for a in alternatives if a["group"] not in (group, other)][:k_alt]
-        level = label = support = None
+        level = label = support = rate = rank = None
         reduced = False
         evidence: list[dict] = []
-        if in_scope:
-            support = float(proba[classes.index(group)])
-            level, label, reduced = decision.agreement(support, self._dx_thresholds(name), float(comp["score"]),
-                                                        cfg)
+        withheld = C.get(rec, "proposed_withheld", None) if in_scope else None
+        if in_scope and not withheld:
+            rank = int(1 + (proba > proba[classes.index(group)]).sum())
             evidence = [C.as_dict(e) for e in decision.evidence(m, Xa, group, k_ev)]
+            support = float(proba[classes.index(group)])
+            thr = self._dx_thresholds(name)
+            level, label, reduced = decision.agreement(support, thr, float(comp["score"]), cfg)
+            rate = ((thr.get("achieved_on_oof") or {}).get("confirmation_rate") or {}).get(level)
 
         # 6. normalization notes
         notes = [C.as_dict(n) for n in (C.get(rec, "notes") or [])]
@@ -488,6 +491,8 @@ class ModelService:
             "cutoff_time": cutoff.to_pydatetime().replace(microsecond=0).isoformat(),
             "disclaimer": C.dx_disclaimer(),
             "out_of_scope_message": None if in_scope else C.out_of_scope_message(),
+            "level_withheld_reason": withheld, "level_confirmation_rate": None if rate is None else float(rate),
+            "proposed_rank": rank, "n_classes": len(classes),
         }
 
     @staticmethod
