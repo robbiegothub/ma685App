@@ -21,6 +21,11 @@
       "well_supported": 0.5001802451333814,
       "uncertain": 0.3320115356885364,
       "not_well_supported": 0.1678082191780822
+    },
+    "confirmation_rate": {
+      "well_supported": 0.8982779335202242,
+      "uncertain": 0.7287683414851045,
+      "not_well_supported": 0.456359102244389
     }
   },
   "task": "dx_check",
@@ -51,6 +56,11 @@
           "well_supported": 0.4689978370583994,
           "uncertain": 0.3615717375630858,
           "not_well_supported": 0.16943042537851477
+        },
+        "confirmation_rate": {
+          "well_supported": 0.8968152866242038,
+          "uncertain": 0.7431922915793884,
+          "not_well_supported": 0.4491315136476427
         }
       }
     },
@@ -77,6 +87,11 @@
           "well_supported": 0.4041095890410959,
           "uncertain": 0.4432227829848594,
           "not_well_supported": 0.1526676279740447
+        },
+        "confirmation_rate": {
+          "well_supported": 0.8979591836734694,
+          "uncertain": 0.7402689313517339,
+          "not_well_supported": 0.49368863955119213
         }
       }
     },
@@ -103,6 +118,11 @@
           "well_supported": 0.5001802451333814,
           "uncertain": 0.3320115356885364,
           "not_well_supported": 0.1678082191780822
+        },
+        "confirmation_rate": {
+          "well_supported": 0.8982779335202242,
+          "uncertain": 0.7287683414851045,
+          "not_well_supported": 0.456359102244389
         }
       }
     },
@@ -129,6 +149,11 @@
           "well_supported": 0.4425018024513338,
           "uncertain": 0.39365537130497474,
           "not_well_supported": 0.16384282624369143
+        },
+        "confirmation_rate": {
+          "well_supported": 0.8981064021641119,
+          "uncertain": 0.7427894112998815,
+          "not_well_supported": 0.47058823529411764
         }
       }
     }
@@ -174,6 +199,11 @@
             "well_supported": 0.35352963382408453,
             "uncertain": 0.47999244998112495,
             "not_well_supported": 0.1664779161947905
+          },
+          "confirmation_rate": {
+            "well_supported": 0.8985932004689332,
+            "uncertain": 0.7545839210155149,
+            "not_well_supported": 0.4537037037037037
           }
         }
       },
@@ -200,6 +230,11 @@
             "well_supported": 0.3003020007550019,
             "uncertain": 0.5485088712721782,
             "not_well_supported": 0.15118912797281994
+          },
+          "confirmation_rate": {
+            "well_supported": 0.8983882270497547,
+            "uncertain": 0.7509398496240601,
+            "not_well_supported": 0.4963181148748159
           }
         }
       },
@@ -226,6 +261,11 @@
             "well_supported": 0.32880332200830503,
             "uncertain": 0.5033975084937712,
             "not_well_supported": 0.16779916949792376
+          },
+          "confirmation_rate": {
+            "well_supported": 0.9005102040816326,
+            "uncertain": 0.7630427465499832,
+            "not_well_supported": 0.4440052700922266
           }
         }
       },
@@ -252,6 +292,11 @@
             "well_supported": 0.3710834277085693,
             "uncertain": 0.4673461683654209,
             "not_well_supported": 0.16157040392600983
+          },
+          "confirmation_rate": {
+            "well_supported": 0.8981324278438031,
+            "uncertain": 0.7444364680545585,
+            "not_well_supported": 0.47651006711409394
           }
         }
       }
