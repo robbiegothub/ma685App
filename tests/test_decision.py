@@ -183,3 +183,31 @@ def test_evidence_contributions_add_up_per_raw_feature(mc_model):
     clinical = [c for c in contrib.columns if fmap[c] != "insurance"]
     assert sum(i["contribution"] for i in items) == pytest.approx(contrib.iloc[0][clinical].sum(), abs=1e-9)
     assert {i["feature"] for i in items} <= set(m.feature_names_in_)
+
+
+def test_evidence_collapses_summaries_of_one_measurement():
+    """One temperature reading must give one 'Fever' item, not first/min/max copies; prior-visit values and
+    unrelated features stay separate; the family's net contribution decides the direction."""
+    import pandas as pd
+    from ma685.decision import _collapse_measure_families, _measure_family
+
+    assert _measure_family("vital_temp_max") == "vital_temp"
+    assert _measure_family("lab_d_dimer_first") == "lab_d_dimer"
+    assert _measure_family("hx_heart_failure_n") == "hx_heart_failure"
+    assert _measure_family("lab_creatinine_prior_last") == "lab_creatinine_prior_last"
+    agg = pd.Series({"vital_temp_first": 0.5, "vital_temp_min": 0.3, "vital_temp_max": 0.6,
+                     "lab_wbc_max": 0.4, "lab_wbc_first": -0.1, "lab_creatinine_prior_last": 0.2,
+                     "hx_heart_failure": 0.7, "hx_heart_failure_n": 0.2, "lab_bnp_max": -0.3, "lab_bnp_n": 0.3})
+    out = _collapse_measure_families(agg)
+    assert out["vital_temp_max"] == pytest.approx(1.4) and "vital_temp_first" not in out
+    assert out["lab_wbc_max"] == pytest.approx(0.3)
+    assert out["lab_creatinine_prior_last"] == pytest.approx(0.2)
+    assert out["hx_heart_failure"] == pytest.approx(0.9)
+    assert not any(k.startswith("lab_bnp") for k in out.index)   # nets to zero: nothing to show
+
+
+def test_evidence_phrases_name_the_range_and_prior_values():
+    from ma685.decision import describe_feature
+    assert describe_feature("vital_sbp_last", 150)[0] == "Systolic BP within 90-160 mmHg (150 mmHg)"
+    assert describe_feature("lab_creatinine_prior_last", 2.4)[0].startswith("Previous Creatinine (past year) elevated")
+    assert describe_feature("lab_d_dimer_max", None)[0].endswith("not available")

@@ -714,6 +714,17 @@ flowchart TB
   - Mitigation: `check_time` labelled as the time the diagnosis was given; rows after it ignored and counted; document the gap; option to train with a later cutoff if checks happen later in practice.
 - **Residual echo through test ordering** (BNP ordered because HF is suspected)
   - Mitigation: document; ablation without order-dependent missingness indicators as a sensitivity analysis.
+  - Limitation: the synthetic generator makes only POST-cutoff orders depend on the initial diagnosis, so synthetic agreement metrics cannot show this echo. Real data may look better than it is. Possible extension: a generator mode where some pre-cutoff orders follow the working diagnosis, reporting agreement AUROC with and without it.
+- **Proposed diagnosis echoed through RN-entered history** (found by the reviewer)
+  - Example: proposed "CHF exacerbation" plus "CHF" typed in History without a date was treated as current, so the model saw it.
+  - Mitigation: undated history assumed to predate the visit and sent to review; problem-list rows recorded at or after ED arrival denied for dx_check; note when a history item matches the proposed group; tested (X unchanged).
+- **Date-only diagnosis times** (a date without a clock time)
+  - End-of-day is conservative for feature rows but moves a cutoff anchor past ED departure (a leak). Date-only initial-diagnosis times are treated as missing (visit excluded), and cutoffs outside the ED visit are excluded.
+- **Duplicate-patient detection is weak without identifiers**
+  - Matching uses birth date, sex and race only. On the messy synthetic extract, recall was 0.44: duplicates with conflicting birth dates are missed. Duplicates across the train/test split leak a little; the split key mitigates this only in synthetic data.
+  - Mitigation for real data: use an MRN crosswalk or enterprise patient ID if available; add fuzzy name/DOB matching under the data-use agreement.
+- **Support probability is not "probability the initial diagnosis is right"**
+  - The clinician who gave the initial diagnosis knows things the chart-only model does not. On synthetic data, in-scope initial diagnoses were right about 77% of the time while the model's top-1 was about 60%, so support values sit far below observed correctness. The thresholds are therefore derived on OOF data, never assumed, and the UI shows levels before numbers.
 
 ## 19. Round-2 open questions
 - **Real data**:

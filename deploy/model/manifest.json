@@ -1,0 +1,457 @@
+{
+  "run_id": "20261207-213426-full-r2",
+  "created_utc": "2026-12-08T02:36:03.146126+00:00",
+  "data_source": "synthetic",
+  "git_commit": "5661894",
+  "python_version": "3.11.9",
+  "quick": false,
+  "tasks": [
+    "dx_check",
+    "ed_admit_triage",
+    "readmit30_discharge"
+  ],
+  "models": [
+    "logreg",
+    "rf",
+    "lgbm",
+    "ebm"
+  ],
+  "variants": [
+    "clean",
+    "messy"
+  ],
+  "variant_tasks": [
+    "dx_check"
+  ],
+  "n_index_events": {
+    "dx_check": 14082,
+    "dx_check@messy": 13580,
+    "ed_admit_triage": 14481,
+    "readmit30_discharge": 3490
+  },
+  "prevalence": {
+    "dx_check": 0.7738184145951136,
+    "dx_check@messy": 0.7664168251482268,
+    "ed_admit_triage": 0.23803604723430702,
+    "readmit30_discharge": 0.14555873925501434
+  },
+  "exclusions": {
+    "dx_check": {
+      "missing_initial_dx": 460,
+      "ed_disposition_in_died/left_without_being_seen": 117,
+      "missing_final_dx": 118
+    },
+    "dx_check@messy": {
+      "missing_initial_dx": 460,
+      "ed_disposition_in_died/left_without_being_seen": 117,
+      "missing_final_dx": 118,
+      "unmapped_final_dx": 502
+    },
+    "ed_admit_triage": {
+      "ed_disposition_in_died/left_without_being_seen": 296
+    },
+    "readmit30_discharge": {
+      "missing_cutoff_anchor": 8,
+      "discharge_disposition_in_died/hospice/transfer/ama": 417,
+      "incomplete_followup": 52,
+      "died_within_window_without_readmission": 16
+    }
+  },
+  "temporal_cutoff": {
+    "dx_check": "2023-09-01",
+    "dx_check@messy": "2023-09-01",
+    "ed_admit_triage": "2023-09-01",
+    "readmit30_discharge": "2023-07-01"
+  },
+  "split_sizes": {
+    "dx_check": {
+      "train": 8315,
+      "test_random": 2927,
+      "unused": 2079,
+      "test_temporal": 761
+    },
+    "dx_check@messy": {
+      "train": 8036,
+      "test_random": 2814,
+      "unused": 1993,
+      "test_temporal": 737
+    },
+    "ed_admit_triage": {
+      "train": 8548,
+      "test_random": 3010,
+      "unused": 2134,
+      "test_temporal": 789
+    },
+    "readmit30_discharge": {
+      "train": 2027,
+      "test_random": 714,
+      "unused": 551,
+      "test_temporal": 198
+    }
+  },
+  "asof_audit": {
+    "dx_check": {
+      "diagnoses": {
+        "candidate_rows": 373566,
+        "missing_known_time": 327,
+        "after_cutoff_or_denied": 208087,
+        "visible": 165152
+      },
+      "labs": {
+        "candidate_rows": 2276585,
+        "missing_known_time": 8739,
+        "after_cutoff_or_denied": 1295863,
+        "visible": 971983
+      },
+      "vitals": {
+        "candidate_rows": 4030148,
+        "missing_known_time": 0,
+        "after_cutoff_or_denied": 2259330,
+        "visible": 1770818
+      },
+      "medications": {
+        "candidate_rows": 1152600,
+        "missing_known_time": 11515,
+        "after_cutoff_or_denied": 616922,
+        "visible": 524163
+      },
+      "allergies": {
+        "candidate_rows": 5025,
+        "missing_known_time": 302,
+        "after_cutoff_or_denied": 616,
+        "visible": 4107
+      },
+      "complications": {
+        "candidate_rows": 11464,
+        "missing_known_time": 341,
+        "after_cutoff_or_denied": 6438,
+        "visible": 4685
+      },
+      "encounters": {
+        "candidate_rows": 122504,
+        "missing_known_time": 88,
+        "after_cutoff_or_denied": 70365,
+        "visible": 52051
+      }
+    },
+    "dx_check@messy": {
+      "diagnoses": {
+        "candidate_rows": 363728,
+        "missing_known_time": 326,
+        "after_cutoff_or_denied": 202654,
+        "visible": 160748
+      },
+      "labs": {
+        "candidate_rows": 2220339,
+        "missing_known_time": 8484,
+        "after_cutoff_or_denied": 1267290,
+        "visible": 944565
+      },
+      "vitals": {
+        "candidate_rows": 4006601,
+        "missing_known_time": 0,
+        "after_cutoff_or_denied": 2253772,
+        "visible": 1752829
+      },
+      "medications": {
+        "candidate_rows": 1125245,
+        "missing_known_time": 11238,
+        "after_cutoff_or_denied": 603716,
+        "visible": 510291
+      },
+      "allergies": {
+        "candidate_rows": 4813,
+        "missing_known_time": 288,
+        "after_cutoff_or_denied": 600,
+        "visible": 3925
+      },
+      "complications": {
+        "candidate_rows": 11219,
+        "missing_known_time": 330,
+        "after_cutoff_or_denied": 6328,
+        "visible": 4561
+      },
+      "encounters": {
+        "candidate_rows": 118916,
+        "missing_known_time": 87,
+        "after_cutoff_or_denied": 68296,
+        "visible": 50533
+      }
+    },
+    "ed_admit_triage": {
+      "diagnoses": {
+        "candidate_rows": 383659,
+        "missing_known_time": 337,
+        "after_cutoff_or_denied": 213399,
+        "visible": 169923
+      },
+      "labs": {
+        "candidate_rows": 2340969,
+        "missing_known_time": 8974,
+        "after_cutoff_or_denied": 1285306,
+        "visible": 1046689
+      },
+      "vitals": {
+        "candidate_rows": 4144809,
+        "missing_known_time": 0,
+        "after_cutoff_or_denied": 2282807,
+        "visible": 1862002
+      },
+      "medications": {
+        "candidate_rows": 1184962,
+        "missing_known_time": 11834,
+        "after_cutoff_or_denied": 618731,
+        "visible": 554397
+      },
+      "allergies": {
+        "candidate_rows": 5152,
+        "missing_known_time": 313,
+        "after_cutoff_or_denied": 561,
+        "visible": 4278
+      },
+      "complications": {
+        "candidate_rows": 11778,
+        "missing_known_time": 353,
+        "after_cutoff_or_denied": 6590,
+        "visible": 4835
+      },
+      "encounters": {
+        "candidate_rows": 125997,
+        "missing_known_time": 90,
+        "after_cutoff_or_denied": 72328,
+        "visible": 53579
+      }
+    },
+    "readmit30_discharge": {
+      "diagnoses": {
+        "candidate_rows": 145718,
+        "missing_known_time": 105,
+        "after_cutoff_or_denied": 73970,
+        "visible": 71643
+      },
+      "labs": {
+        "candidate_rows": 1054808,
+        "missing_known_time": 4000,
+        "after_cutoff_or_denied": 447142,
+        "visible": 603666
+      },
+      "vitals": {
+        "candidate_rows": 1806916,
+        "missing_known_time": 0,
+        "after_cutoff_or_denied": 765529,
+        "visible": 1041387
+      },
+      "medications": {
+        "candidate_rows": 521715,
+        "missing_known_time": 5333,
+        "after_cutoff_or_denied": 219601,
+        "visible": 296781
+      },
+      "allergies": {
+        "candidate_rows": 1260,
+        "missing_known_time": 85,
+        "after_cutoff_or_denied": 121,
+        "visible": 1054
+      },
+      "complications": {
+        "candidate_rows": 6265,
+        "missing_known_time": 191,
+        "after_cutoff_or_denied": 2542,
+        "visible": 3532
+      },
+      "encounters": {
+        "candidate_rows": 42160,
+        "missing_known_time": 25,
+        "after_cutoff_or_denied": 21945,
+        "visible": 20190
+      }
+    }
+  },
+  "skipped_tasks": {},
+  "default_model": "lgbm",
+  "default_models": {
+    "dx_check": "lgbm"
+  },
+  "dx_classes": [
+    "pneumonia",
+    "heart_failure",
+    "copd_asthma",
+    "pulmonary_embolism",
+    "acs",
+    "sepsis",
+    "uti",
+    "aki",
+    "gi_bleed",
+    "liver_decompensation",
+    "other"
+  ],
+  "test_frac": 0.25,
+  "split_key_source": "synthetic_truth_key",
+  "split_method": "hashed split_key (same test patients for every task and data variant)",
+  "timings_s": {
+    "dx_check": 1479.5,
+    "ed_admit_triage": 1291.9,
+    "readmit30_discharge": 942.0
+  },
+  "dx_targets": {
+    "target_classes": [
+      "pneumonia",
+      "heart_failure",
+      "copd_asthma",
+      "pulmonary_embolism",
+      "acs",
+      "sepsis",
+      "uti",
+      "aki",
+      "gi_bleed",
+      "liver_decompensation"
+    ],
+    "classes": [
+      "pneumonia",
+      "heart_failure",
+      "copd_asthma",
+      "pulmonary_embolism",
+      "acs",
+      "sepsis",
+      "uti",
+      "aki",
+      "gi_bleed",
+      "liver_decompensation",
+      "other"
+    ],
+    "n_targets": 10,
+    "fitted_on": "train split (clean)",
+    "train_final_group_counts": {
+      "pneumonia": 762,
+      "heart_failure": 691,
+      "uti": 635,
+      "symptom_other": 623,
+      "copd_asthma": 615,
+      "other": 561,
+      "sepsis": 499,
+      "acs": 498,
+      "aki": 469,
+      "gi_bleed": 427,
+      "liver_decompensation": 400,
+      "infection_other": 358,
+      "pulmonary_embolism": 345,
+      "digestive_other": 274,
+      "cellulitis": 158,
+      "dka": 154,
+      "syncope": 143,
+      "stroke_tia": 141,
+      "pancreatitis": 133,
+      "psych": 109,
+      "metabolic_other": 108,
+      "arrhythmia": 74,
+      "neuro_other": 46,
+      "anemia": 42,
+      "cardiovascular_other": 22,
+      "substance_use": 15,
+      "diabetes": 13
+    }
+  },
+  "initial_correct_in_scope": {
+    "dx_check": 0.7738184145951136,
+    "dx_check@messy": 0.7664168251482268
+  },
+  "out_of_scope_share": {
+    "dx_check": 0.3343985229370828,
+    "dx_check@messy": 0.34175257731958764
+  },
+  "leak_screen": {
+    "dx_check": {
+      "auroc_threshold": 0.92,
+      "allowlist": [
+        {
+          "feature": "lab_lipase_*",
+          "class": "pancreatitis",
+          "reason": "lipase is the diagnostic test for pancreatitis"
+        },
+        {
+          "feature": "lab_d_dimer_*",
+          "class": "pulmonary_embolism",
+          "reason": "D-dimer is the PE rule-out test"
+        },
+        {
+          "feature": "lab_troponin_*",
+          "class": "acs",
+          "reason": "troponin is diagnostic for ACS"
+        },
+        {
+          "feature": "lab_bnp_*",
+          "class": "heart_failure",
+          "reason": "BNP is the heart-failure work-up test"
+        },
+        {
+          "feature": "lab_creatinine_*",
+          "class": "aki",
+          "reason": "a creatinine rise defines AKI (KDIGO)"
+        },
+        {
+          "feature": "vital_temp_*",
+          "class": "sepsis",
+          "reason": "fever or hypothermia is a sepsis (SIRS) criterion"
+        }
+      ]
+    },
+    "dx_check@messy": {
+      "auroc_threshold": 0.92,
+      "allowlist": [
+        {
+          "feature": "lab_lipase_*",
+          "class": "pancreatitis",
+          "reason": "lipase is the diagnostic test for pancreatitis"
+        },
+        {
+          "feature": "lab_d_dimer_*",
+          "class": "pulmonary_embolism",
+          "reason": "D-dimer is the PE rule-out test"
+        },
+        {
+          "feature": "lab_troponin_*",
+          "class": "acs",
+          "reason": "troponin is diagnostic for ACS"
+        },
+        {
+          "feature": "lab_bnp_*",
+          "class": "heart_failure",
+          "reason": "BNP is the heart-failure work-up test"
+        },
+        {
+          "feature": "lab_creatinine_*",
+          "class": "aki",
+          "reason": "a creatinine rise defines AKI (KDIGO)"
+        },
+        {
+          "feature": "vital_temp_*",
+          "class": "sepsis",
+          "reason": "fever or hypothermia is a sepsis (SIRS) criterion"
+        }
+      ]
+    },
+    "ed_admit_triage": {
+      "auroc_threshold": 0.85,
+      "allowlist": []
+    },
+    "readmit30_discharge": {
+      "auroc_threshold": 0.85,
+      "allowlist": []
+    }
+  },
+  "cross_variant_split_check": {
+    "dx_check@messy": {
+      "messy_test_keys_in_clean_train": 0,
+      "messy_test_keys_also_clean_test": 1111,
+      "messy_test_keys": 1111
+    }
+  },
+  "bundle": {
+    "source_run_id": "20261207-213426-full-r2",
+    "models": [
+      "lgbm",
+      "logreg"
+    ],
+    "built_utc": "2026-12-08T03:43:31+00:00"
+  }
+}

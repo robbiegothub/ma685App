@@ -1,0 +1,260 @@
+{
+  "derived_on": "oof",
+  "max_alert_rate_when_correct": 0.1,
+  "min_precision_well_supported": 0.9,
+  "n": 5548,
+  "n_correct": 4248,
+  "labels": {
+    "well_supported": "Well supported by the chart",
+    "uncertain": "Uncertain: the chart partly supports it",
+    "not_well_supported": "Not well supported by the chart"
+  },
+  "warnings": [],
+  "precision_target_met": true,
+  "well_supported": 0.21487866324869265,
+  "uncertain": 0.04517944874384298,
+  "achieved_on_oof": {
+    "alert_rate_when_correct": 0.09981167608286252,
+    "flag_rate_when_incorrect": 0.39,
+    "precision_well_supported": 0.9001801801801802,
+    "share": {
+      "well_supported": 0.5001802451333814,
+      "uncertain": 0.3320115356885364,
+      "not_well_supported": 0.1678082191780822
+    }
+  },
+  "task": "dx_check",
+  "model": "lgbm",
+  "default_model": "lgbm",
+  "selection": "best OOF top1_acc, tie-break OOF agreement_auroc (never a test metric)",
+  "per_model": {
+    "logreg": {
+      "derived_on": "oof",
+      "max_alert_rate_when_correct": 0.1,
+      "min_precision_well_supported": 0.9,
+      "n": 5548,
+      "n_correct": 4248,
+      "labels": {
+        "well_supported": "Well supported by the chart",
+        "uncertain": "Uncertain: the chart partly supports it",
+        "not_well_supported": "Not well supported by the chart"
+      },
+      "warnings": [],
+      "precision_target_met": true,
+      "well_supported": 0.21400276110274935,
+      "uncertain": 0.04011327198892091,
+      "achieved_on_oof": {
+        "alert_rate_when_correct": 0.09981167608286252,
+        "flag_rate_when_incorrect": 0.39692307692307693,
+        "precision_well_supported": 0.9000768639508071,
+        "share": {
+          "well_supported": 0.4689978370583994,
+          "uncertain": 0.3615717375630858,
+          "not_well_supported": 0.16943042537851477
+        }
+      }
+    },
+    "rf": {
+      "derived_on": "oof",
+      "max_alert_rate_when_correct": 0.1,
+      "min_precision_well_supported": 0.9,
+      "n": 5548,
+      "n_correct": 4248,
+      "labels": {
+        "well_supported": "Well supported by the chart",
+        "uncertain": "Uncertain: the chart partly supports it",
+        "not_well_supported": "Not well supported by the chart"
+      },
+      "warnings": [],
+      "precision_target_met": true,
+      "well_supported": 0.20940723892995142,
+      "uncertain": 0.03403693633203664,
+      "achieved_on_oof": {
+        "alert_rate_when_correct": 0.09981167608286252,
+        "flag_rate_when_incorrect": 0.3253846153846154,
+        "precision_well_supported": 0.9000892060660125,
+        "share": {
+          "well_supported": 0.4041095890410959,
+          "uncertain": 0.4432227829848594,
+          "not_well_supported": 0.1526676279740447
+        }
+      }
+    },
+    "lgbm": {
+      "derived_on": "oof",
+      "max_alert_rate_when_correct": 0.1,
+      "min_precision_well_supported": 0.9,
+      "n": 5548,
+      "n_correct": 4248,
+      "labels": {
+        "well_supported": "Well supported by the chart",
+        "uncertain": "Uncertain: the chart partly supports it",
+        "not_well_supported": "Not well supported by the chart"
+      },
+      "warnings": [],
+      "precision_target_met": true,
+      "well_supported": 0.21487866324869265,
+      "uncertain": 0.04517944874384298,
+      "achieved_on_oof": {
+        "alert_rate_when_correct": 0.09981167608286252,
+        "flag_rate_when_incorrect": 0.39,
+        "precision_well_supported": 0.9001801801801802,
+        "share": {
+          "well_supported": 0.5001802451333814,
+          "uncertain": 0.3320115356885364,
+          "not_well_supported": 0.1678082191780822
+        }
+      }
+    },
+    "ebm": {
+      "derived_on": "oof",
+      "max_alert_rate_when_correct": 0.1,
+      "min_precision_well_supported": 0.9,
+      "n": 5548,
+      "n_correct": 4248,
+      "labels": {
+        "well_supported": "Well supported by the chart",
+        "uncertain": "Uncertain: the chart partly supports it",
+        "not_well_supported": "Not well supported by the chart"
+      },
+      "warnings": [],
+      "precision_target_met": true,
+      "well_supported": 0.2597590227060416,
+      "uncertain": 0.027716954203280336,
+      "achieved_on_oof": {
+        "alert_rate_when_correct": 0.09981167608286252,
+        "flag_rate_when_incorrect": 0.3730769230769231,
+        "precision_well_supported": 0.90020366598778,
+        "share": {
+          "well_supported": 0.4425018024513338,
+          "uncertain": 0.39365537130497474,
+          "not_well_supported": 0.16384282624369143
+        }
+      }
+    }
+  },
+  "classes": [
+    "pneumonia",
+    "heart_failure",
+    "copd_asthma",
+    "pulmonary_embolism",
+    "acs",
+    "sepsis",
+    "uti",
+    "aki",
+    "gi_bleed",
+    "liver_decompensation",
+    "other"
+  ],
+  "out_of_scope_message": "This diagnosis is outside the conditions the tool was built to assess. No agreement score is given.",
+  "alternatives_top_k": 3,
+  "evidence_top_k": 6,
+  "per_variant": {
+    "messy": {
+      "logreg": {
+        "derived_on": "oof",
+        "max_alert_rate_when_correct": 0.1,
+        "min_precision_well_supported": 0.9,
+        "n": 5298,
+        "n_correct": 4016,
+        "labels": {
+          "well_supported": "Well supported by the chart",
+          "uncertain": "Uncertain: the chart partly supports it",
+          "not_well_supported": "Not well supported by the chart"
+        },
+        "warnings": [],
+        "precision_target_met": true,
+        "well_supported": 0.2874379305000207,
+        "uncertain": 0.04087305558229063,
+        "achieved_on_oof": {
+          "alert_rate_when_correct": 0.09985059760956175,
+          "flag_rate_when_incorrect": 0.375195007800312,
+          "precision_well_supported": 0.9001601708489055,
+          "share": {
+            "well_supported": 0.35352963382408453,
+            "uncertain": 0.47999244998112495,
+            "not_well_supported": 0.1664779161947905
+          }
+        }
+      },
+      "rf": {
+        "derived_on": "oof",
+        "max_alert_rate_when_correct": 0.1,
+        "min_precision_well_supported": 0.9,
+        "n": 5298,
+        "n_correct": 4016,
+        "labels": {
+          "well_supported": "Well supported by the chart",
+          "uncertain": "Uncertain: the chart partly supports it",
+          "not_well_supported": "Not well supported by the chart"
+        },
+        "warnings": [],
+        "precision_target_met": true,
+        "well_supported": 0.2719901483022573,
+        "uncertain": 0.03442083170461573,
+        "achieved_on_oof": {
+          "alert_rate_when_correct": 0.09985059760956175,
+          "flag_rate_when_incorrect": 0.31201248049922,
+          "precision_well_supported": 0.9000628535512256,
+          "share": {
+            "well_supported": 0.3003020007550019,
+            "uncertain": 0.5485088712721782,
+            "not_well_supported": 0.15118912797281994
+          }
+        }
+      },
+      "lgbm": {
+        "derived_on": "oof",
+        "max_alert_rate_when_correct": 0.1,
+        "min_precision_well_supported": 0.9,
+        "n": 5298,
+        "n_correct": 4016,
+        "labels": {
+          "well_supported": "Well supported by the chart",
+          "uncertain": "Uncertain: the chart partly supports it",
+          "not_well_supported": "Not well supported by the chart"
+        },
+        "warnings": [],
+        "precision_target_met": true,
+        "well_supported": 0.38664514400958205,
+        "uncertain": 0.04505866691378202,
+        "achieved_on_oof": {
+          "alert_rate_when_correct": 0.09985059760956175,
+          "flag_rate_when_incorrect": 0.38065522620904835,
+          "precision_well_supported": 0.9001148105625718,
+          "share": {
+            "well_supported": 0.32880332200830503,
+            "uncertain": 0.5033975084937712,
+            "not_well_supported": 0.16779916949792376
+          }
+        }
+      },
+      "ebm": {
+        "derived_on": "oof",
+        "max_alert_rate_when_correct": 0.1,
+        "min_precision_well_supported": 0.9,
+        "n": 5298,
+        "n_correct": 4016,
+        "labels": {
+          "well_supported": "Well supported by the chart",
+          "uncertain": "Uncertain: the chart partly supports it",
+          "not_well_supported": "Not well supported by the chart"
+        },
+        "warnings": [],
+        "precision_target_met": true,
+        "well_supported": 0.30601319101679775,
+        "uncertain": 0.029963447363007014,
+        "achieved_on_oof": {
+          "alert_rate_when_correct": 0.09985059760956175,
+          "flag_rate_when_incorrect": 0.3549141965678627,
+          "precision_well_supported": 0.9003051881993896,
+          "share": {
+            "well_supported": 0.3710834277085693,
+            "uncertain": 0.4673461683654209,
+            "not_well_supported": 0.16157040392600983
+          }
+        }
+      }
+    }
+  }
+}

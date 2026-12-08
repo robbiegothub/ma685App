@@ -700,7 +700,7 @@ dx_normalization_tables <- function(norm, min_cell = MIN_CELL) {
     if (is.list(x) && !is.null(names(x))) {
       return(dplyr::bind_rows(lapply(names(x), function(k) {
         v <- x[[k]]
-        if (is.list(v)) data.frame(field = k, as.data.frame(lapply(v, function(e) if (is.list(e)) NA else e[1]),
+        if (is.list(v)) data.frame(field = k, as.data.frame(lapply(v, function(e) if (is.list(e) || !length(e)) NA else e[1]),
                                                              stringsAsFactors = FALSE), stringsAsFactors = FALSE)
         else data.frame(field = k, value = v, stringsAsFactors = FALSE)
       })))

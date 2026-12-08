@@ -1,0 +1,28 @@
+{
+  "dx_check": {
+    "logreg": {
+      "threshold": 0.21400276110274935,
+      "uncertain": 0.04011327198892091,
+      "policy": "decision_support",
+      "chosen_on": "oof"
+    },
+    "rf": {
+      "threshold": 0.20940723892995142,
+      "uncertain": 0.03403693633203664,
+      "policy": "decision_support",
+      "chosen_on": "oof"
+    },
+    "lgbm": {
+      "threshold": 0.21487866324869265,
+      "uncertain": 0.04517944874384298,
+      "policy": "decision_support",
+      "chosen_on": "oof"
+    },
+    "ebm": {
+      "threshold": 0.2597590227060416,
+      "uncertain": 0.027716954203280336,
+      "policy": "decision_support",
+      "chosen_on": "oof"
+    }
+  }
+}

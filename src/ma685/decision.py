@@ -53,7 +53,7 @@ KEY_FIELD_DISPLAY = {"age": "age", "sex": "sex", "chief_complaint": "chief compl
                      **{k: v.lower() if k not in ("wbc", "bun", "inr", "bnp") else v for k, v in LAB_DISPLAY.items()},
                      **{k: v.lower() for k, v in VITAL_DISPLAY.items()}}
 _STAT_WORD = {"first": "first ", "last": "", "min": "lowest ", "max": "highest "}
-_MEAS_RE = re.compile(r"^(lab|vital)_(.+)_(first|last|min|max|prior_last|abnormal|n)$")
+_MEAS_RE = re.compile(r"^(lab|vital)_(.+?)_(prior_last|first|last|min|max|abnormal|n)$")
 
 
 # ================================================================================ config / files
@@ -296,7 +296,8 @@ def _measurement_phrase(kind: str, code: str, stat: str, v) -> tuple[str, str | 
     value_text = f"{_fmt(v)} {unit}".strip()
     st = _status(float(v), ref) if ref else None
     if stat == "prior_last":
-        word = {"high": "elevated", "low": "low", "normal": "normal", None: ""}[st]
+        word = {"high": "elevated", "low": "low", "normal": f"within {_fmt(ref[0])}-{_fmt(ref[1])} {unit}".strip(),
+                None: ""}[st]
         return f"Previous {disp} (past year) {word} ({value_text})".replace("  ", " "), value_text
     qual = _STAT_WORD.get(stat, "")
     inner = f"{qual}{value_text}"
@@ -305,7 +306,9 @@ def _measurement_phrase(kind: str, code: str, stat: str, v) -> tuple[str, str | 
         return f"{phrase} (temp {inner})", value_text
     if kind == "vital" and code == "spo2" and st == "low":
         return f"Low oxygen saturation ({inner})", value_text
-    word = {"high": "elevated", "low": "low", "normal": "normal", None: ""}[st]
+    if st == "normal":   # say the range: 'normal' would overstate e.g. an SBP of 150 (range 90-160)
+        return f"{disp} within {_fmt(ref[0])}-{_fmt(ref[1])} {unit} ({inner})".replace("  ", " "), value_text
+    word = {"high": "elevated", "low": "low", None: ""}[st]
     return f"{disp} {word} ({inner})".replace("  ", " "), value_text
 
 
@@ -407,6 +410,36 @@ def _raw_feature_map(model, columns) -> dict[str, str]:
     return out
 
 
+_FAMILY_STAT = re.compile(r"^((?:lab|vital)_.+?)_(first|last|min|max|mean|n|abnormal)$")
+_FAMILY_COUNT = re.compile(r"^(hx_.+?)_n$")
+
+
+def _measure_family(f: str) -> str:
+    """Summaries of one measurement collapse onto one key: lab_wbc_first/_max/_abnormal -> lab_wbc,
+    hx_heart_failure/_n -> hx_heart_failure. The prior-visit value (lab_x_prior_last) stays separate."""
+    if " & " in f or "_prior_" in f:
+        return f
+    m = _FAMILY_STAT.match(f) or _FAMILY_COUNT.match(f)
+    return m.group(1) if m else f
+
+
+def _collapse_measure_families(agg: pd.Series) -> pd.Series:
+    """One evidence item per measurement: the net contribution of the family, shown through the member with
+    the largest contribution in the net direction (one temperature of 38.6 is one 'Fever' item, not three)."""
+    if agg.empty:
+        return agg
+    fam = agg.index.map(_measure_family)
+    out = {}
+    for key, g in agg.groupby(fam):
+        net = float(g.sum())
+        if abs(net) <= 1e-12:
+            continue
+        same = g[np.sign(g) == np.sign(net)]
+        rep = (same if len(same) else g).abs().idxmax()
+        out[rep] = net
+    return pd.Series(out, dtype=float)
+
+
 def evidence(model, X_row: pd.DataFrame, target_class: str, top_k: int) -> list[dict]:
     """EvidenceItem dicts: the input features that most support / contradict ``target_class`` for this row.
 
@@ -422,6 +455,7 @@ def evidence(model, X_row: pd.DataFrame, target_class: str, top_k: int) -> list[
     agg = contrib.iloc[0].groupby(contrib.columns.map(fmap)).sum()
     agg = agg[[f for f in agg.index if not (set(f.split(" & ")) & NON_CLINICAL)]]
     agg = agg[agg.abs() > 1e-12]
+    agg = _collapse_measure_families(agg)
     agg = agg.reindex(agg.abs().sort_values(ascending=False).index[:top_k])
     raw = X.iloc[0]
     items = []

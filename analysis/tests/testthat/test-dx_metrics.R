@@ -161,3 +161,15 @@ test_that("messy - clean contrasts are paired on split_key, not on the raw patie
   expect_true(nrow(dl) > 0)
   expect_true(all(abs(dl$estimate) < 1e-12 & abs(dl$lo) < 1e-12 & abs(dl$hi) < 1e-12))
 })
+
+test_that("normalization tables accept JSON nulls (auto_precision: null, fallback_order: null)", {
+  norm <- jsonlite::fromJSON('{"fields": {"labs.value": {"n": 10, "auto": 9, "review": 1, "unmapped": 0,
+    "pct_auto": 90, "pct_review": 10, "pct_unmapped": 0, "auto_precision": null}},
+    "date_ambiguity": {"site_b.x": {"format": "written month", "order": null, "fallback_order": "MDY",
+    "flagged": true}}}', simplifyVector = FALSE)
+  t <- dx_normalization_tables(norm)
+  expect_equal(nrow(t$fields), 1)
+  expect_equal(t$fields$auto_rate, 0.9)
+  expect_true(is.na(t$fields$auto_precision))
+  expect_equal(nrow(t$dates), 1)
+})

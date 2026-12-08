@@ -1,0 +1,2306 @@
+[
+  {
+    "task": "dx_check",
+    "model": "logreg",
+    "split": "oof",
+    "metric": "n",
+    "value": 8315.0,
+    "train_variant": "clean",
+    "data_variant": "clean"
+  },
+  {
+    "task": "dx_check",
+    "model": "logreg",
+    "split": "oof",
+    "metric": "n_classes",
+    "value": 11.0,
+    "train_variant": "clean",
+    "data_variant": "clean"
+  },
+  {
+    "task": "dx_check",
+    "model": "logreg",
+    "split": "oof",
+    "metric": "macro_auroc",
+    "value": 0.8890107009,
+    "train_variant": "clean",
+    "data_variant": "clean"
+  },
+  {
+    "task": "dx_check",
+    "model": "logreg",
+    "split": "oof",
+    "metric": "macro_auprc",
+    "value": 0.4989910451,
+    "train_variant": "clean",
+    "data_variant": "clean"
+  },
+  {
+    "task": "dx_check",
+    "model": "logreg",
+    "split": "oof",
+    "metric": "brier_multiclass",
+    "value": 0.5725759391,
+    "train_variant": "clean",
+    "data_variant": "clean"
+  },
+  {
+    "task": "dx_check",
+    "model": "logreg",
+    "split": "oof",
+    "metric": "log_loss",
+    "value": 1.2810739689,
+    "train_variant": "clean",
+    "data_variant": "clean"
+  },
+  {
+    "task": "dx_check",
+    "model": "logreg",
+    "split": "oof",
+    "metric": "top1_acc",
+    "value": 0.5753457607,
+    "train_variant": "clean",
+    "data_variant": "clean"
+  },
+  {
+    "task": "dx_check",
+    "model": "logreg",
+    "split": "oof",
+    "metric": "top3_acc",
+    "value": 0.8488274203,
+    "train_variant": "clean",
+    "data_variant": "clean"
+  },
+  {
+    "task": "dx_check",
+    "model": "logreg",
+    "split": "oof",
+    "metric": "ece",
+    "value": 0.0153804293,
+    "train_variant": "clean",
+    "data_variant": "clean"
+  },
+  {
+    "task": "dx_check",
+    "model": "logreg",
+    "split": "oof",
+    "metric": "agreement_auroc",
+    "value": 0.7551783645,
+    "train_variant": "clean",
+    "data_variant": "clean"
+  },
+  {
+    "task": "dx_check",
+    "model": "logreg",
+    "split": "oof",
+    "metric": "alert_rate_when_correct",
+    "value": 0.0852165725,
+    "train_variant": "clean",
+    "data_variant": "clean"
+  },
+  {
+    "task": "dx_check",
+    "model": "logreg",
+    "split": "oof",
+    "metric": "flag_rate_when_incorrect",
+    "value": 0.3415384615,
+    "train_variant": "clean",
+    "data_variant": "clean"
+  },
+  {
+    "task": "dx_check",
+    "model": "logreg",
+    "split": "oof",
+    "metric": "precision_well_supported",
+    "value": 0.8968152866,
+    "train_variant": "clean",
+    "data_variant": "clean"
+  },
+  {
+    "task": "dx_check",
+    "model": "logreg",
+    "split": "oof",
+    "metric": "n_in_scope",
+    "value": 5548.0,
+    "train_variant": "clean",
+    "data_variant": "clean"
+  },
+  {
+    "task": "dx_check",
+    "model": "logreg",
+    "split": "oof",
+    "metric": "initial_correct_rate_in_scope",
+    "value": 0.7656813266,
+    "train_variant": "clean",
+    "data_variant": "clean"
+  },
+  {
+    "task": "dx_check",
+    "model": "logreg",
+    "split": "oof",
+    "metric": "out_of_scope_share",
+    "value": 0.3327720986,
+    "train_variant": "clean",
+    "data_variant": "clean"
+  },
+  {
+    "task": "dx_check",
+    "model": "logreg",
+    "split": "test_random",
+    "metric": "n",
+    "value": 2927.0,
+    "train_variant": "clean",
+    "data_variant": "clean"
+  },
+  {
+    "task": "dx_check",
+    "model": "logreg",
+    "split": "test_random",
+    "metric": "n_classes",
+    "value": 11.0,
+    "train_variant": "clean",
+    "data_variant": "clean"
+  },
+  {
+    "task": "dx_check",
+    "model": "logreg",
+    "split": "test_random",
+    "metric": "macro_auroc",
+    "value": 0.8983053378,
+    "train_variant": "clean",
+    "data_variant": "clean"
+  },
+  {
+    "task": "dx_check",
+    "model": "logreg",
+    "split": "test_random",
+    "metric": "macro_auprc",
+    "value": 0.5252921418,
+    "train_variant": "clean",
+    "data_variant": "clean"
+  },
+  {
+    "task": "dx_check",
+    "model": "logreg",
+    "split": "test_random",
+    "metric": "brier_multiclass",
+    "value": 0.5557668288,
+    "train_variant": "clean",
+    "data_variant": "clean"
+  },
+  {
+    "task": "dx_check",
+    "model": "logreg",
+    "split": "test_random",
+    "metric": "log_loss",
+    "value": 1.2326088981,
+    "train_variant": "clean",
+    "data_variant": "clean"
+  },
+  {
+    "task": "dx_check",
+    "model": "logreg",
+    "split": "test_random",
+    "metric": "top1_acc",
+    "value": 0.591732149,
+    "train_variant": "clean",
+    "data_variant": "clean"
+  },
+  {
+    "task": "dx_check",
+    "model": "logreg",
+    "split": "test_random",
+    "metric": "top3_acc",
+    "value": 0.8588998975,
+    "train_variant": "clean",
+    "data_variant": "clean"
+  },
+  {
+    "task": "dx_check",
+    "model": "logreg",
+    "split": "test_random",
+    "metric": "ece",
+    "value": 0.0201651869,
+    "train_variant": "clean",
+    "data_variant": "clean"
+  },
+  {
+    "task": "dx_check",
+    "model": "logreg",
+    "split": "test_random",
+    "metric": "agreement_auroc",
+    "value": 0.7599131411,
+    "train_variant": "clean",
+    "data_variant": "clean"
+  },
+  {
+    "task": "dx_check",
+    "model": "logreg",
+    "split": "test_random",
+    "metric": "alert_rate_when_correct",
+    "value": 0.0856389987,
+    "train_variant": "clean",
+    "data_variant": "clean"
+  },
+  {
+    "task": "dx_check",
+    "model": "logreg",
+    "split": "test_random",
+    "metric": "flag_rate_when_incorrect",
+    "value": 0.3358024691,
+    "train_variant": "clean",
+    "data_variant": "clean"
+  },
+  {
+    "task": "dx_check",
+    "model": "logreg",
+    "split": "test_random",
+    "metric": "precision_well_supported",
+    "value": 0.9097995546,
+    "train_variant": "clean",
+    "data_variant": "clean"
+  },
+  {
+    "task": "dx_check",
+    "model": "logreg",
+    "split": "test_random",
+    "metric": "n_in_scope",
+    "value": 1923.0,
+    "train_variant": "clean",
+    "data_variant": "clean"
+  },
+  {
+    "task": "dx_check",
+    "model": "logreg",
+    "split": "test_random",
+    "metric": "initial_correct_rate_in_scope",
+    "value": 0.7893915757,
+    "train_variant": "clean",
+    "data_variant": "clean"
+  },
+  {
+    "task": "dx_check",
+    "model": "logreg",
+    "split": "test_random",
+    "metric": "out_of_scope_share",
+    "value": 0.3430133242,
+    "train_variant": "clean",
+    "data_variant": "clean"
+  },
+  {
+    "task": "dx_check",
+    "model": "logreg",
+    "split": "test_temporal",
+    "metric": "n",
+    "value": 761.0,
+    "train_variant": "clean",
+    "data_variant": "clean"
+  },
+  {
+    "task": "dx_check",
+    "model": "logreg",
+    "split": "test_temporal",
+    "metric": "n_classes",
+    "value": 11.0,
+    "train_variant": "clean",
+    "data_variant": "clean"
+  },
+  {
+    "task": "dx_check",
+    "model": "logreg",
+    "split": "test_temporal",
+    "metric": "macro_auroc",
+    "value": 0.907362013,
+    "train_variant": "clean",
+    "data_variant": "clean"
+  },
+  {
+    "task": "dx_check",
+    "model": "logreg",
+    "split": "test_temporal",
+    "metric": "macro_auprc",
+    "value": 0.5366494025,
+    "train_variant": "clean",
+    "data_variant": "clean"
+  },
+  {
+    "task": "dx_check",
+    "model": "logreg",
+    "split": "test_temporal",
+    "metric": "brier_multiclass",
+    "value": 0.5574421104,
+    "train_variant": "clean",
+    "data_variant": "clean"
+  },
+  {
+    "task": "dx_check",
+    "model": "logreg",
+    "split": "test_temporal",
+    "metric": "log_loss",
+    "value": 1.2144794885,
+    "train_variant": "clean",
+    "data_variant": "clean"
+  },
+  {
+    "task": "dx_check",
+    "model": "logreg",
+    "split": "test_temporal",
+    "metric": "top1_acc",
+    "value": 0.5847568988,
+    "train_variant": "clean",
+    "data_variant": "clean"
+  },
+  {
+    "task": "dx_check",
+    "model": "logreg",
+    "split": "test_temporal",
+    "metric": "top3_acc",
+    "value": 0.8515111695,
+    "train_variant": "clean",
+    "data_variant": "clean"
+  },
+  {
+    "task": "dx_check",
+    "model": "logreg",
+    "split": "test_temporal",
+    "metric": "ece",
+    "value": 0.0544849762,
+    "train_variant": "clean",
+    "data_variant": "clean"
+  },
+  {
+    "task": "dx_check",
+    "model": "logreg",
+    "split": "test_temporal",
+    "metric": "agreement_auroc",
+    "value": 0.7648082865,
+    "train_variant": "clean",
+    "data_variant": "clean"
+  },
+  {
+    "task": "dx_check",
+    "model": "logreg",
+    "split": "test_temporal",
+    "metric": "alert_rate_when_correct",
+    "value": 0.077294686,
+    "train_variant": "clean",
+    "data_variant": "clean"
+  },
+  {
+    "task": "dx_check",
+    "model": "logreg",
+    "split": "test_temporal",
+    "metric": "flag_rate_when_incorrect",
+    "value": 0.3963963964,
+    "train_variant": "clean",
+    "data_variant": "clean"
+  },
+  {
+    "task": "dx_check",
+    "model": "logreg",
+    "split": "test_temporal",
+    "metric": "precision_well_supported",
+    "value": 0.8961038961,
+    "train_variant": "clean",
+    "data_variant": "clean"
+  },
+  {
+    "task": "dx_check",
+    "model": "logreg",
+    "split": "test_temporal",
+    "metric": "n_in_scope",
+    "value": 525.0,
+    "train_variant": "clean",
+    "data_variant": "clean"
+  },
+  {
+    "task": "dx_check",
+    "model": "logreg",
+    "split": "test_temporal",
+    "metric": "initial_correct_rate_in_scope",
+    "value": 0.7885714286,
+    "train_variant": "clean",
+    "data_variant": "clean"
+  },
+  {
+    "task": "dx_check",
+    "model": "logreg",
+    "split": "test_temporal",
+    "metric": "out_of_scope_share",
+    "value": 0.3101182654,
+    "train_variant": "clean",
+    "data_variant": "clean"
+  },
+  {
+    "task": "dx_check",
+    "model": "logreg",
+    "split": "oof",
+    "metric": "n",
+    "value": 8036.0,
+    "train_variant": "messy",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "logreg",
+    "split": "oof",
+    "metric": "n_classes",
+    "value": 11.0,
+    "train_variant": "messy",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "logreg",
+    "split": "oof",
+    "metric": "macro_auroc",
+    "value": 0.8787215018,
+    "train_variant": "messy",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "logreg",
+    "split": "oof",
+    "metric": "macro_auprc",
+    "value": 0.481032823,
+    "train_variant": "messy",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "logreg",
+    "split": "oof",
+    "metric": "brier_multiclass",
+    "value": 0.5935436591,
+    "train_variant": "messy",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "logreg",
+    "split": "oof",
+    "metric": "log_loss",
+    "value": 1.3594201307,
+    "train_variant": "messy",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "logreg",
+    "split": "oof",
+    "metric": "top1_acc",
+    "value": 0.556122449,
+    "train_variant": "messy",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "logreg",
+    "split": "oof",
+    "metric": "top3_acc",
+    "value": 0.8306371329,
+    "train_variant": "messy",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "logreg",
+    "split": "oof",
+    "metric": "ece",
+    "value": 0.0145084829,
+    "train_variant": "messy",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "logreg",
+    "split": "oof",
+    "metric": "agreement_auroc",
+    "value": 0.7331293003,
+    "train_variant": "messy",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "logreg",
+    "split": "oof",
+    "metric": "alert_rate_when_correct",
+    "value": 0.0854083665,
+    "train_variant": "messy",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "logreg",
+    "split": "oof",
+    "metric": "flag_rate_when_incorrect",
+    "value": 0.3221528861,
+    "train_variant": "messy",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "logreg",
+    "split": "oof",
+    "metric": "precision_well_supported",
+    "value": 0.8985932005,
+    "train_variant": "messy",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "logreg",
+    "split": "oof",
+    "metric": "n_in_scope",
+    "value": 5298.0,
+    "train_variant": "messy",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "logreg",
+    "split": "oof",
+    "metric": "initial_correct_rate_in_scope",
+    "value": 0.7580218951,
+    "train_variant": "messy",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "logreg",
+    "split": "oof",
+    "metric": "out_of_scope_share",
+    "value": 0.3407167745,
+    "train_variant": "messy",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "logreg",
+    "split": "test_random",
+    "metric": "n",
+    "value": 2814.0,
+    "train_variant": "messy",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "logreg",
+    "split": "test_random",
+    "metric": "n_classes",
+    "value": 11.0,
+    "train_variant": "messy",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "logreg",
+    "split": "test_random",
+    "metric": "macro_auroc",
+    "value": 0.8845765757,
+    "train_variant": "messy",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "logreg",
+    "split": "test_random",
+    "metric": "macro_auprc",
+    "value": 0.5023918455,
+    "train_variant": "messy",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "logreg",
+    "split": "test_random",
+    "metric": "brier_multiclass",
+    "value": 0.5848846056,
+    "train_variant": "messy",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "logreg",
+    "split": "test_random",
+    "metric": "log_loss",
+    "value": 1.3314434612,
+    "train_variant": "messy",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "logreg",
+    "split": "test_random",
+    "metric": "top1_acc",
+    "value": 0.5625444208,
+    "train_variant": "messy",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "logreg",
+    "split": "test_random",
+    "metric": "top3_acc",
+    "value": 0.8439943141,
+    "train_variant": "messy",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "logreg",
+    "split": "test_random",
+    "metric": "ece",
+    "value": 0.0205049717,
+    "train_variant": "messy",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "logreg",
+    "split": "test_random",
+    "metric": "agreement_auroc",
+    "value": 0.7427539188,
+    "train_variant": "messy",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "logreg",
+    "split": "test_random",
+    "metric": "alert_rate_when_correct",
+    "value": 0.0894590846,
+    "train_variant": "messy",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "logreg",
+    "split": "test_random",
+    "metric": "flag_rate_when_incorrect",
+    "value": 0.2915601023,
+    "train_variant": "messy",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "logreg",
+    "split": "test_random",
+    "metric": "precision_well_supported",
+    "value": 0.9217791411,
+    "train_variant": "messy",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "logreg",
+    "split": "test_random",
+    "metric": "n_in_scope",
+    "value": 1833.0,
+    "train_variant": "messy",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "logreg",
+    "split": "test_random",
+    "metric": "initial_correct_rate_in_scope",
+    "value": 0.7866884888,
+    "train_variant": "messy",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "logreg",
+    "split": "test_random",
+    "metric": "out_of_scope_share",
+    "value": 0.3486140725,
+    "train_variant": "messy",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "logreg",
+    "split": "test_temporal",
+    "metric": "n",
+    "value": 737.0,
+    "train_variant": "messy",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "logreg",
+    "split": "test_temporal",
+    "metric": "n_classes",
+    "value": 11.0,
+    "train_variant": "messy",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "logreg",
+    "split": "test_temporal",
+    "metric": "macro_auroc",
+    "value": 0.8994226523,
+    "train_variant": "messy",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "logreg",
+    "split": "test_temporal",
+    "metric": "macro_auprc",
+    "value": 0.5218425148,
+    "train_variant": "messy",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "logreg",
+    "split": "test_temporal",
+    "metric": "brier_multiclass",
+    "value": 0.5809282879,
+    "train_variant": "messy",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "logreg",
+    "split": "test_temporal",
+    "metric": "log_loss",
+    "value": 1.2864532022,
+    "train_variant": "messy",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "logreg",
+    "split": "test_temporal",
+    "metric": "top1_acc",
+    "value": 0.5617367707,
+    "train_variant": "messy",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "logreg",
+    "split": "test_temporal",
+    "metric": "top3_acc",
+    "value": 0.8303934871,
+    "train_variant": "messy",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "logreg",
+    "split": "test_temporal",
+    "metric": "ece",
+    "value": 0.0339002636,
+    "train_variant": "messy",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "logreg",
+    "split": "test_temporal",
+    "metric": "agreement_auroc",
+    "value": 0.7505427551,
+    "train_variant": "messy",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "logreg",
+    "split": "test_temporal",
+    "metric": "alert_rate_when_correct",
+    "value": 0.0788804071,
+    "train_variant": "messy",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "logreg",
+    "split": "test_temporal",
+    "metric": "flag_rate_when_incorrect",
+    "value": 0.3394495413,
+    "train_variant": "messy",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "logreg",
+    "split": "test_temporal",
+    "metric": "precision_well_supported",
+    "value": 0.9314285714,
+    "train_variant": "messy",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "logreg",
+    "split": "test_temporal",
+    "metric": "n_in_scope",
+    "value": 502.0,
+    "train_variant": "messy",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "logreg",
+    "split": "test_temporal",
+    "metric": "initial_correct_rate_in_scope",
+    "value": 0.7828685259,
+    "train_variant": "messy",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "logreg",
+    "split": "test_temporal",
+    "metric": "out_of_scope_share",
+    "value": 0.3188602442,
+    "train_variant": "messy",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "logreg",
+    "split": "test_random",
+    "metric": "n",
+    "value": 2814.0,
+    "train_variant": "clean",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "logreg",
+    "split": "test_random",
+    "metric": "n_classes",
+    "value": 11.0,
+    "train_variant": "clean",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "logreg",
+    "split": "test_random",
+    "metric": "macro_auroc",
+    "value": 0.8900845588,
+    "train_variant": "clean",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "logreg",
+    "split": "test_random",
+    "metric": "macro_auprc",
+    "value": 0.5108112796,
+    "train_variant": "clean",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "logreg",
+    "split": "test_random",
+    "metric": "brier_multiclass",
+    "value": 0.5752839311,
+    "train_variant": "clean",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "logreg",
+    "split": "test_random",
+    "metric": "log_loss",
+    "value": 1.3125954737,
+    "train_variant": "clean",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "logreg",
+    "split": "test_random",
+    "metric": "top1_acc",
+    "value": 0.5735607676,
+    "train_variant": "clean",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "logreg",
+    "split": "test_random",
+    "metric": "top3_acc",
+    "value": 0.8500355366,
+    "train_variant": "clean",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "logreg",
+    "split": "test_random",
+    "metric": "ece",
+    "value": 0.0152762738,
+    "train_variant": "clean",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "logreg",
+    "split": "test_random",
+    "metric": "agreement_auroc",
+    "value": 0.7462071363,
+    "train_variant": "clean",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "logreg",
+    "split": "test_random",
+    "metric": "alert_rate_when_correct",
+    "value": 0.0922330097,
+    "train_variant": "clean",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "logreg",
+    "split": "test_random",
+    "metric": "flag_rate_when_incorrect",
+    "value": 0.3273657289,
+    "train_variant": "clean",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "logreg",
+    "split": "test_random",
+    "metric": "precision_well_supported",
+    "value": 0.9008264463,
+    "train_variant": "clean",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "logreg",
+    "split": "test_random",
+    "metric": "n_in_scope",
+    "value": 1833.0,
+    "train_variant": "clean",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "logreg",
+    "split": "test_random",
+    "metric": "initial_correct_rate_in_scope",
+    "value": 0.7866884888,
+    "train_variant": "clean",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "logreg",
+    "split": "test_random",
+    "metric": "out_of_scope_share",
+    "value": 0.3486140725,
+    "train_variant": "clean",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "logreg",
+    "split": "test_temporal",
+    "metric": "n",
+    "value": 737.0,
+    "train_variant": "clean",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "logreg",
+    "split": "test_temporal",
+    "metric": "n_classes",
+    "value": 11.0,
+    "train_variant": "clean",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "logreg",
+    "split": "test_temporal",
+    "metric": "macro_auroc",
+    "value": 0.8981133972,
+    "train_variant": "clean",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "logreg",
+    "split": "test_temporal",
+    "metric": "macro_auprc",
+    "value": 0.5187270938,
+    "train_variant": "clean",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "logreg",
+    "split": "test_temporal",
+    "metric": "brier_multiclass",
+    "value": 0.5770767806,
+    "train_variant": "clean",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "logreg",
+    "split": "test_temporal",
+    "metric": "log_loss",
+    "value": 1.2814427807,
+    "train_variant": "clean",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "logreg",
+    "split": "test_temporal",
+    "metric": "top1_acc",
+    "value": 0.5617367707,
+    "train_variant": "clean",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "logreg",
+    "split": "test_temporal",
+    "metric": "top3_acc",
+    "value": 0.8385345997,
+    "train_variant": "clean",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "logreg",
+    "split": "test_temporal",
+    "metric": "ece",
+    "value": 0.0346301248,
+    "train_variant": "clean",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "logreg",
+    "split": "test_temporal",
+    "metric": "agreement_auroc",
+    "value": 0.7501925905,
+    "train_variant": "clean",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "logreg",
+    "split": "test_temporal",
+    "metric": "alert_rate_when_correct",
+    "value": 0.0839694656,
+    "train_variant": "clean",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "logreg",
+    "split": "test_temporal",
+    "metric": "flag_rate_when_incorrect",
+    "value": 0.3577981651,
+    "train_variant": "clean",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "logreg",
+    "split": "test_temporal",
+    "metric": "precision_well_supported",
+    "value": 0.8883495146,
+    "train_variant": "clean",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "logreg",
+    "split": "test_temporal",
+    "metric": "n_in_scope",
+    "value": 502.0,
+    "train_variant": "clean",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "logreg",
+    "split": "test_temporal",
+    "metric": "initial_correct_rate_in_scope",
+    "value": 0.7828685259,
+    "train_variant": "clean",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "logreg",
+    "split": "test_temporal",
+    "metric": "out_of_scope_share",
+    "value": 0.3188602442,
+    "train_variant": "clean",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "lgbm",
+    "split": "oof",
+    "metric": "n",
+    "value": 8315.0,
+    "train_variant": "clean",
+    "data_variant": "clean"
+  },
+  {
+    "task": "dx_check",
+    "model": "lgbm",
+    "split": "oof",
+    "metric": "n_classes",
+    "value": 11.0,
+    "train_variant": "clean",
+    "data_variant": "clean"
+  },
+  {
+    "task": "dx_check",
+    "model": "lgbm",
+    "split": "oof",
+    "metric": "macro_auroc",
+    "value": 0.9056081527,
+    "train_variant": "clean",
+    "data_variant": "clean"
+  },
+  {
+    "task": "dx_check",
+    "model": "lgbm",
+    "split": "oof",
+    "metric": "macro_auprc",
+    "value": 0.5461267808,
+    "train_variant": "clean",
+    "data_variant": "clean"
+  },
+  {
+    "task": "dx_check",
+    "model": "lgbm",
+    "split": "oof",
+    "metric": "brier_multiclass",
+    "value": 0.5434455857,
+    "train_variant": "clean",
+    "data_variant": "clean"
+  },
+  {
+    "task": "dx_check",
+    "model": "lgbm",
+    "split": "oof",
+    "metric": "log_loss",
+    "value": 1.2062092024,
+    "train_variant": "clean",
+    "data_variant": "clean"
+  },
+  {
+    "task": "dx_check",
+    "model": "lgbm",
+    "split": "oof",
+    "metric": "top1_acc",
+    "value": 0.5990378833,
+    "train_variant": "clean",
+    "data_variant": "clean"
+  },
+  {
+    "task": "dx_check",
+    "model": "lgbm",
+    "split": "oof",
+    "metric": "top3_acc",
+    "value": 0.8649428743,
+    "train_variant": "clean",
+    "data_variant": "clean"
+  },
+  {
+    "task": "dx_check",
+    "model": "lgbm",
+    "split": "oof",
+    "metric": "ece",
+    "value": 0.0339069149,
+    "train_variant": "clean",
+    "data_variant": "clean"
+  },
+  {
+    "task": "dx_check",
+    "model": "lgbm",
+    "split": "oof",
+    "metric": "agreement_auroc",
+    "value": 0.7609108359,
+    "train_variant": "clean",
+    "data_variant": "clean"
+  },
+  {
+    "task": "dx_check",
+    "model": "lgbm",
+    "split": "oof",
+    "metric": "alert_rate_when_correct",
+    "value": 0.0861581921,
+    "train_variant": "clean",
+    "data_variant": "clean"
+  },
+  {
+    "task": "dx_check",
+    "model": "lgbm",
+    "split": "oof",
+    "metric": "flag_rate_when_incorrect",
+    "value": 0.3353846154,
+    "train_variant": "clean",
+    "data_variant": "clean"
+  },
+  {
+    "task": "dx_check",
+    "model": "lgbm",
+    "split": "oof",
+    "metric": "precision_well_supported",
+    "value": 0.8982779335,
+    "train_variant": "clean",
+    "data_variant": "clean"
+  },
+  {
+    "task": "dx_check",
+    "model": "lgbm",
+    "split": "oof",
+    "metric": "n_in_scope",
+    "value": 5548.0,
+    "train_variant": "clean",
+    "data_variant": "clean"
+  },
+  {
+    "task": "dx_check",
+    "model": "lgbm",
+    "split": "oof",
+    "metric": "initial_correct_rate_in_scope",
+    "value": 0.7656813266,
+    "train_variant": "clean",
+    "data_variant": "clean"
+  },
+  {
+    "task": "dx_check",
+    "model": "lgbm",
+    "split": "oof",
+    "metric": "out_of_scope_share",
+    "value": 0.3327720986,
+    "train_variant": "clean",
+    "data_variant": "clean"
+  },
+  {
+    "task": "dx_check",
+    "model": "lgbm",
+    "split": "test_random",
+    "metric": "n",
+    "value": 2927.0,
+    "train_variant": "clean",
+    "data_variant": "clean"
+  },
+  {
+    "task": "dx_check",
+    "model": "lgbm",
+    "split": "test_random",
+    "metric": "n_classes",
+    "value": 11.0,
+    "train_variant": "clean",
+    "data_variant": "clean"
+  },
+  {
+    "task": "dx_check",
+    "model": "lgbm",
+    "split": "test_random",
+    "metric": "macro_auroc",
+    "value": 0.9107677929,
+    "train_variant": "clean",
+    "data_variant": "clean"
+  },
+  {
+    "task": "dx_check",
+    "model": "lgbm",
+    "split": "test_random",
+    "metric": "macro_auprc",
+    "value": 0.5533893948,
+    "train_variant": "clean",
+    "data_variant": "clean"
+  },
+  {
+    "task": "dx_check",
+    "model": "lgbm",
+    "split": "test_random",
+    "metric": "brier_multiclass",
+    "value": 0.5411719731,
+    "train_variant": "clean",
+    "data_variant": "clean"
+  },
+  {
+    "task": "dx_check",
+    "model": "lgbm",
+    "split": "test_random",
+    "metric": "log_loss",
+    "value": 1.1928927184,
+    "train_variant": "clean",
+    "data_variant": "clean"
+  },
+  {
+    "task": "dx_check",
+    "model": "lgbm",
+    "split": "test_random",
+    "metric": "top1_acc",
+    "value": 0.5995900239,
+    "train_variant": "clean",
+    "data_variant": "clean"
+  },
+  {
+    "task": "dx_check",
+    "model": "lgbm",
+    "split": "test_random",
+    "metric": "top3_acc",
+    "value": 0.8722241203,
+    "train_variant": "clean",
+    "data_variant": "clean"
+  },
+  {
+    "task": "dx_check",
+    "model": "lgbm",
+    "split": "test_random",
+    "metric": "ece",
+    "value": 0.0466706245,
+    "train_variant": "clean",
+    "data_variant": "clean"
+  },
+  {
+    "task": "dx_check",
+    "model": "lgbm",
+    "split": "test_random",
+    "metric": "agreement_auroc",
+    "value": 0.7590038875,
+    "train_variant": "clean",
+    "data_variant": "clean"
+  },
+  {
+    "task": "dx_check",
+    "model": "lgbm",
+    "split": "test_random",
+    "metric": "alert_rate_when_correct",
+    "value": 0.0836627141,
+    "train_variant": "clean",
+    "data_variant": "clean"
+  },
+  {
+    "task": "dx_check",
+    "model": "lgbm",
+    "split": "test_random",
+    "metric": "flag_rate_when_incorrect",
+    "value": 0.3234567901,
+    "train_variant": "clean",
+    "data_variant": "clean"
+  },
+  {
+    "task": "dx_check",
+    "model": "lgbm",
+    "split": "test_random",
+    "metric": "precision_well_supported",
+    "value": 0.905982906,
+    "train_variant": "clean",
+    "data_variant": "clean"
+  },
+  {
+    "task": "dx_check",
+    "model": "lgbm",
+    "split": "test_random",
+    "metric": "n_in_scope",
+    "value": 1923.0,
+    "train_variant": "clean",
+    "data_variant": "clean"
+  },
+  {
+    "task": "dx_check",
+    "model": "lgbm",
+    "split": "test_random",
+    "metric": "initial_correct_rate_in_scope",
+    "value": 0.7893915757,
+    "train_variant": "clean",
+    "data_variant": "clean"
+  },
+  {
+    "task": "dx_check",
+    "model": "lgbm",
+    "split": "test_random",
+    "metric": "out_of_scope_share",
+    "value": 0.3430133242,
+    "train_variant": "clean",
+    "data_variant": "clean"
+  },
+  {
+    "task": "dx_check",
+    "model": "lgbm",
+    "split": "test_temporal",
+    "metric": "n",
+    "value": 761.0,
+    "train_variant": "clean",
+    "data_variant": "clean"
+  },
+  {
+    "task": "dx_check",
+    "model": "lgbm",
+    "split": "test_temporal",
+    "metric": "n_classes",
+    "value": 11.0,
+    "train_variant": "clean",
+    "data_variant": "clean"
+  },
+  {
+    "task": "dx_check",
+    "model": "lgbm",
+    "split": "test_temporal",
+    "metric": "macro_auroc",
+    "value": 0.9136302127,
+    "train_variant": "clean",
+    "data_variant": "clean"
+  },
+  {
+    "task": "dx_check",
+    "model": "lgbm",
+    "split": "test_temporal",
+    "metric": "macro_auprc",
+    "value": 0.5852783314,
+    "train_variant": "clean",
+    "data_variant": "clean"
+  },
+  {
+    "task": "dx_check",
+    "model": "lgbm",
+    "split": "test_temporal",
+    "metric": "brier_multiclass",
+    "value": 0.5394685171,
+    "train_variant": "clean",
+    "data_variant": "clean"
+  },
+  {
+    "task": "dx_check",
+    "model": "lgbm",
+    "split": "test_temporal",
+    "metric": "log_loss",
+    "value": 1.19248598,
+    "train_variant": "clean",
+    "data_variant": "clean"
+  },
+  {
+    "task": "dx_check",
+    "model": "lgbm",
+    "split": "test_temporal",
+    "metric": "top1_acc",
+    "value": 0.5978975033,
+    "train_variant": "clean",
+    "data_variant": "clean"
+  },
+  {
+    "task": "dx_check",
+    "model": "lgbm",
+    "split": "test_temporal",
+    "metric": "top3_acc",
+    "value": 0.8620236531,
+    "train_variant": "clean",
+    "data_variant": "clean"
+  },
+  {
+    "task": "dx_check",
+    "model": "lgbm",
+    "split": "test_temporal",
+    "metric": "ece",
+    "value": 0.0679443593,
+    "train_variant": "clean",
+    "data_variant": "clean"
+  },
+  {
+    "task": "dx_check",
+    "model": "lgbm",
+    "split": "test_temporal",
+    "metric": "agreement_auroc",
+    "value": 0.7720546634,
+    "train_variant": "clean",
+    "data_variant": "clean"
+  },
+  {
+    "task": "dx_check",
+    "model": "lgbm",
+    "split": "test_temporal",
+    "metric": "alert_rate_when_correct",
+    "value": 0.077294686,
+    "train_variant": "clean",
+    "data_variant": "clean"
+  },
+  {
+    "task": "dx_check",
+    "model": "lgbm",
+    "split": "test_temporal",
+    "metric": "flag_rate_when_incorrect",
+    "value": 0.3693693694,
+    "train_variant": "clean",
+    "data_variant": "clean"
+  },
+  {
+    "task": "dx_check",
+    "model": "lgbm",
+    "split": "test_temporal",
+    "metric": "precision_well_supported",
+    "value": 0.9098039216,
+    "train_variant": "clean",
+    "data_variant": "clean"
+  },
+  {
+    "task": "dx_check",
+    "model": "lgbm",
+    "split": "test_temporal",
+    "metric": "n_in_scope",
+    "value": 525.0,
+    "train_variant": "clean",
+    "data_variant": "clean"
+  },
+  {
+    "task": "dx_check",
+    "model": "lgbm",
+    "split": "test_temporal",
+    "metric": "initial_correct_rate_in_scope",
+    "value": 0.7885714286,
+    "train_variant": "clean",
+    "data_variant": "clean"
+  },
+  {
+    "task": "dx_check",
+    "model": "lgbm",
+    "split": "test_temporal",
+    "metric": "out_of_scope_share",
+    "value": 0.3101182654,
+    "train_variant": "clean",
+    "data_variant": "clean"
+  },
+  {
+    "task": "dx_check",
+    "model": "lgbm",
+    "split": "oof",
+    "metric": "n",
+    "value": 8036.0,
+    "train_variant": "messy",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "lgbm",
+    "split": "oof",
+    "metric": "n_classes",
+    "value": 11.0,
+    "train_variant": "messy",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "lgbm",
+    "split": "oof",
+    "metric": "macro_auroc",
+    "value": 0.9034381216,
+    "train_variant": "messy",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "lgbm",
+    "split": "oof",
+    "metric": "macro_auprc",
+    "value": 0.5357663822,
+    "train_variant": "messy",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "lgbm",
+    "split": "oof",
+    "metric": "brier_multiclass",
+    "value": 0.5574596565,
+    "train_variant": "messy",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "lgbm",
+    "split": "oof",
+    "metric": "log_loss",
+    "value": 1.2311526876,
+    "train_variant": "messy",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "lgbm",
+    "split": "oof",
+    "metric": "top1_acc",
+    "value": 0.5825037332,
+    "train_variant": "messy",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "lgbm",
+    "split": "oof",
+    "metric": "top3_acc",
+    "value": 0.8613738178,
+    "train_variant": "messy",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "lgbm",
+    "split": "oof",
+    "metric": "ece",
+    "value": 0.017815095,
+    "train_variant": "messy",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "lgbm",
+    "split": "oof",
+    "metric": "agreement_auroc",
+    "value": 0.7423391458,
+    "train_variant": "messy",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "lgbm",
+    "split": "oof",
+    "metric": "alert_rate_when_correct",
+    "value": 0.0839143426,
+    "train_variant": "messy",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "lgbm",
+    "split": "oof",
+    "metric": "flag_rate_when_incorrect",
+    "value": 0.3291731669,
+    "train_variant": "messy",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "lgbm",
+    "split": "oof",
+    "metric": "precision_well_supported",
+    "value": 0.9005102041,
+    "train_variant": "messy",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "lgbm",
+    "split": "oof",
+    "metric": "n_in_scope",
+    "value": 5298.0,
+    "train_variant": "messy",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "lgbm",
+    "split": "oof",
+    "metric": "initial_correct_rate_in_scope",
+    "value": 0.7580218951,
+    "train_variant": "messy",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "lgbm",
+    "split": "oof",
+    "metric": "out_of_scope_share",
+    "value": 0.3407167745,
+    "train_variant": "messy",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "lgbm",
+    "split": "test_random",
+    "metric": "n",
+    "value": 2814.0,
+    "train_variant": "messy",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "lgbm",
+    "split": "test_random",
+    "metric": "n_classes",
+    "value": 11.0,
+    "train_variant": "messy",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "lgbm",
+    "split": "test_random",
+    "metric": "macro_auroc",
+    "value": 0.9067273614,
+    "train_variant": "messy",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "lgbm",
+    "split": "test_random",
+    "metric": "macro_auprc",
+    "value": 0.5449813203,
+    "train_variant": "messy",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "lgbm",
+    "split": "test_random",
+    "metric": "brier_multiclass",
+    "value": 0.5575252639,
+    "train_variant": "messy",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "lgbm",
+    "split": "test_random",
+    "metric": "log_loss",
+    "value": 1.2311717034,
+    "train_variant": "messy",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "lgbm",
+    "split": "test_random",
+    "metric": "top1_acc",
+    "value": 0.5863539446,
+    "train_variant": "messy",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "lgbm",
+    "split": "test_random",
+    "metric": "top3_acc",
+    "value": 0.8674484719,
+    "train_variant": "messy",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "lgbm",
+    "split": "test_random",
+    "metric": "ece",
+    "value": 0.0471254223,
+    "train_variant": "messy",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "lgbm",
+    "split": "test_random",
+    "metric": "agreement_auroc",
+    "value": 0.746907712,
+    "train_variant": "messy",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "lgbm",
+    "split": "test_random",
+    "metric": "alert_rate_when_correct",
+    "value": 0.0811373093,
+    "train_variant": "messy",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "lgbm",
+    "split": "test_random",
+    "metric": "flag_rate_when_incorrect",
+    "value": 0.3120204604,
+    "train_variant": "messy",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "lgbm",
+    "split": "test_random",
+    "metric": "precision_well_supported",
+    "value": 0.9266917293,
+    "train_variant": "messy",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "lgbm",
+    "split": "test_random",
+    "metric": "n_in_scope",
+    "value": 1833.0,
+    "train_variant": "messy",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "lgbm",
+    "split": "test_random",
+    "metric": "initial_correct_rate_in_scope",
+    "value": 0.7866884888,
+    "train_variant": "messy",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "lgbm",
+    "split": "test_random",
+    "metric": "out_of_scope_share",
+    "value": 0.3486140725,
+    "train_variant": "messy",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "lgbm",
+    "split": "test_temporal",
+    "metric": "n",
+    "value": 737.0,
+    "train_variant": "messy",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "lgbm",
+    "split": "test_temporal",
+    "metric": "n_classes",
+    "value": 11.0,
+    "train_variant": "messy",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "lgbm",
+    "split": "test_temporal",
+    "metric": "macro_auroc",
+    "value": 0.9099868528,
+    "train_variant": "messy",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "lgbm",
+    "split": "test_temporal",
+    "metric": "macro_auprc",
+    "value": 0.5827104532,
+    "train_variant": "messy",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "lgbm",
+    "split": "test_temporal",
+    "metric": "brier_multiclass",
+    "value": 0.5523653246,
+    "train_variant": "messy",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "lgbm",
+    "split": "test_temporal",
+    "metric": "log_loss",
+    "value": 1.2293562837,
+    "train_variant": "messy",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "lgbm",
+    "split": "test_temporal",
+    "metric": "top1_acc",
+    "value": 0.5861601085,
+    "train_variant": "messy",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "lgbm",
+    "split": "test_temporal",
+    "metric": "top3_acc",
+    "value": 0.842605156,
+    "train_variant": "messy",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "lgbm",
+    "split": "test_temporal",
+    "metric": "ece",
+    "value": 0.0571610702,
+    "train_variant": "messy",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "lgbm",
+    "split": "test_temporal",
+    "metric": "agreement_auroc",
+    "value": 0.7527604641,
+    "train_variant": "messy",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "lgbm",
+    "split": "test_temporal",
+    "metric": "alert_rate_when_correct",
+    "value": 0.0814249364,
+    "train_variant": "messy",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "lgbm",
+    "split": "test_temporal",
+    "metric": "flag_rate_when_incorrect",
+    "value": 0.3394495413,
+    "train_variant": "messy",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "lgbm",
+    "split": "test_temporal",
+    "metric": "precision_well_supported",
+    "value": 0.9350649351,
+    "train_variant": "messy",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "lgbm",
+    "split": "test_temporal",
+    "metric": "n_in_scope",
+    "value": 502.0,
+    "train_variant": "messy",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "lgbm",
+    "split": "test_temporal",
+    "metric": "initial_correct_rate_in_scope",
+    "value": 0.7828685259,
+    "train_variant": "messy",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "lgbm",
+    "split": "test_temporal",
+    "metric": "out_of_scope_share",
+    "value": 0.3188602442,
+    "train_variant": "messy",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "lgbm",
+    "split": "test_random",
+    "metric": "n",
+    "value": 2814.0,
+    "train_variant": "clean",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "lgbm",
+    "split": "test_random",
+    "metric": "n_classes",
+    "value": 11.0,
+    "train_variant": "clean",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "lgbm",
+    "split": "test_random",
+    "metric": "macro_auroc",
+    "value": 0.9067540887,
+    "train_variant": "clean",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "lgbm",
+    "split": "test_random",
+    "metric": "macro_auprc",
+    "value": 0.5461125215,
+    "train_variant": "clean",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "lgbm",
+    "split": "test_random",
+    "metric": "brier_multiclass",
+    "value": 0.5559439575,
+    "train_variant": "clean",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "lgbm",
+    "split": "test_random",
+    "metric": "log_loss",
+    "value": 1.2263359429,
+    "train_variant": "clean",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "lgbm",
+    "split": "test_random",
+    "metric": "top1_acc",
+    "value": 0.5863539446,
+    "train_variant": "clean",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "lgbm",
+    "split": "test_random",
+    "metric": "top3_acc",
+    "value": 0.8670931059,
+    "train_variant": "clean",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "lgbm",
+    "split": "test_random",
+    "metric": "ece",
+    "value": 0.0402937087,
+    "train_variant": "clean",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "lgbm",
+    "split": "test_random",
+    "metric": "agreement_auroc",
+    "value": 0.7533991224,
+    "train_variant": "clean",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "lgbm",
+    "split": "test_random",
+    "metric": "alert_rate_when_correct",
+    "value": 0.0839112344,
+    "train_variant": "clean",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "lgbm",
+    "split": "test_random",
+    "metric": "flag_rate_when_incorrect",
+    "value": 0.3120204604,
+    "train_variant": "clean",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "lgbm",
+    "split": "test_random",
+    "metric": "precision_well_supported",
+    "value": 0.9016949153,
+    "train_variant": "clean",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "lgbm",
+    "split": "test_random",
+    "metric": "n_in_scope",
+    "value": 1833.0,
+    "train_variant": "clean",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "lgbm",
+    "split": "test_random",
+    "metric": "initial_correct_rate_in_scope",
+    "value": 0.7866884888,
+    "train_variant": "clean",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "lgbm",
+    "split": "test_random",
+    "metric": "out_of_scope_share",
+    "value": 0.3486140725,
+    "train_variant": "clean",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "lgbm",
+    "split": "test_temporal",
+    "metric": "n",
+    "value": 737.0,
+    "train_variant": "clean",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "lgbm",
+    "split": "test_temporal",
+    "metric": "n_classes",
+    "value": 11.0,
+    "train_variant": "clean",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "lgbm",
+    "split": "test_temporal",
+    "metric": "macro_auroc",
+    "value": 0.908163658,
+    "train_variant": "clean",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "lgbm",
+    "split": "test_temporal",
+    "metric": "macro_auprc",
+    "value": 0.5733316939,
+    "train_variant": "clean",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "lgbm",
+    "split": "test_temporal",
+    "metric": "brier_multiclass",
+    "value": 0.5541497138,
+    "train_variant": "clean",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "lgbm",
+    "split": "test_temporal",
+    "metric": "log_loss",
+    "value": 1.2323634274,
+    "train_variant": "clean",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "lgbm",
+    "split": "test_temporal",
+    "metric": "top1_acc",
+    "value": 0.579375848,
+    "train_variant": "clean",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "lgbm",
+    "split": "test_temporal",
+    "metric": "top3_acc",
+    "value": 0.8493894166,
+    "train_variant": "clean",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "lgbm",
+    "split": "test_temporal",
+    "metric": "ece",
+    "value": 0.0531048744,
+    "train_variant": "clean",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "lgbm",
+    "split": "test_temporal",
+    "metric": "agreement_auroc",
+    "value": 0.7668604244,
+    "train_variant": "clean",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "lgbm",
+    "split": "test_temporal",
+    "metric": "alert_rate_when_correct",
+    "value": 0.0890585242,
+    "train_variant": "clean",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "lgbm",
+    "split": "test_temporal",
+    "metric": "flag_rate_when_incorrect",
+    "value": 0.376146789,
+    "train_variant": "clean",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "lgbm",
+    "split": "test_temporal",
+    "metric": "precision_well_supported",
+    "value": 0.9012875536,
+    "train_variant": "clean",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "lgbm",
+    "split": "test_temporal",
+    "metric": "n_in_scope",
+    "value": 502.0,
+    "train_variant": "clean",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "lgbm",
+    "split": "test_temporal",
+    "metric": "initial_correct_rate_in_scope",
+    "value": 0.7828685259,
+    "train_variant": "clean",
+    "data_variant": "messy"
+  },
+  {
+    "task": "dx_check",
+    "model": "lgbm",
+    "split": "test_temporal",
+    "metric": "out_of_scope_share",
+    "value": 0.3188602442,
+    "train_variant": "clean",
+    "data_variant": "messy"
+  }
+]
