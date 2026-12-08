@@ -749,75 +749,152 @@ flowchart TB
   - Is "decompensated chronic liver disease" meant to include compensated cirrhosis codes (current ICD prefixes do)?
 
 ## 20. Results (round 2)
-All values are **[TBD after run]**. Synthetic data only; these numbers say nothing about real performance.
+Synthetic data only: these numbers check that the pipeline works and is leak-free. They say nothing about how it would perform on real patients.
 
-- Run id: [TBD after run] · data: synthetic clean + messy · seed: [TBD after run] · N targets: 10 · classes: [TBD after run]
+- **Run:** `runs/20261207-213426-full-r2`.
+  - Data: synthetic clean (seed 685, 5,000 patients) plus the messy two-site extract of the same patients.
+  - N targets: 10. Classes: pneumonia, heart_failure, copd_asthma, pulmonary_embolism, acs, sepsis, uti, aki, gi_bleed, liver_decompensation, other.
+  - dx_check index events: 14,082 clean and 13,580 messy.
+  - Split: train 8,315 (2,940 patients) · test_random 2,927 (1,052) · test_temporal 761 (516).
+- **Full report:** `analysis/output/20261207-213426-full-r2/report.html`, with 46 figures and tables in `tables/`.
+  - CIs are 95 % percentile intervals from 500 patient-cluster bootstrap samples (split_key).
+  - The R metrics match `metrics.parquet` to 3e-16 on all 616 values compared.
 
-### 20.1 dx_check model comparison (`test_random`; 95% patient-cluster bootstrap CIs)
-| Model | Macro AUROC | Macro AUPRC | Brier (multi) | Log loss | ECE | Top-1 acc | Top-3 acc | Agreement AUROC | Alert rate when correct | Flag rate when incorrect | Precision well supported |
+### 20.1 dx_check model comparison (train clean, `test_random`, n = 2,927)
+| Model | Macro AUROC | Macro AUPRC | Brier (multi) | Log loss | ECE | Top-1 | Top-3 | Agreement AUROC | Alert rate when correct | Flag rate when incorrect | Precision well supported |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| logreg | [TBD after run] | [TBD after run] | [TBD after run] | [TBD after run] | [TBD after run] | [TBD after run] | [TBD after run] | [TBD after run] | [TBD after run] | [TBD after run] | [TBD after run] |
-| rf | [TBD after run] | [TBD after run] | [TBD after run] | [TBD after run] | [TBD after run] | [TBD after run] | [TBD after run] | [TBD after run] | [TBD after run] | [TBD after run] | [TBD after run] |
-| lgbm | [TBD after run] | [TBD after run] | [TBD after run] | [TBD after run] | [TBD after run] | [TBD after run] | [TBD after run] | [TBD after run] | [TBD after run] | [TBD after run] | [TBD after run] |
-| ebm | [TBD after run] | [TBD after run] | [TBD after run] | [TBD after run] | [TBD after run] | [TBD after run] | [TBD after run] | [TBD after run] | [TBD after run] | [TBD after run] | [TBD after run] |
+| logreg | 0.898 (0.891–0.905) | 0.525 | 0.556 | 1.233 | **0.020** | 0.592 | 0.859 | **0.760** (0.733–0.784) | 0.086 | 0.336 | 0.910 |
+| rf | 0.888 (0.880–0.896) | 0.504 | 0.607 | 1.347 | 0.045 | 0.537 | 0.844 | 0.723 (0.693–0.751) | 0.078 | 0.252 | 0.907 |
+| **lgbm** (default) | **0.911** (0.904–0.917) | **0.553** | **0.541** | **1.193** | 0.047 | 0.600 | **0.872** | 0.759 (0.735–0.784) | 0.084 | 0.323 | 0.906 |
+| ebm | 0.903 (0.895–0.911) | 0.533 | 0.550 | 1.226 | 0.042 | **0.603** | 0.869 | 0.755 (0.730–0.780) | 0.081 | 0.294 | 0.910 |
 
-- `test_temporal`, same columns: [TBD after run]
-- Default model chosen (OOF): [TBD after run]
-- Baseline for context: agreement if the proposal were always accepted (initial = final rate): [TBD after run]
-- Sanity: agreement AUROC well below 1.0, canary check passed: [TBD after run]
+- **`test_temporal`** (n = 761, the latest arrivals):
+
+  | Model | Macro AUROC | Top-1 | Top-3 | Agreement AUROC | Alert rate when correct | Flag rate when incorrect |
+  |---|---|---|---|---|---|---|
+  | lgbm | 0.914 | 0.598 | 0.862 | 0.772 | 0.077 | 0.369 |
+  | logreg | 0.907 | 0.585 | 0.852 | 0.765 | 0.077 | 0.396 |
+  | ebm | 0.906 | 0.580 | 0.862 | 0.754 | 0.092 | 0.378 |
+  | rf | 0.891 | 0.540 | 0.834 | 0.746 | 0.075 | 0.369 |
+
+  There is no temporal drop (the synthetic data has no drift built in). ECE rises to 0.05–0.07.
+- **Default model:** LightGBM. It had the best OOF top-1 (0.599), with OOF agreement AUROC as the tie-break. No test metric was used to choose it.
+  - The four models are close. Logistic regression and EBM are within the CIs on agreement AUROC, and logistic regression is the best calibrated (ECE 0.020).
+  - Logistic regression is bundled as the second model.
+- **Baseline for context:** 78.9 % of in-scope initial diagnoses on test_random match the confirmed final group (76.6 % OOF). 34.3 % of visits have an initial diagnosis outside the 10 groups ("out of scope": no score is given for these).
+  - Accepting every proposal would be right 79 % of the time, so the useful output is the ranking of support, not top-1. This is why the agreement metrics, not top-1, are the headline.
+- **Leak check:** passed.
+  - Every dx_check cell has top-1 ≤ 0.60 and agreement AUROC ≤ 0.77. A deliberately leaky version on the same generator reached top-1 ≈ 0.94.
+  - The leak screen's maximum univariate one-vs-rest AUROC was 0.916 (creatinine max for AKI, allowlisted with a reason).
+  - 0 messy test patients were in clean training.
 
 ### 20.2 Calibration and decision-support thresholds
-- Temperature per model: [TBD after run]
-- Derived thresholds (`decision_support.json`): upper [TBD after run], lower [TBD after run]
-- Calibration plot of P(proposed): [TBD after run] (figure path)
+- **Temperature** (fitted on patient-grouped OOF logits after undoing the class weights): logreg 1.04, rf 1.13, lgbm 1.46, ebm 1.04. Boosting was the most overconfident before scaling.
+- **Thresholds**, derived on clean OOF in-scope rows (n = 5,548, of which 4,248 initial diagnoses were correct), per model; LightGBM shown:
+  - well_supported at P(proposed) ≥ **0.215**
+  - not_well_supported below **0.045**
+  - OOF result: alert rate when correct 0.100 (target ≤ 0.10); precision of well_supported 0.900 (target ≥ 0.90).
+  - The other models: logreg 0.214 / 0.040, rf 0.209 / 0.034, ebm 0.260 / 0.028.
+  - The messy-trained models have their own thresholds. For LightGBM they are 0.387 / 0.045.
+- **Why the cut-offs are low:** the "well supported" cut-off sits at a probability near 0.2. P(final = proposed) is spread over 11 classes, so a proposal with 0.25 support is often the most likely class. This is why the app shows the level and the alternatives before the number (see §18).
+- **Figures:** `figures/dx_reliability_clean_test_random.png` (reliability of P(proposed)) and `figures/dx_agreement_levels_clean_test_random.png`.
 
-| Level | n | Initial diagnosis correct | Initial diagnosis incorrect | Share correct |
-|---|---|---|---|---|
-| well_supported | [TBD after run] | [TBD after run] | [TBD after run] | [TBD after run] |
-| uncertain | [TBD after run] | [TBD after run] | [TBD after run] | [TBD after run] |
-| not_well_supported | [TBD after run] | [TBD after run] | [TBD after run] | [TBD after run] |
-| out of scope | [TBD after run] | n/a | n/a | n/a |
+| Level (lgbm, test_random) | n | Initial dx correct | Initial dx incorrect | Share correct | Share of in-scope |
+|---|---|---|---|---|---|
+| well_supported | 936 | 848 | 88 | 0.906 | 48.7 % |
+| uncertain | 729 | 543 | 186 | 0.745 | 37.9 % |
+| not_well_supported | 258 | 127 | 131 | 0.492 | 13.4 % |
+| out of scope | 1,004 | n/a | n/a | n/a | (34.3 % of all visits) |
 
-### 20.3 Per-class results (default model)
-| Class | n (test) | One-vs-rest AUROC | Alert rate when correct | Most common confusion |
-|---|---|---|---|---|
-| [TBD after run] | [TBD after run] | [TBD after run] | [TBD after run] | [TBD after run] |
+What the levels mean in practice:
 
-### 20.4 Subgroups (default model; cells < 11 suppressed)
-| Subgroup | Level | n | Agreement AUROC | Alert rate when correct | Flag rate when incorrect | Calibration O/E |
+- A "not well supported" flag is right about half the time: it is a prompt to look again, not a finding.
+- It catches 32 % of the incorrect initial diagnoses (131 of 405).
+- 8.4 % of correct diagnoses are flagged.
+
+### 20.3 Per-class results (lgbm, test_random)
+| Class | n | One-vs-rest AUROC | Top-1 recall | Alert rate when initial dx correct | Most common confusion |
+|---|---|---|---|---|---|
+| pneumonia | 262 | 0.878 | 0.53 | 0.045 | other (25 %) |
+| heart_failure | 234 | 0.926 | 0.58 | 0.052 | other (16 %) |
+| copd_asthma | 218 | 0.951 | 0.59 | 0.060 | other (15 %) |
+| pulmonary_embolism | 149 | 0.887 | **0.15** | **0.180** | other (36 %) |
+| acs | 165 | 0.904 | 0.34 | 0.121 | other (47 %) |
+| sepsis | 177 | 0.924 | 0.42 | 0.090 | pneumonia (21 %) |
+| uti | 260 | 0.937 | 0.53 | 0.037 | other (28 %) |
+| aki | 156 | 0.879 | 0.26 | 0.120 | other (58 %) |
+| gi_bleed | 121 | 0.925 | 0.38 | 0.092 | other (44 %) |
+| liver_decompensation | 123 | 0.929 | 0.43 | 0.135 | other (44 %) |
+| other | 1,062 | 0.879 | 0.87 | n/a | pneumonia (3 %) |
+
+- **"other" absorbs the mistakes.** It is 36 % of visits and is predicted for most mispredicted cases.
+  - One-vs-rest AUROCs are high (0.88–0.95), but top-1 recall is low for pulmonary embolism, AKI and ACS.
+- **Pulmonary embolism has the highest alert rate among correct diagnoses** (18 %, against 10 % overall).
+  - That is clinically plausible: PE is a diagnosis of exclusion, and the chart before imaging carries little signal for it (d-dimer is often not yet resulted).
+  - Clinical partners should decide whether PE needs its own threshold or should be left out of alerts. A per-class threshold is a small change in `decision.py`.
+
+### 20.4 Subgroups (lgbm, test_random; cells under 11 suppressed)
+| Subgroup | Level | n (in scope) | Agreement AUROC | Alert rate when correct | Flag rate when incorrect |
+|---|---|---|---|---|---|
+| Sex | female / male | 1,062 / 854 | 0.781 / 0.735 | 0.096 / 0.069 | 0.367 / 0.276 |
+| Race | white / black / asian / other / unknown | 1,136 / 380 / 133 / 189 / 85 | 0.768 / 0.764 / 0.825 / 0.713 / 0.636 | 0.077 / 0.095 / 0.073 / 0.093 / 0.129 | 0.309 / 0.357 / 0.417 / 0.316 / 0.261 |
+| Ethnicity | not hispanic / hispanic / unknown | 1,506 / 336 / 81 | 0.756 / 0.771 / 0.800 | 0.085 / 0.087 / 0.050 | 0.358 / 0.220 / 0.238 |
+| Insurance | private / medicare / medicaid / self-pay | 737 / 686 / 304 / 103 | 0.716 / 0.813 / 0.748 / 0.793 | 0.106 / 0.070 / 0.074 / 0.075 | 0.302 / 0.395 / 0.274 / 0.261 |
+| Age band | 18–44 / 45–64 / 65–79 / 80+ | 344 / 777 / 544 / 246 | 0.715 / 0.741 / 0.814 / 0.766 | 0.116 / 0.076 / 0.071 / 0.093 | 0.301 / 0.286 / 0.375 / 0.415 |
+
+- **Gaps:** the largest are race "unknown" (AUROC 0.64, alert rate 13 %, n = 85) and age 18–44 (alert rate 12 %).
+  - The generator has no subgroup bias built in, so these mostly reflect small cells and case mix: younger patients have less history.
+  - Most bootstrap CIs overlap; see `tables/dx_fairness_subgroups.csv`.
+- **On real data, this table is the one to watch.** Missing race and ethnicity is likely to go with fewer prior records, which lowers support for everyone in that group.
+
+### 20.5 Clean vs messy (`clean_vs_messy.parquet`, test_random)
+| Train → test | Model | Macro AUROC | Top-3 | Agreement AUROC | Alert rate when correct | ECE |
 |---|---|---|---|---|---|---|
-| Sex | [TBD after run] | [TBD after run] | [TBD after run] | [TBD after run] | [TBD after run] | [TBD after run] |
-| Race | [TBD after run] | [TBD after run] | [TBD after run] | [TBD after run] | [TBD after run] | [TBD after run] |
-| Ethnicity | [TBD after run] | [TBD after run] | [TBD after run] | [TBD after run] | [TBD after run] | [TBD after run] |
-| Insurance | [TBD after run] | [TBD after run] | [TBD after run] | [TBD after run] | [TBD after run] | [TBD after run] |
-| Language | [TBD after run] | [TBD after run] | [TBD after run] | [TBD after run] | [TBD after run] | [TBD after run] |
-| Age band | [TBD after run] | [TBD after run] | [TBD after run] | [TBD after run] | [TBD after run] | [TBD after run] |
+| clean → clean | lgbm | 0.911 | 0.872 | 0.759 | 0.084 | 0.047 |
+| messy → messy | lgbm | 0.907 | 0.867 | 0.747 | 0.081 | 0.047 |
+| clean → messy | lgbm | 0.907 | 0.867 | 0.753 | 0.084 | 0.040 |
+| clean → clean | logreg | 0.898 | 0.859 | 0.760 | 0.086 | 0.020 |
+| messy → messy | logreg | 0.885 | 0.844 | 0.743 | 0.089 | 0.021 |
+| clean → messy | logreg | 0.890 | 0.850 | 0.746 | 0.092 | 0.015 |
 
-### 20.5 Clean vs messy (`clean_vs_messy.parquet`)
-| Train → test | Model | Macro AUROC | Top-3 acc | Agreement AUROC | Alert rate when correct | ECE |
-|---|---|---|---|---|---|---|
-| clean → clean | [TBD after run] | [TBD after run] | [TBD after run] | [TBD after run] | [TBD after run] | [TBD after run] |
-| messy → messy | [TBD after run] | [TBD after run] | [TBD after run] | [TBD after run] | [TBD after run] | [TBD after run] |
-| clean → messy | [TBD after run] | [TBD after run] | [TBD after run] | [TBD after run] | [TBD after run] | [TBD after run] |
+- **Takeaway:** after normalization, the messy extract costs about 0.004–0.013 macro AUROC, about 0.5–1.5 points of top-3, and about 0.01–0.02 agreement AUROC. The alert rate among correct diagnoses stays at or below 0.10 for LightGBM, logistic regression and RF in every cell. EBM reaches 0.109 on clean → messy temporal.
+  - **A model trained on clean data does as well on messy data as one trained on messy data.** So the normalizer, not retraining, is what protects performance.
+  - On real data, the gap will depend on the review queue being worked: auto-accept covers 99.3 % of values, but 15 % of diagnosis text goes to review.
+  - Figures: `figures/dx_clean_vs_messy_test_random.png`, `figures/dx_forest_messy.png`.
 
-- Takeaway: [TBD after run]
+### 20.6 Normalization accuracy (messy load vs truth key)
+The full write-up is in `docs/sample_data_quality_report.md`.
 
-### 20.6 Normalization accuracy (messy load vs truth key; `normalization_report.json`)
 | Measure | Value |
 |---|---|
-| Auto-accept precision (target ≥ 0.98) | [TBD after run] |
-| Review rate | [TBD after run] |
-| Unmapped rate | [TBD after run] |
-| Column-map accuracy | [TBD after run] |
-| Date columns ambiguous / total | [TBD after run] |
-| Unit conversions applied | [TBD after run] |
-| Impossible values flagged | [TBD after run] |
-| Duplicate groups found / true | [TBD after run] |
-| Rows dropped silently (target 0) | [TBD after run] |
+| Auto-accept precision (target ≥ 0.98) | **0.9995** |
+| Review rate | 0.32 % of values (diagnosis text 15.1 %, allergens 11.1 %) |
+| Unmapped rate | 0.36 % (kept as raw text, status `unmapped`) |
+| Column-map accuracy | 1.000 (auto-confirmed: synthetic only) |
+| Overall value accuracy | 0.996 · dates 0.998 · diagnosis → target class 0.962 (auto precision 1.000) |
+| Date columns flagged / total | 1 / 30. `site_b.complications.noted_on` mixes written months and ambiguous numbers; 276 values went to review |
+| Unit conversions applied | 102,561 (°F → °C 78,356; lb → kg 6,647; creatinine, glucose, bilirubin, d-dimer SI → US) |
+| Impossible values set to missing | 1,649 (SBP, HR, SpO2, Hgb 0, K 45, glucose 9999, weight) |
+| Duplicate groups found / true | 171 pairs flagged / 100 true groups. Recall 0.44, precision 0.27: **weak** without identifiers |
+| Rows dropped silently (target 0) | 0. 1,458 lab rows were quarantined (no lab name, or one we don't recognize) and listed in the report |
 
-- By field type (dx, med, lab name, allergen, category, date, unit): [TBD after run]
-- Top unmapped terms: [TBD after run]
+- **By field type:**
+  - Lab names, units and values, and vitals: ≥ 99.6 % auto.
+  - Medications: 98.1 % auto.
+  - Chief complaint: 90.4 % auto, 8.0 % unmapped.
+  - Allergens: 84.2 % auto.
+  - Diagnosis text: 81.7 % auto, 15.1 % review, 3.2 % unmapped.
+- **Top unmapped terms:** vague medication text ("home BP pill", "blood thinner", "water pill"), the "see note" placeholder, a chief complaint outside the contract list ("back pain"), and lab panel names ("Chem misc", "POC test").
+- **Top review terms:** "CTX 1 g", "dex 10mg" (ambiguous: dexamethasone or dextrose), hedged diagnoses ("general malaise ?"), and "Personal history of …".
 
-### 20.7 Secondary tasks re-check (T1, T2; unchanged definitions)
-- AUROC / AUPRC per model still in the round-1 range: [TBD after run]
-- Reviewer (Phase 3) findings and fixes: [TBD after run]
+### 20.7 Secondary tasks re-check (T1, T2; definitions unchanged)
+| Task (test_random) | logreg | rf | lgbm | ebm |
+|---|---|---|---|---|
+| ED admission at triage: AUROC / AUPRC / Brier | 0.869 / 0.684 / 0.118 | 0.868 / 0.680 / 0.117 | 0.873 / 0.692 / 0.116 | 0.869 / 0.683 / 0.117 |
+| 30-day readmission: AUROC / AUPRC / Brier | 0.774 / 0.425 / 0.117 | 0.778 / 0.450 / 0.106 | 0.775 / 0.462 / 0.108 | 0.759 / 0.421 / 0.109 |
+
+- Both tasks stay in the round-1 range. The leak screens passed: the maximum univariate AUROC was 0.806 for ED admission and 0.710 for readmission.
+- Temporal test: ED admission AUROC 0.853–0.858. Readmission AUROC is 0.777–0.833, but it rests on only 198 events, so its CIs are wide.
+
+### 20.8 Reviewer (Phase 3) findings and fixes
+See §21.
