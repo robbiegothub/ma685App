@@ -141,6 +141,35 @@ def _order_fmt(order: str, sep: str, ylen: int, time: str) -> str:
     return f"{parts[0]}{sep}{parts[1]}{sep}{y}{time}"
 
 
+_PARTIAL_CONFIDENCE = 0.75   # review band: a person confirms what a partial date means
+
+
+def _du_parse(s: str, dayfirst: bool):
+    """dateutil parse that never fills missing parts from today's date.
+
+    dateutil copies absent fields from its default (today), so '2016' became <today's month/day> 2016 and the
+    result depended on the clock. Missing parts are detected by parsing against two different defaults, then
+    filled with the first of the period ('2016' -> 2016-01-01, 'Mar 2016' -> 2016-03-01). A missing year falls
+    back to the current year. Returns (datetime, [missing parts]).
+    """
+    kw = dict(tzinfos=_TZINFOS, dayfirst=dayfirst)
+    a = du_parser.parse(s, default=datetime(2000, 1, 1), **kw)
+    b = du_parser.parse(s, default=datetime(2004, 2, 2), **kw)
+    missing = [part for part in ("year", "month", "day") if getattr(a, part) != getattr(b, part)]
+    if not missing:
+        return a, missing
+    base = datetime(datetime.now().year if "year" in missing else a.year, 1, 1)
+    return du_parser.parse(s, default=base, **kw), missing
+
+
+def _partial(missing: list[str], confidence: float, warnings: list[str]) -> float:
+    if not missing:
+        return confidence
+    filled = "the current year" if missing == ["year"] else "the first of the period"
+    warnings.append(f"partial date: {' and '.join(missing)} not given; read as {filled}")
+    return min(confidence, _PARTIAL_CONFIDENCE)
+
+
 def parse_date(value, fmt: str | None = None, hint: str | None = None):
     """Parse one date/time value.
 
@@ -222,14 +251,15 @@ def parse_date(value, fmt: str | None = None, hint: str | None = None):
 
     if MONTH_RE.search(s):
         try:
-            dt = du_parser.parse(s, tzinfos=_TZINFOS, dayfirst=False)
+            dt, missing = _du_parse(s, dayfirst=False)
             ts = pd.Timestamp(dt)
             had_tz = ts.tzinfo is not None
             if had_tz:
                 ts = ts.tz_convert(_cfg()["local_timezone"]).tz_localize(None)
             ts = _check_year(ts, warnings)
             if ts is not None:
-                return ts, "written_month" + ("+tz" if had_tz else ""), 0.98, warnings
+                conf = _partial(missing, 0.98, warnings)
+                return ts, "written_month" + ("+tz" if had_tz else ""), conf, warnings
         except (ValueError, OverflowError, du_parser.ParserError):
             pass
 
@@ -240,13 +270,14 @@ def parse_date(value, fmt: str | None = None, hint: str | None = None):
         return ts.round("s"), "spreadsheet_serial", 0.80, warnings
 
     try:
-        dt = du_parser.parse(s, tzinfos=_TZINFOS, dayfirst=(hint == "DMY"))
+        dt, missing = _du_parse(s, dayfirst=(hint == "DMY"))
         ts = pd.Timestamp(dt)
         if ts.tzinfo is not None:
             ts = ts.tz_convert(_cfg()["local_timezone"]).tz_localize(None)
         ts = _check_year(ts, warnings)
         if ts is not None:
-            return ts, "dateutil", 0.80, warnings + ["unusual date format"]
+            conf = _partial(missing, 0.80, warnings)
+            return ts, "dateutil", conf, warnings + ["unusual date format"]
     except (ValueError, OverflowError, du_parser.ParserError):
         pass
     return pd.NaT, "unparseable", 0.0, warnings + [f"could not read {s!r} as a date"]

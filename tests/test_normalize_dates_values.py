@@ -146,3 +146,24 @@ def test_bp_split():
     assert split_bp("120/80") == (120.0, 80.0, None)
     assert split_bp("120 / 80 mmHg") == (120.0, 80.0, "mmHg")
     assert split_bp("120") == (None, None, None)
+
+
+@pytest.mark.parametrize("raw,expected,missing", [
+    ("2016", "2016-01-01", "month and day"),
+    ("03/2016", "2016-03-01", "day"),
+    ("Mar 2016", "2016-03-01", "day"),
+    ("2016-03", "2016-03-01", "day"),
+])
+def test_partial_dates_never_borrow_todays_month_or_day(raw, expected, missing):
+    """dateutil fills absent parts from today: '2016' used to become <today> 2016 (clock-dependent).
+    Partial dates read as the first of the period and go to review."""
+    from ma685.normalize import parse_date
+    ts, _, conf, warns = parse_date(raw)
+    assert ts == pd.Timestamp(expected)
+    assert conf <= 0.75 and any(f"partial date: {missing} not given" in w for w in warns)
+
+
+def test_full_written_dates_are_not_flagged_partial():
+    from ma685.normalize import parse_date
+    ts, method, conf, warns = parse_date("4 Mar 2025 1:55 PM")
+    assert ts == pd.Timestamp("2025-03-04 13:55") and conf >= 0.95 and not warns
