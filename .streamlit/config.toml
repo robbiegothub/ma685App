@@ -10,7 +10,7 @@ gatherUsageStats = false
 [server]
 headless = true
 runOnSave = false
-maxUploadSize = 1           # the app has no file upload; keep the limit minimal
+maxUploadSize = 50          # the admissions CSV (~1.6 MB) is uploaded through the UI
 enableXsrfProtection = true
 
 [client]

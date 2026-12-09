@@ -1,3 +1,27 @@
+# MA685 Assessment 5: 30-day readmission risk at admission
+
+**Current app (`frontend/app.py`).** Upload `HospitalAdmissions_2026.csv` in the sidebar; the app then:
+
+1. shows a data summary (rows, columns, missing values, impossible values, readmissions);
+2. drops every column not known at admission (allow-list in `frontend/readmit_core.py`) and lists why;
+3. trains four models through one interface (`RiskModel.fit / predict / predict_proba`): elastic-net logistic
+   regression, random forest, LightGBM and an explainable boosting machine, tested on patients never seen in training
+   (split by `patient_id`);
+4. compares them in one table and names the best (highest test AUROC);
+5. scores a new patient from a form (or a batch CSV): risk, top reasons, values against normal ranges, changes since
+   the previous stay, recommendations, and a printable HTML report;
+6. asks Claude for a plain-language summary of aggregate results only (the exact JSON sent is shown).
+
+```powershell
+.venv\Scripts\python.exe -m pip install anthropic
+.venv\Scripts\python.exe -m streamlit run frontend/app.py
+```
+
+AI summary needs `ANTHROPIC_API_KEY` (environment variable locally, or a Streamlit Cloud secret). The earlier RN
+diagnosis-check app is kept in `frontend/rn_app_legacy.py`; the notes below describe that earlier work.
+
+---
+
 # MA685 clinical decision-support app: diagnosis check for ED nurses
 
 Research prototype for MA685 coursework. **Not for clinical use. Synthetic data only.**
