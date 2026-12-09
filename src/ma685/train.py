@@ -96,7 +96,7 @@ def run(source: str = "synthetic", tasks: list[str] | None = None, models: list[
         tables: dict | None = None, variants: list[str] | None = None, messy_source: str | Path | None = None,
         messy_tables: dict | None = None, messy_kwargs: dict | None = None,
         variant_tasks: list[str] | None = None, leak_screen_overrides: dict | None = None,
-        messy_truth_dir: str | Path | None = None) -> Path:
+        messy_truth_dir: str | Path | None = None, data_label: str | None = None) -> Path:
     """Train and evaluate; returns the run folder.
 
     tasks: default = every task in config/tasks.yaml (dx_check, ed_admit_triage, readmit30_discharge).
@@ -104,6 +104,8 @@ def run(source: str = "synthetic", tasks: list[str] | None = None, models: list[
       ``load_raw("synthetic_messy", path=messy_source, **messy_kwargs)``.
     variant_tasks: tasks that get the clean-vs-messy grid (default ["dx_check"]).
     leak_screen_overrides: {task: {auroc: float, allowlist: [...]}} on top of config/tasks.yaml (tests).
+    data_label: recorded as the manifest's data_source instead of ``source`` (e.g. "synthetic_external" for an
+      outside synthetic file loaded with source="raw"; scripts/build_deploy_bundle.py accepts that label).
     messy_truth_dir: synthetic truth key folder (default <messy path>/truth when loaded from a path). Used
       ONLY to map messy patient ids to clean ids for the split (split_key); never for features.
     """
@@ -153,7 +155,7 @@ def run(source: str = "synthetic", tasks: list[str] | None = None, models: list[
     test_patients = hashed_test_patients(sorted(all_keys), TEST_FRAC, seed=cv["seed"])
 
     R = _Results()
-    manifest = {"run_id": run_id, "created_utc": datetime.now(timezone.utc).isoformat(), "data_source": source,
+    manifest = {"run_id": run_id, "created_utc": datetime.now(timezone.utc).isoformat(), "data_source": data_label or source,
                 "git_commit": _git_commit(), "python_version": platform.python_version(), "quick": quick,
                 "tasks": [], "models": models, "variants": variants, "variant_tasks": [],
                 "n_index_events": {}, "prevalence": {}, "exclusions": {}, "temporal_cutoff": {}, "split_sizes": {},

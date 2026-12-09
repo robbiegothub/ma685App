@@ -178,6 +178,16 @@ What the tests guard:
 - **Deploy bundle:** refuses row-level files and non-synthetic runs.
 - **End to end:** no patient in both train and test, the same split across the clean and messy variants, and no leakage signature.
 
+## Plugging in a mock dataset (one flat CSV)
+
+Follow [`docs/mock_data_runbook.md`](docs/mock_data_runbook.md):
+
+1. `check-data` proposes what each column means and reports which tasks the file supports.
+2. A person confirms `config/flat_map.yaml`.
+3. `split-flat` turns the file into per-table files.
+4. `train --source raw ... --synthetic` trains on them.
+5. The bundle build puts the model into the deployed app.
+
 ## When the real data arrives
 
 1. Put it OUTSIDE this repo and OneDrive, in storage the data-use agreement allows. Set `MA685_DATA_DIR`.

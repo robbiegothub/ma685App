@@ -70,3 +70,6 @@ desktop.ini
 
 # Claude Code local settings (per-user)
 .claude/settings.local.json
+
+# outside synthetic data files and their split extracts (split-flat --out)
+data/external/

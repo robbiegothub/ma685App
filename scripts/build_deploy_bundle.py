@@ -13,7 +13,8 @@ The bundle holds ONLY aggregate, non-row-level files:
   BUNDLE.md                           (provenance: run id, git commit, data source, file hashes)
 
 Anything with row-level data (predictions, features, class_probs, shap, pdp, review queues, provenance,
-quarantine tables, any .parquet/.csv) is refused. Only runs with data_source = synthetic are accepted.
+quarantine tables, any .parquet/.csv) is refused. Only runs with data_source = synthetic or synthetic_external
+(declared with `train --synthetic`) are accepted.
 The bundle must stay under --max-mb (default 25 MB). Research prototype, synthetic data only.
 """
 from __future__ import annotations
@@ -35,6 +36,9 @@ DEFAULT_OUT = ROOT / "deploy" / "model"
 CLOUD_REQUIREMENTS = ROOT / "frontend" / "requirements.txt"
 
 #: Files a bundle may contain (relative paths, fnmatch patterns). Everything else is refused.
+#: Run labels that mean "no real patient data": our generator, or an outside synthetic file the trainer declared
+#: with `train --source raw --synthetic` (label synthetic_external). Real data is never bundled.
+SYNTHETIC_SOURCES = ("synthetic", "synthetic_external")
 ALLOWED = ("manifest.json", "decision_support.json", "thresholds.json", "dx_targets.json", "metrics.json",
            "BUNDLE.md", f"models/{DX_TASK}__*.joblib")
 #: Known row-level outputs (docs/run_outputs.md). Named explicitly so the refusal message is clear.
@@ -215,7 +219,7 @@ def build_bundle(run: Path, out: Path = DEFAULT_OUT, model: str | None = None, e
         raise BundleError(f"{run} has no manifest.json: not a training run folder")
     manifest = json.loads(mp.read_text(encoding="utf-8"))
     source = str(manifest.get("data_source", "")).lower()
-    if source != "synthetic":
+    if source not in SYNTHETIC_SOURCES:
         raise BundleError(f"run {run.name} has data_source={manifest.get('data_source')!r}; only synthetic runs may "
                           "be bundled for deployment (DATA_HANDLING.md rule 5: models can memorize patients)")
     for rel in extra_files:  # callers may ask for more files; each must pass the same checks
